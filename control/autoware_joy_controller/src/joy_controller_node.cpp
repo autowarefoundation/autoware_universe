@@ -147,6 +147,7 @@ void AutowareJoyControllerNode::onJoy()
   }
 
   last_joy_received_time_ = msg->header.stamp;
+  prev_joy_ = joy_;
   if (joy_type_ == "G29") {
     joy_ = std::make_shared<const G29JoyConverter>(*msg);
   } else if (joy_type_ == "DS4") {
@@ -157,31 +158,41 @@ void AutowareJoyControllerNode::onJoy()
     joy_ = std::make_shared<const P65JoyConverter>(*msg);
   }
 
-  if (joy_->shift_up() || joy_->shift_down() || joy_->shift_drive() || joy_->shift_reverse()) {
+  // Trigger only when the button state changes from released to pressed.
+  const auto pressed = [this](bool (JoyConverterBase::*button)() const) {
+    return (*joy_.*button)() && !(prev_joy_ && (*prev_joy_.*button)());
+  };
+
+  if (
+    pressed(&JoyConverterBase::shift_up) || pressed(&JoyConverterBase::shift_down) ||
+    pressed(&JoyConverterBase::shift_drive) || pressed(&JoyConverterBase::shift_reverse)) {
     publishShift();
   }
 
-  if (joy_->turn_signal_left() || joy_->turn_signal_right() || joy_->clear_turn_signal()) {
+  if (
+    pressed(&JoyConverterBase::turn_signal_left) || pressed(&JoyConverterBase::turn_signal_right) ||
+    pressed(&JoyConverterBase::clear_turn_signal)) {
     publishTurnSignal();
   }
 
-  if (joy_->autoware_engage() || joy_->autoware_disengage()) {
+  if (
+    pressed(&JoyConverterBase::autoware_engage) || pressed(&JoyConverterBase::autoware_disengage)) {
     publishAutowareEngage();
   }
 
-  if (joy_->gate_mode()) {
+  if (pressed(&JoyConverterBase::gate_mode)) {
     switchAutonomousMode();
   }
 
-  if (joy_->vehicle_engage() || joy_->vehicle_disengage()) {
+  if (pressed(&JoyConverterBase::vehicle_engage) || pressed(&JoyConverterBase::vehicle_disengage)) {
     publishVehicleEngage();
   }
 
-  if (joy_->emergency_stop()) {
+  if (pressed(&JoyConverterBase::emergency_stop)) {
     sendEmergencyRequest(true);
   }
 
-  if (joy_->clear_emergency_stop()) {
+  if (pressed(&JoyConverterBase::clear_emergency_stop)) {
     sendEmergencyRequest(false);
   }
 }
@@ -344,9 +355,10 @@ void AutowareJoyControllerNode::publishExternalControlCommand()
 
   PedalsCommand pedals;
   pedals.stamp = stamp;
-  pedals.throttle =
-    accel_ratio_ * calcMapping(static_cast<double>(joy_->accel()), accel_sensitivity_);
-  pedals.brake = brake_ratio_ * calcMapping(static_cast<double>(joy_->brake()), brake_sensitivity_);
+  pedals.throttle = std::clamp(
+    accel_ratio_ * calcMapping(static_cast<double>(joy_->accel()), accel_sensitivity_), 0.0, 1.0);
+  pedals.brake = std::clamp(
+    brake_ratio_ * calcMapping(static_cast<double>(joy_->brake()), brake_sensitivity_), 0.0, 1.0);
   pub_pedals_->publish(pedals);
 
   SteeringCommand steering;
@@ -546,9 +558,11 @@ AutowareJoyControllerNode::AutowareJoyControllerNode(const rclcpp::NodeOptions &
   pub_steering_ = create_publisher<SteeringCommand>("output/steering", 1);
   pub_acceleration_ = create_publisher<AccelerationCommand>("output/acceleration", 1);
   pub_velocity_ = create_publisher<VelocityCommand>("output/velocity", 1);
-  pub_gear_ = create_publisher<GearCommand>("output/gear", 1);
-  pub_turn_indicators_ = create_publisher<TurnIndicatorsCommand>("output/turn_indicators", 1);
-  pub_hazard_lights_ = create_publisher<HazardLightsCommand>("output/hazard_lights", 1);
+  pub_gear_ = create_publisher<GearCommand>("output/gear", rclcpp::QoS{1}.transient_local());
+  pub_turn_indicators_ = create_publisher<TurnIndicatorsCommand>(
+    "output/turn_indicators", rclcpp::QoS{1}.transient_local());
+  pub_hazard_lights_ =
+    create_publisher<HazardLightsCommand>("output/hazard_lights", rclcpp::QoS{1}.transient_local());
   pub_heartbeat_ = create_publisher<ManualOperatorHeartbeat>("output/heartbeat", 1);
 
   // Service Client

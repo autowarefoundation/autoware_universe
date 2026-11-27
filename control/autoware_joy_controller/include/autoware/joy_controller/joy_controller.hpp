@@ -98,6 +98,7 @@ private:
 
   rclcpp::Time last_joy_received_time_;
   std::shared_ptr<const JoyConverterBase> joy_;
+  std::shared_ptr<const JoyConverterBase> prev_joy_;
   geometry_msgs::msg::TwistStamped::ConstSharedPtr twist_;
 
   void onJoy();
