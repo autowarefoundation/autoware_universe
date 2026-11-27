@@ -69,6 +69,12 @@ struct DetectionResult
   // number of the windows of the intensity pattern, summed over the rings, not matched because
   // their average intensity is not less than max_average_intensity_threshold
   size_t skipped_window_num_by_high_average_intensity{0};
+  // the largest vote (the number of the rings matched with the pattern at the same bin) among the
+  // bins checked for the detection, and the x of the bin on base_link, computed in the same way as
+  // the marker x. A marker is detected where the vote is more than
+  // vote_threshold_for_detect_marker.
+  int max_vote{0};
+  double max_vote_x{0.0};
   // poses of the detected markers on base_link
   std::vector<landmark_manager::Landmark> landmarks;
 

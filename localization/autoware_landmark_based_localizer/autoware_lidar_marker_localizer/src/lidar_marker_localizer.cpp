@@ -527,6 +527,10 @@ std::vector<landmark_manager::Landmark> LidarMarkerLocalizer::detect_landmarks(
                                          << ")");
   }
 
+  // for tuning vote_threshold_for_detect_marker
+  diagnostics_interface_->add_key_value("max_vote", result.max_vote);
+  diagnostics_interface_->add_key_value("max_vote_x", result.max_vote_x);
+
   pub_center_intensity_grid->publish(result.center_intensity_grid);
   pub_positive_grid->publish(result.positive_grid);
   pub_negative_grid->publish(result.negative_grid);
