@@ -183,6 +183,8 @@ LidarMarkerLocalizer::LidarMarkerLocalizer(const rclcpp::NodeOptions & node_opti
   pub_marker_mapped_ = this->create_publisher<MarkerArray>("~/debug/marker_mapped", qos_marker);
   pub_marker_detected_ = this->create_publisher<PoseArray>(
     "~/debug/marker_detected", param_.queue_size_for_debug_pub_msg);
+  pub_marker_detected_on_base_link_ = this->create_publisher<PoseArray>(
+    "~/debug/marker_detected_on_base_link", param_.queue_size_for_debug_pub_msg);
   pub_debug_pose_with_covariance_ = this->create_publisher<PoseWithCovarianceStamped>(
     "~/debug/pose_with_covariance", param_.queue_size_for_debug_pub_msg);
   pub_marker_pointcloud_ = this->create_publisher<PointCloud2>(
@@ -285,7 +287,31 @@ void LidarMarkerLocalizer::main_process(const PointCloud2::ConstSharedPtr & poin
     return;
   }
 
-  // (1) check if the map have be received
+  // (1) detect marker
+  // This is done before checking the map and the self pose, so that the debug outputs of the
+  // detection (the grids and marker_detected_on_base_link) can be checked without markers in the
+  // map. The detection uses only the point cloud.
+  std::vector<landmark_manager::Landmark> detected_landmarks;
+  if (is_xyziradrt) {
+    detected_landmarks = detect_landmarks<autoware::point_types::PointXYZIRADRT>(points_msg_ptr);
+  } else {
+    detected_landmarks = detect_landmarks<autoware::point_types::PointXYZIRC>(points_msg_ptr);
+  }
+
+  const bool is_detected_marker = !detected_landmarks.empty();
+  diagnostics_interface_->add_key_value("detect_marker_num", detected_landmarks.size());
+
+  // for debug
+  if (pub_marker_detected_on_base_link_->get_subscription_count() > 0) {
+    PoseArray pose_array_msg;
+    pose_array_msg.header = points_msg_ptr->header;
+    for (const landmark_manager::Landmark & landmark : detected_landmarks) {
+      pose_array_msg.poses.push_back(landmark.pose);
+    }
+    pub_marker_detected_on_base_link_->publish(pose_array_msg);
+  }
+
+  // (2) check if the map have be received
   const std::vector<landmark_manager::Landmark> map_landmarks = landmark_manager_.get_landmarks();
   const bool is_received_map = !map_landmarks.empty();
   diagnostics_interface_->add_key_value("is_received_map", is_received_map);
@@ -299,7 +325,7 @@ void LidarMarkerLocalizer::main_process(const PointCloud2::ConstSharedPtr & poin
     return;
   }
 
-  // (2) get Self Pose
+  // (3) get Self Pose
   const std::optional<autoware::localization_util::SmartPoseBuffer::InterpolateResult>
     interpolate_result = ekf_pose_buffer_->interpolate(sensor_ros_time);
 
@@ -317,17 +343,6 @@ void LidarMarkerLocalizer::main_process(const PointCloud2::ConstSharedPtr & poin
 
   ekf_pose_buffer_->pop_old(sensor_ros_time);
   const Pose self_pose = interpolate_result.value().interpolated_pose.pose.pose;
-
-  // (3) detect marker
-  std::vector<landmark_manager::Landmark> detected_landmarks;
-  if (is_xyziradrt) {
-    detected_landmarks = detect_landmarks<autoware::point_types::PointXYZIRADRT>(points_msg_ptr);
-  } else {
-    detected_landmarks = detect_landmarks<autoware::point_types::PointXYZIRC>(points_msg_ptr);
-  }
-
-  const bool is_detected_marker = !detected_landmarks.empty();
-  diagnostics_interface_->add_key_value("detect_marker_num", detected_landmarks.size());
 
   // (4) check distance to the nearest marker
   const landmark_manager::Landmark nearest_marker = get_nearest_landmark(self_pose, map_landmarks);
