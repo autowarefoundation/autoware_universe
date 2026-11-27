@@ -48,6 +48,14 @@
 namespace autoware::lidar_marker_localizer
 {
 
+// The name of the diagnostics status is "<node name>: <diagnostic name>". When the instances run
+// with the same node name in different namespaces (e.g. one per LiDAR), the last element of the
+// namespace is prefixed to base_name, e.g. "left_upper/marker_detection_status" for the namespace
+// "/localization/pose_estimator/lidar_marker_localizer/left_upper", so that the statuses can be
+// distinguished. base_name is returned as it is if the last element is empty or the node name.
+std::string make_diagnostic_name(
+  const std::string & node_namespace, const std::string & node_name, const std::string & base_name);
+
 class LidarMarkerLocalizer : public rclcpp::Node
 {
   using HADMapBin = autoware_map_msgs::msg::LaneletMapBin;
