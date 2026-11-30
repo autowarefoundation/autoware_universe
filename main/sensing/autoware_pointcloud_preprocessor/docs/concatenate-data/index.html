@@ -23975,10 +23975,7 @@ status:
 <h2 id="offline-use-from-python">Offline use from Python<a class="headerlink" href="#offline-use-from-python" title="Permanent link">#</a></h2>
 <p><code>autoware_pointcloud_preprocessor.concatenate_pointclouds.Concatenator</code> runs the node's concatenation core (<code>CloudConcatenator</code>) without ROS, e.g. to re-concatenate a rosbag. The caller supplies each cloud's arrival time (here the record time), which takes the place of the node's clock:</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">autoware_pointcloud_preprocessor.concatenate_pointclouds</span><span class="w"> </span><span class="kn">import</span> <span class="n">Concatenator</span><span class="p">,</span> <span class="n">FrameStatus</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">geometry_msgs.msg</span><span class="w"> </span><span class="kn">import</span> <span class="n">TwistWithCovarianceStamped</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">rclpy.serialization</span><span class="w"> </span><span class="kn">import</span> <span class="n">deserialize_message</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">rosbag2_py</span><span class="w"> </span><span class="kn">import</span> <span class="n">ConverterOptions</span><span class="p">,</span> <span class="n">SequentialReader</span><span class="p">,</span> <span class="n">StorageOptions</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">sensor_msgs.msg</span><span class="w"> </span><span class="kn">import</span> <span class="n">PointCloud2</span>
 
 <span class="n">input_topics</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"/sensing/lidar/top/pointcloud"</span><span class="p">,</span> <span class="s2">"/sensing/lidar/left/pointcloud"</span><span class="p">]</span>
 <span class="n">twist_topic</span> <span class="o">=</span> <span class="s2">"/sensing/vehicle_velocity_converter/twist_with_covariance"</span>
@@ -23991,11 +23988,11 @@ status:
 <span class="n">reader</span><span class="o">.</span><span class="n">open</span><span class="p">(</span><span class="n">StorageOptions</span><span class="p">(</span><span class="n">uri</span><span class="o">=</span><span class="s2">"my_bag"</span><span class="p">,</span> <span class="n">storage_id</span><span class="o">=</span><span class="s2">"mcap"</span><span class="p">),</span> <span class="n">ConverterOptions</span><span class="p">(</span><span class="s2">""</span><span class="p">,</span> <span class="s2">""</span><span class="p">))</span>
 <span class="k">while</span> <span class="n">reader</span><span class="o">.</span><span class="n">has_next</span><span class="p">():</span>
     <span class="n">topic</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">record_time_ns</span> <span class="o">=</span> <span class="n">reader</span><span class="o">.</span><span class="n">read_next</span><span class="p">()</span>
+    <span class="c1"># The messages are passed as the bag stores them, without deserializing them in Python.</span>
     <span class="k">if</span> <span class="n">topic</span> <span class="o">==</span> <span class="n">twist_topic</span><span class="p">:</span>
-        <span class="n">concatenator</span><span class="o">.</span><span class="n">process_twist</span><span class="p">(</span><span class="n">deserialize_message</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">TwistWithCovarianceStamped</span><span class="p">))</span>
+        <span class="n">concatenator</span><span class="o">.</span><span class="n">process_twist</span><span class="p">(</span><span class="n">data</span><span class="p">)</span>
     <span class="k">elif</span> <span class="n">topic</span> <span class="ow">in</span> <span class="n">input_topics</span><span class="p">:</span>
-        <span class="n">cloud</span> <span class="o">=</span> <span class="n">deserialize_message</span><span class="p">(</span><span class="n">data</span><span class="p">,</span> <span class="n">PointCloud2</span><span class="p">)</span>
-        <span class="k">for</span> <span class="n">frame</span> <span class="ow">in</span> <span class="n">concatenator</span><span class="o">.</span><span class="n">process_cloud</span><span class="p">(</span><span class="n">topic</span><span class="p">,</span> <span class="n">cloud</span><span class="p">,</span> <span class="n">arrival_time</span><span class="o">=</span><span class="n">record_time_ns</span> <span class="o">*</span> <span class="mf">1e-9</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">frame</span> <span class="ow">in</span> <span class="n">concatenator</span><span class="o">.</span><span class="n">process_cloud</span><span class="p">(</span><span class="n">topic</span><span class="p">,</span> <span class="n">data</span><span class="p">,</span> <span class="n">arrival_time</span><span class="o">=</span><span class="n">record_time_ns</span> <span class="o">*</span> <span class="mf">1e-9</span><span class="p">):</span>
             <span class="n">handle</span><span class="p">(</span><span class="n">frame</span><span class="p">)</span>
 <span class="k">for</span> <span class="n">frame</span> <span class="ow">in</span> <span class="n">concatenator</span><span class="o">.</span><span class="n">flush</span><span class="p">():</span>
     <span class="n">handle</span><span class="p">(</span><span class="n">frame</span><span class="p">)</span>
@@ -24005,7 +24002,8 @@ status:
 <li>The same messages with the same arrival times always give the same frames.</li>
 <li>Each transform maps a sensor frame directly into the output frame, as <code>lookup_transform(output_frame, sensor_frame, ...)</code> returns.</li>
 <li>To reproduce the node exactly, pass its <code>max_open_collectors</code> and <code>reject_late_clouds=True</code>.</li>
-<li>Keep <code>cloud.data</code> as the <code>array('B')</code> that <code>deserialize_message</code> returns; assigning <code>bytes</code> is slow.</li>
+<li>Clouds, twists and odometry can also be passed as message objects, but those have to be serialized first, which is slower. Transforms are always passed as message objects, since rosbags store them inside <code>tf2_msgs/msg/TFMessage</code>s.</li>
+<li>When building clouds in Python, keep <code>cloud.data</code> as the <code>array('B')</code> that <code>deserialize_message</code> returns; assigning <code>bytes</code> is slow.</li>
 </ul>
 <p>See the docstrings (<code>help(Concatenator)</code>) for all options and exceptions.</p>
 <h2 id="assumptions-known-limits">Assumptions / Known Limits<a class="headerlink" href="#assumptions-known-limits" title="Permanent link">#</a></h2>

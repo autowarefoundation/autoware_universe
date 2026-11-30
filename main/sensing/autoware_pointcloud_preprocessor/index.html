@@ -23435,8 +23435,9 @@ of <a href="https://github.com/ros-perception/perception_pcl/issues/9">this issu
 <h2 id="python-binding-for-point-cloud-concatenation">Python binding for point cloud concatenation<a class="headerlink" href="#python-binding-for-point-cloud-concatenation" title="Permanent link">#</a></h2>
 <p>The concatenation core (<code>CloudConcatenator</code>, which the <code>concatenate_data</code> node runs) can be used
 from Python through <code>autoware_pointcloud_preprocessor.concatenate_pointclouds</code>. It is built and
-installed with the package, so no extra build option is needed. It takes and returns rclpy messages
-and needs no ROS node: no <code>rclpy.init()</code>, no executor and no TF listener. This makes it useful for
+installed with the package, so no extra build option is needed. It takes clouds, twists and
+odometry serialized, as rosbags store them, or as rclpy messages, and returns rclpy messages. It
+needs no ROS node: no <code>rclpy.init()</code>, no executor and no TF listener. This makes it useful for
 offline work such as re-concatenating a rosbag.</p>
 <div class="highlight"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">autoware_pointcloud_preprocessor.concatenate_pointclouds</span><span class="w"> </span><span class="kn">import</span> <span class="n">Concatenator</span><span class="p">,</span> <span class="n">FrameStatus</span>
 
@@ -23447,9 +23448,9 @@ offline work such as re-concatenating a rosbag.</p>
 <span class="p">)</span>
 <span class="n">concatenator</span><span class="o">.</span><span class="n">set_transform</span><span class="p">(</span><span class="n">top_to_base_link</span><span class="p">)</span>  <span class="c1"># a TransformStamped per sensor frame</span>
 <span class="n">concatenator</span><span class="o">.</span><span class="n">set_transform</span><span class="p">(</span><span class="n">left_to_base_link</span><span class="p">)</span>
-<span class="n">concatenator</span><span class="o">.</span><span class="n">process_twist</span><span class="p">(</span><span class="n">twist</span><span class="p">)</span>  <span class="c1"># TwistWithCovarianceStamped; or process_odometry(odometry)</span>
+<span class="n">concatenator</span><span class="o">.</span><span class="n">process_twist</span><span class="p">(</span><span class="n">twist</span><span class="p">)</span>  <span class="c1"># serialized TwistWithCovarianceStamped; or process_odometry()</span>
 
-<span class="c1"># Feed the clouds in arrival order. The arrival time (seconds) replaces the node's clock.</span>
+<span class="c1"># Feed the serialized clouds in arrival order. The arrival time (seconds) replaces the node's clock.</span>
 <span class="k">for</span> <span class="n">frame</span> <span class="ow">in</span> <span class="n">concatenator</span><span class="o">.</span><span class="n">process_cloud</span><span class="p">(</span><span class="s2">"/sensing/lidar/top/pointcloud"</span><span class="p">,</span> <span class="n">cloud</span><span class="p">,</span> <span class="n">arrival_time</span><span class="o">=</span><span class="n">t</span><span class="p">):</span>
     <span class="k">if</span> <span class="n">frame</span><span class="o">.</span><span class="n">status</span> <span class="ow">is</span> <span class="n">FrameStatus</span><span class="o">.</span><span class="n">COMPLETE</span><span class="p">:</span>
         <span class="n">merged</span> <span class="o">=</span> <span class="n">frame</span><span class="o">.</span><span class="n">result</span><span class="o">.</span><span class="n">concatenated_cloud</span>  <span class="c1"># sensor_msgs.msg.PointCloud2</span>
@@ -23461,6 +23462,9 @@ offline work such as re-concatenating a rosbag.</p>
 <code>result.concatenation_info</code>, <code>result.motion_compensation_status</code> and
 <code>result.dropped_sources_missing_transform</code>. <code>frame.build_diagnostics()</code> returns the
 <code>DiagnosticStatus</code> the node would publish for it.</p>
+<p>Clouds, twists and odometry can also be passed as message objects, but those have to be
+serialized first, which is slower. Transforms are always passed as message objects, since rosbags
+store them inside <code>tf2_msgs/msg/TFMessage</code>s.</p>
 <p>The arguments, return values and exceptions of each call are in the docstrings
 (<code>help(Concatenator)</code>).</p>
 <p>A runnable example is <a href="#concatenate_without_ros_nodepy"><code>examples/concatenate_without_ros_node.py</code></a>.
