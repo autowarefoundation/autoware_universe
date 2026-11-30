@@ -45,6 +45,7 @@ DetectionParam make_param()
   param.positive_match_num_threshold = 2;
   param.negative_match_num_threshold = 2;
   param.vote_threshold_for_detect_marker = 1;
+  param.max_average_intensity_threshold = 0.0;  // disabled
   param.marker_to_vehicle_offset_y = 1.0;
   param.marker_height_from_ground = 0.5;
   param.reference_ring_number = all_rings_as_reference;
@@ -316,6 +317,85 @@ TEST(DetectLandmarks, DetectMarkerOnRoadSurfaceWithoutReferenceRing)
 
 namespace
 {
+// Rings 0, 1 and 2 at y = 2.0, 2.5 and 3.0, with one point per bin at x = 0, 1, ... and the
+// given intensities along the x-axis.
+pcl::PointCloud<PointT> make_points_with_intensities(const std::vector<std::uint8_t> & intensities)
+{
+  pcl::PointCloud<PointT> points;
+  for (std::uint16_t ring = 0; ring < 3; ++ring) {
+    for (size_t x = 0; x < intensities.size(); ++x) {
+      PointT point;
+      point.x = static_cast<float>(x);
+      point.y = 2.0F + 0.5F * static_cast<float>(ring);
+      point.z = 0.0F;
+      point.intensity = intensities[x];
+      point.channel = ring;
+      points.push_back(point);
+    }
+  }
+  return points;
+}
+
+// A marker on a dark surface at bins 0 to 3 (average 105) and a pattern of the same shape on a
+// bright surface facing the LiDAR at bins 8 to 11 (average 200).
+// Both match the pattern since only the relative intensity in the window is compared.
+pcl::PointCloud<PointT> make_points_with_marker_and_bright_surface()
+{
+  return make_points_with_intensities(
+    {10, 200, 200, 10, 10, 10, 10, 10, 150, 250, 250, 150, 150, 150, 150, 150});
+}
+}  // namespace
+
+// Without the average intensity check, the pattern on the bright surface is also detected.
+TEST(DetectLandmarks, DetectPatternOnBrightSurfaceWithoutAverageIntensityCheck)
+{
+  const DetectionResult result =
+    detect_landmarks(make_points_with_marker_and_bright_surface(), make_header(), make_param());
+
+  EXPECT_EQ(result.status, DetectionStatus::ok);
+  ASSERT_EQ(result.landmarks.size(), 2U);
+  EXPECT_DOUBLE_EQ(result.landmarks[0].pose.position.x, 2.0);
+  EXPECT_DOUBLE_EQ(result.landmarks[1].pose.position.x, 10.0);
+  EXPECT_EQ(result.skipped_window_num_by_high_average_intensity, 0U);
+}
+
+// The average intensity check rejects only the pattern on the bright surface.
+TEST(DetectLandmarks, RejectPatternOnBrightSurfaceByAverageIntensity)
+{
+  DetectionParam param = make_param();
+  param.max_average_intensity_threshold = 150.0;
+
+  const DetectionResult result =
+    detect_landmarks(make_points_with_marker_and_bright_surface(), make_header(), param);
+
+  EXPECT_EQ(result.status, DetectionStatus::ok);
+  ASSERT_EQ(result.landmarks.size(), 1U);
+  EXPECT_DOUBLE_EQ(result.landmarks.front().pose.position.x, 2.0);
+  EXPECT_GT(result.skipped_window_num_by_high_average_intensity, 0U);
+}
+
+// The window of the marker in make_points(10, true) has the average intensity
+// (10 + 200 + 200 + 10) / 4 = 105, which is rejected by the threshold of 105 but not by 106.
+TEST(DetectLandmarks, RejectWindowWithAverageIntensityEqualToThreshold)
+{
+  DetectionParam param = make_param();
+
+  param.max_average_intensity_threshold = 105.0;
+  const DetectionResult rejected = detect_landmarks(make_points(10, true), make_header(), param);
+  EXPECT_EQ(rejected.status, DetectionStatus::ok);
+  EXPECT_TRUE(rejected.landmarks.empty());
+  EXPECT_GT(rejected.skipped_window_num_by_high_average_intensity, 0U);
+
+  param.max_average_intensity_threshold = 106.0;
+  const DetectionResult detected = detect_landmarks(make_points(10, true), make_header(), param);
+  EXPECT_EQ(detected.status, DetectionStatus::ok);
+  ASSERT_EQ(detected.landmarks.size(), 1U);
+  EXPECT_DOUBLE_EQ(detected.landmarks.front().pose.position.x, 5.0);
+  EXPECT_EQ(detected.skipped_window_num_by_high_average_intensity, 0U);
+}
+
+namespace
+{
 rclcpp::NodeOptions make_node_options(
   const int64_t ring_id_min, const int64_t ring_id_max, const int64_t reference_ring_number)
 {
@@ -332,6 +412,7 @@ rclcpp::NodeOptions make_node_options(
      {"positive_match_num_threshold", 1},
      {"negative_match_num_threshold", 1},
      {"vote_threshold_for_detect_marker", 1},
+     {"max_average_intensity_threshold", 0.0},
      {"marker_to_vehicle_offset_y", 0.0},
      {"marker_height_from_ground", 0.0},
      {"reference_ring_number", reference_ring_number},
