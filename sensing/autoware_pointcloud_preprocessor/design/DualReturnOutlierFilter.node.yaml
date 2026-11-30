@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.4.1
 
 # node information
 name: DualReturnOutlierFilter.node
@@ -49,4 +49,12 @@ processes:
       - on_input: input
     outcomes:
       - to_output: output
+      - to_queue: visibility
+  # diagnostic_updater timer; reports the visibility of the latest filtered cloud
+  - name: diagnose_visibility
+    trigger_conditions:
+      - periodic: 10.0 # Hz
+    reads:
+      - from_queue: visibility
+    outcomes:
       - to_output: diagnostics

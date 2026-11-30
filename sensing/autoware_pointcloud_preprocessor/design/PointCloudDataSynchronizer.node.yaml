@@ -60,10 +60,18 @@ processes:
       - on_input: twist
     outcomes:
       - to_queue: twist
-  - name: synchronize
+  - name: update
     trigger_conditions:
       - on_input: input1
       - on_input: input2
+    outcomes:
+      - to_trigger: synchronize
+  # Fires when every input cloud is collected, or on the one-shot timeout (timeout_sec) after
+  # the first cloud.
+  - name: synchronize
+    trigger_conditions:
+      - on_trigger: update
+      - periodic: $(eval 1.0 / ${parameter timeout_sec}) # Hz
     reads:
       - from_queue: twist
     outcomes:

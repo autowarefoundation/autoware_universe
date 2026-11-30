@@ -147,6 +147,7 @@ param_values:
 
 # processes
 processes:
+  # ~/input/odometry is subscribed only with ego_source: odometry (default: tf)
   - name: queue_odometry
     trigger_conditions:
       - on_input: odometry
