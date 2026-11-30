@@ -23340,6 +23340,13 @@
 <td>≥0</td>
 </tr>
 <tr>
+<td>max_<wbr>average_<wbr>intensity_<wbr>threshold</wbr></wbr></wbr></td>
+<td>float</td>
+<td>The pattern is not matched where the average intensity of the bins in the window of intensity_pattern is not less than this, to prevent false detection on surfaces directly facing the LiDAR. 0.0 disables the check.</td>
+<td>0.0</td>
+<td>≥0.0</td>
+</tr>
+<tr>
 <td>marker_<wbr>to_<wbr>vehicle_<wbr>offset_<wbr>y</wbr></wbr></wbr></wbr></td>
 <td>float</td>
 <td>Y-axis offset from the center of the marker to vehicle. [m]</td>
@@ -23476,7 +23483,7 @@ In this case the validation at startup does not know the range of the ring filte
 <p><img alt="detection_algorithm" src="doc_image/detection_algorithm.png"></p>
 <ol>
 <li>Split the LiDAR point cloud into rings along the x-axis of the base_link coordinate system at intervals of the <code>resolution</code> size.</li>
-<li>Find the portion of intensity that matches the <code>intensity_pattern</code>.</li>
+<li>Find the portion of intensity that matches the <code>intensity_pattern</code>. If <code>max_average_intensity_threshold</code> is greater than 0.0, a portion whose average intensity is not less than it is not matched, to prevent false detection on surfaces directly facing the LiDAR.</li>
 <li>Perform steps 1 and 2 for each ring, accumulate the matching indices, and detect portions where the count exceeds the <code>vote_threshold_for_detect_marker</code> as markers.</li>
 </ol>
 <h2 id="sample-dataset">Sample Dataset<a class="headerlink" href="#sample-dataset" title="Permanent link">#</a></h2>
