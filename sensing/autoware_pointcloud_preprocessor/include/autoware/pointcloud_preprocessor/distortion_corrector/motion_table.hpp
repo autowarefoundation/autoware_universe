@@ -37,6 +37,10 @@
 /// The velocity at a time `t` is that of the first motion sample stamped at or after `t` (the last
 /// sample if there is none), and counts as missing if that sample is more than
 /// `max_sample_distance_ns` away from `t`.
+///
+/// Whether a sample is missing is decided once per integration step, not per point. A change that
+/// falls between two sample stamps takes effect up to a bin width early: in the poses from there
+/// on, and in the flags, which are the same for all points of a bin.
 namespace autoware::pointcloud_preprocessor::motion_table
 {
 
@@ -306,6 +310,8 @@ std::int64_t end_of_validity(const std::vector<SampleT> & samples)
 /// `twists` and `angular_velocities` must be sorted by stamp. The latter are ignored unless
 /// `use_angular_velocities` is set. The table ends where the motion samples run out; its last bin
 /// holds the final pose with zero rates, for all later points.
+/// The table holds at most `max_bin_count` bins, so that last bin starts no later than
+/// `(max_bin_count - 1) * bin_width_ns`, about 4.29 s, even if the motion samples reach further.
 template <typename IntegratorT>
 void build(
   const std::vector<TwistSample> & twists,
