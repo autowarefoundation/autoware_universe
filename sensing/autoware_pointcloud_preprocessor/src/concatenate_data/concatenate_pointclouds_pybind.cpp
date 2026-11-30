@@ -78,15 +78,13 @@ PointFormat parse_output_point_type(const std::string & output_point_type)
 template <typename MsgT>
 MsgT deserialize(const py::bytes & data)
 {
-  const auto error = [](const std::string & reason) {
-    return std::invalid_argument(
-      std::string("Could not deserialize ") + rosidl_generator_traits::name<MsgT>() + ": " +
-      reason);
+  const auto error_prefix = [] {
+    return std::string("Could not deserialize ") + rosidl_generator_traits::name<MsgT>() + ": ";
   };
 
   const std::string_view buffer = data;
   if (buffer.empty()) {
-    throw error("the serialized message is empty");
+    throw std::invalid_argument(error_prefix() + "the serialized message is empty");
   }
 
   rclcpp::SerializedMessage serialized(buffer.size());
@@ -98,7 +96,7 @@ MsgT deserialize(const py::bytes & data)
   try {
     rclcpp::Serialization<MsgT>().deserialize_message(&serialized, &msg);
   } catch (const std::runtime_error & e) {
-    throw error(e.what());
+    throw std::invalid_argument(error_prefix() + e.what());
   }
   return msg;
 }
