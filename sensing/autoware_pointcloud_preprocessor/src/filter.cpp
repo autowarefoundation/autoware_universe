@@ -55,7 +55,7 @@
 
 #include <pcl_ros/transforms.hpp>
 
-#include <pcl/io/io.h>
+#include <pcl/common/io.h>
 
 #include <memory>
 #include <set>
