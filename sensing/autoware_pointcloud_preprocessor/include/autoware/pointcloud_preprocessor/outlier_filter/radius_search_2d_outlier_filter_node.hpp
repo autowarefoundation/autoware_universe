@@ -17,6 +17,11 @@
 
 #include "autoware/pointcloud_preprocessor/filter.hpp"
 
+#ifdef _OPENMP
+// PCL 1.15 registration and radius_outlier_removal headers call omp_get_num_procs() without
+// including omp.h.
+#include <omp.h>
+#endif
 #include <pcl/common/impl/common.hpp>
 
 #include <pcl/filters/extract_indices.h>
