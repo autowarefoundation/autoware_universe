@@ -75,7 +75,7 @@ std::shared_ptr<rmw_request_id_t> GenericService::create_request_header()
 
 void GenericService::handle_request(RequestHeaderArg request_header, MessageArg request)
 {
-  callback_(shared_from_this(), std::move(request_header), std::move(request));
+  callback_(shared_from_this(), request_header, request);
 }
 
 GenericService::SharedResponse GenericService::create_response()
