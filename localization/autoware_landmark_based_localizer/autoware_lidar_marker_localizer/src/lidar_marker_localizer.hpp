@@ -39,6 +39,7 @@
 #include <tf2_ros/buffer.h>
 #include <tf2_ros/transform_listener.h>
 
+#include <atomic>
 #include <deque>
 #include <memory>
 #include <mutex>
@@ -144,7 +145,7 @@ private:
   rclcpp::Publisher<nav_msgs::msg::OccupancyGrid>::SharedPtr pub_vote_grid;
 
   Param param_;
-  bool is_activated_;
+  std::atomic<bool> is_activated_;
   std::unique_ptr<autoware::localization_util::SmartPoseBuffer> ekf_pose_buffer_;
 
   landmark_manager::LandmarkManager landmark_manager_;

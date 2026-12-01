@@ -94,7 +94,7 @@ void validate_ring_parameters(const DetectionParam & param)
 }  // namespace
 
 LidarMarkerLocalizer::LidarMarkerLocalizer(const rclcpp::NodeOptions & node_options)
-: Node("lidar_marker_localizer", node_options), is_activated_(false)
+: Node("lidar_marker_localizer", node_options), is_activated_(true)
 {
   using std::placeholders::_1;
   using std::placeholders::_2;
@@ -241,8 +241,11 @@ void LidarMarkerLocalizer::map_bin_callback(const HADMapBin::ConstSharedPtr & ma
 void LidarMarkerLocalizer::self_pose_callback(
   const PoseWithCovarianceStamped::ConstSharedPtr & self_pose_msg_ptr)
 {
-  // TODO(YamatoAndo)
-  // if (!is_activated_) return;
+  // Do not buffer while deactivated. pop_old() is called only in main_process(), so the buffer
+  // would grow without limit.
+  if (!is_activated_) {
+    return;
+  }
 
   if (self_pose_msg_ptr->header.frame_id == "map") {
     ekf_pose_buffer_->push_back(self_pose_msg_ptr);
@@ -259,7 +262,19 @@ void LidarMarkerLocalizer::points_callback(const PointCloud2::ConstSharedPtr & p
 {
   const auto sensor_ros_time = points_msg_ptr->header.stamp;
 
+  const bool is_activated = is_activated_;
+  if (!is_activated) {
+    // Publish only is_activated, so that the checks skipped while deactivated do not look failed.
+    // Keep the level OK. Being deactivated is normal, e.g. while the pose estimator arbiter uses
+    // another estimator, so WARN would last as long as the node is deactivated.
+    diagnostics_interface_->clear();
+    diagnostics_interface_->add_key_value("is_activated", is_activated);
+    diagnostics_interface_->publish(sensor_ros_time);
+    return;
+  }
+
   initialize_diagnostics();
+  diagnostics_interface_->add_key_value("is_activated", is_activated);
 
   main_process(points_msg_ptr);
 
@@ -448,10 +463,14 @@ void LidarMarkerLocalizer::main_process(const PointCloud2::ConstSharedPtr & poin
 void LidarMarkerLocalizer::service_trigger_node(
   const SetBool::Request::SharedPtr req, SetBool::Response::SharedPtr res)
 {
-  is_activated_ = req->data;
-  if (is_activated_) {
+  // Clear only when the node is activated from the deactivated state, so that a repeated "true"
+  // does not drop the buffered poses. The poses buffered before the deactivation are stale.
+  // Clear before setting the flag, so that no pose received after the activation is dropped.
+  // Only this callback writes the flag, so reading and writing it separately is safe.
+  if (req->data && !is_activated_) {
     ekf_pose_buffer_->clear();
   }
+  is_activated_ = req->data;
   res->success = true;
 }
 

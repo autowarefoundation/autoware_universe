@@ -37,6 +37,12 @@
 | `~/debug/matched_grid`          | `nav_msgs::msg::OccupancyGrid`                  | Matched pattern grid for debug                       |
 | `~/debug/vote_grid`             | `nav_msgs::msg::OccupancyGrid`                  | Vote grid for marker detection debug                 |
 
+#### Services
+
+| Name                         | Type                     | Description                                                                                                                                                                                                                                               |
+| :--------------------------- | :----------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `~/service/trigger_node_srv` | `std_srvs::srv::SetBool` | Activate (`true`) or deactivate (`false`) the processing. The node is activated at startup. While deactivated, the node processes neither the point cloud nor the EKF pose. The buffered EKF poses are cleared when activated from the deactivated state. |
+
 ## Parameters
 
 {{ json_to_markdown("localization/autoware_landmark_based_localizer/autoware_lidar_marker_localizer/schema/lidar_marker_localizer.schema.json") }}
