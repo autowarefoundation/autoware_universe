@@ -113,7 +113,7 @@ end group
 ![detection_algorithm](./doc_image/detection_algorithm.png)
 
 1. Split the LiDAR point cloud into rings along the x-axis of the base_link coordinate system at intervals of the `resolution` size.
-2. Find the portion of intensity that matches the `intensity_pattern`.
+2. Find the portion of intensity that matches the `intensity_pattern`. If `max_average_intensity_threshold` is greater than 0.0, a portion whose average intensity is not less than it is not matched, to prevent false detection on surfaces directly facing the LiDAR.
 3. Perform steps 1 and 2 for each ring, accumulate the matching indices, and detect portions where the count exceeds the `vote_threshold_for_detect_marker` as markers.
 
 ## Sample Dataset
