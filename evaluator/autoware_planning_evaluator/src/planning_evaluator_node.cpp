@@ -26,6 +26,8 @@
 
 #include "boost/lexical_cast.hpp"
 
+#include <rclcpp/version.h>
+
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
@@ -171,8 +173,14 @@ PlanningEvaluatorNode::~PlanningEvaluatorNode()
     }
 
     // get output folder
+    // rclcpp 29 deprecates get_logging_directory(), and later releases remove it.
+#if RCLCPP_VERSION_GTE(29, 0, 0)
+    const std::string output_folder_str =
+      rclcpp::get_log_directory().string() + "/autoware_metrics";
+#else
     const std::string output_folder_str =
       rclcpp::get_logging_directory().string() + "/autoware_metrics";
+#endif
     if (!std::filesystem::exists(output_folder_str)) {
       if (!std::filesystem::create_directories(output_folder_str)) {
         RCLCPP_ERROR(
