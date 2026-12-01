@@ -39,9 +39,9 @@
 
 #### Services
 
-| Name                         | Type                     | Description                                                                                                                                                                                                                                               |
-| :--------------------------- | :----------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `~/service/trigger_node_srv` | `std_srvs::srv::SetBool` | Activate (`true`) or deactivate (`false`) the processing. The node is activated at startup. While deactivated, the node processes neither the point cloud nor the EKF pose. The buffered EKF poses are cleared when activated from the deactivated state. |
+| Name                         | Type                     | Description                                                                                                                                                                                                                                                                                                                                           |
+| :--------------------------- | :----------------------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `~/service/trigger_node_srv` | `std_srvs::srv::SetBool` | Activate (`true`) or deactivate (`false`) the processing. The node is activated at startup. While deactivated, the node skips the processing of the point cloud and publishes only `is_activated` in the diagnostics. The EKF poses of the last `self_pose_timeout_sec` are kept buffered, so that the processing resumes right after the activation. |
 
 ## Parameters
 

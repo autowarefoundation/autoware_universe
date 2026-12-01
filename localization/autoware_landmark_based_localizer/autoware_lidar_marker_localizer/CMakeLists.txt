@@ -28,7 +28,11 @@ rclcpp_components_register_node(${PROJECT_NAME}
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
   ament_lint_auto_find_test_dependencies()
-  ament_auto_add_gtest(test_lidar_marker_localizer test/test_lidar_marker_localizer.cpp)
+  # Isolated so that the node tests do not talk to the nodes of other test processes
+  ament_add_ros_isolated_gtest(test_lidar_marker_localizer test/test_lidar_marker_localizer.cpp)
+  target_link_libraries(test_lidar_marker_localizer ${PROJECT_NAME})
+  ament_target_dependencies(test_lidar_marker_localizer
+    ${${PROJECT_NAME}_FOUND_BUILD_DEPENDS} ${${PROJECT_NAME}_FOUND_TEST_DEPENDS})
   target_include_directories(test_lidar_marker_localizer PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 endif()
 
