@@ -13,7 +13,7 @@
   <buildtool_depend>ament_cmake</buildtool_depend>
   <buildtool_depend>autoware_cmake</buildtool_depend>
 
-  <build_depend>qtbase5-dev</build_depend>
+  <build_depend>qtbase-dev</build_depend>
 
   <depend>autoware_internal_planning_msgs</depend>
   <depend>autoware_motion_utils</depend>
