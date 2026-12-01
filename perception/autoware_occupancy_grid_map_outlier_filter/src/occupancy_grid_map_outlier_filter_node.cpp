@@ -98,6 +98,15 @@ boost::optional<char> getCost(
   return boost::none;
 }
 
+// message_filters on ROS 2 Lyrical and later takes rclcpp::QoS, and removed subscriber.h.
+auto to_message_filters_qos(const rclcpp::QoS & qos)
+{
+#if __has_include(<message_filters/subscriber.h>)
+  return qos.get_rmw_qos_profile();
+#else
+  return qos;
+#endif
+}
 }  // namespace
 
 namespace autoware::occupancy_grid_map_outlier_filter
@@ -246,9 +255,10 @@ OccupancyGridMapOutlierFilterComponent::OccupancyGridMapOutlierFilterComponent(
   tf2_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf2_);
 
   /* Subscriber and publisher */
-  pointcloud_sub_.subscribe(this, "~/input/pointcloud", rmw_qos_profile_sensor_data);
+  pointcloud_sub_.subscribe(
+    this, "~/input/pointcloud", to_message_filters_qos(rclcpp::SensorDataQoS()));
   occupancy_grid_map_sub_.subscribe(
-    this, "~/input/occupancy_grid_map", rclcpp::QoS{1}.get_rmw_qos_profile());
+    this, "~/input/occupancy_grid_map", to_message_filters_qos(rclcpp::QoS{1}));
   sync_ptr_ = std::make_shared<Sync>(SyncPolicy(5), occupancy_grid_map_sub_, pointcloud_sub_);
   sync_ptr_->registerCallback(
     std::bind(

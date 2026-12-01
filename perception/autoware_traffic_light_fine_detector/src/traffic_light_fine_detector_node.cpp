@@ -30,6 +30,19 @@ namespace fs = ::std::experimental::filesystem;
 #include <utility>
 #include <vector>
 
+namespace
+{
+// message_filters on ROS 2 Lyrical and later takes rclcpp::QoS, and removed subscriber.h.
+auto to_message_filters_qos(const rclcpp::QoS & qos)
+{
+#if __has_include(<message_filters/subscriber.h>)
+  return qos.get_rmw_qos_profile();
+#else
+  return qos;
+#endif
+}
+}  // namespace
+
 namespace autoware::traffic_light
 {
 TrafficLightFineDetectorNode::TrafficLightFineDetectorNode(const rclcpp::NodeOptions & options)
@@ -106,8 +119,8 @@ void TrafficLightFineDetectorNode::connectCb()
     expect_roi_sub_.unsubscribe();
   } else if (!image_sub_.getSubscriber()) {
     image_sub_.subscribe(this, "~/input/image", "raw", rmw_qos_profile_sensor_data);
-    rough_roi_sub_.subscribe(this, "~/input/rois", rclcpp::QoS{1}.get_rmw_qos_profile());
-    expect_roi_sub_.subscribe(this, "~/expect/rois", rclcpp::QoS{1}.get_rmw_qos_profile());
+    rough_roi_sub_.subscribe(this, "~/input/rois", to_message_filters_qos(rclcpp::QoS{1}));
+    expect_roi_sub_.subscribe(this, "~/expect/rois", to_message_filters_qos(rclcpp::QoS{1}));
   }
 }
 
