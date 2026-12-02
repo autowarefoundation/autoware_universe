@@ -16,7 +16,7 @@
 #include "gtest/gtest.h"
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp/time.hpp"
-#include "tf2_ros/transform_broadcaster.h"
+#include "tf2_ros/transform_broadcaster.hpp"
 
 #include <autoware/planning_evaluator/planning_evaluator_node.hpp>
 #include <autoware/planning_factor_interface/planning_factor_interface.hpp>

@@ -31,13 +31,13 @@
 #include <autoware/cuda_utils/cuda_gtest_utils.hpp>
 #include <autoware/lanelet2_utils/conversion.hpp>
 #include <rclcpp/rclcpp.hpp>
+#include <tf2_ros/static_transform_broadcaster.hpp>
 
 #include <geometry_msgs/msg/transform_stamped.hpp>
 #include <tier4_perception_msgs/msg/traffic_light_array.hpp>
 
 #include <gtest/gtest.h>
 #include <lanelet2_core/LaneletMap.h>
-#include <tf2_ros/static_transform_broadcaster.h>
 
 #include <chrono>
 #include <cstdint>
