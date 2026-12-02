@@ -19,6 +19,11 @@
 #include "autoware_utils/ros/published_time_publisher.hpp"
 #include "autoware_utils/system/time_keeper.hpp"
 
+#ifdef _OPENMP
+// PCL 1.15 registration and radius_outlier_removal headers call omp_get_num_procs() without
+// including omp.h.
+#include <omp.h>
+#endif
 #include <pcl/common/impl/common.hpp>
 #include <rclcpp/rclcpp.hpp>
 
