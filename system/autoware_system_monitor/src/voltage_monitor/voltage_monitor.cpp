@@ -121,7 +121,7 @@ void VoltageMonitor::checkVoltage(diagnostic_updater::DiagnosticStatusWrapper & 
         voltage = std::stof(voltageString);
       } catch (std::regex_error & e) {
         stat.summary(DiagStatus::WARN, "format error");
-        stat.add("exception in std::regex_search ", fmt::format("{}", e.code()));
+        stat.add("exception in std::regex_search ", fmt::format("{}", static_cast<int>(e.code())));
         return;
       }
       break;

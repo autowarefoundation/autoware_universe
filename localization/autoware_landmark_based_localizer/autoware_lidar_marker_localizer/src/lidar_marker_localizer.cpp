@@ -117,6 +117,8 @@ LidarMarkerLocalizer::LidarMarkerLocalizer(const rclcpp::NodeOptions & node_opti
     this->declare_parameter<int64_t>("negative_match_num_threshold");
   param_.detection.vote_threshold_for_detect_marker =
     this->declare_parameter<int64_t>("vote_threshold_for_detect_marker");
+  param_.detection.max_average_intensity_threshold =
+    this->declare_parameter<double>("max_average_intensity_threshold");
   param_.detection.marker_to_vehicle_offset_y =
     this->declare_parameter<double>("marker_to_vehicle_offset_y");
   param_.detection.marker_height_from_ground =
@@ -499,6 +501,15 @@ std::vector<landmark_manager::Landmark> LidarMarkerLocalizer::detect_landmarks(
                  << param_.detection.reference_ring_number
                  << ") has no point at them. Check that the reference ring is in the input "
                     "point cloud, e.g. in the range of the ring filter before this node");
+  }
+  if (result.skipped_window_num_by_high_average_intensity > 0) {
+    RCLCPP_DEBUG_STREAM_THROTTLE(
+      this->get_logger(), *this->get_clock(), 1000,
+      "Skipped the pattern matching at " << result.skipped_window_num_by_high_average_intensity
+                                         << " windows because their average intensity is not "
+                                            "less than max_average_intensity_threshold ("
+                                         << param_.detection.max_average_intensity_threshold
+                                         << ")");
   }
 
   pub_center_intensity_grid->publish(result.center_intensity_grid);

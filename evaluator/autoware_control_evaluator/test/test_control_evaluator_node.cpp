@@ -110,7 +110,8 @@ protected:
       return metric.name == metric_str;
     };
     metric_sub_ = rclcpp::create_subscription<MetricArrayMsg>(
-      dummy_node, "/control_evaluator/metrics", 1, [=](const MetricArrayMsg::ConstSharedPtr msg) {
+      dummy_node, "/control_evaluator/metrics", 1,
+      [this, is_target_metric](const MetricArrayMsg::ConstSharedPtr msg) {
         const auto it =
           std::find_if(msg->metric_array.begin(), msg->metric_array.end(), is_target_metric);
         if (it != msg->metric_array.end()) {

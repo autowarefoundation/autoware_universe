@@ -23,6 +23,7 @@ ament_auto_add_library(${MPC_LAT_CON_LIB} SHARED
   src/vehicle_model/vehicle_model_bicycle_kinematics.cpp
   src/vehicle_model/vehicle_model_interface.cpp
 )
+target_link_libraries(${MPC_LAT_CON_LIB} fmt::fmt)
 
 if(BUILD_TESTING)
   set(TEST_LAT_SOURCES

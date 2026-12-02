@@ -180,7 +180,9 @@ DetectionResult detect_landmarks(
       double min_intensity = std::numeric_limits<double>::max();
       double max_intensity = std::numeric_limits<double>::lowest();
 
-      // find max_min
+      // find max_min and the average intensity of the bins with points in the window
+      double window_intensity_sum = 0.0;
+      size_t window_bin_num_with_points = 0;
       for (size_t j = 0; j < param.intensity_pattern.size(); j++) {
         if (intensity_num[i + j] == 0) {
           continue;
@@ -188,10 +190,24 @@ DetectionResult detect_landmarks(
 
         min_intensity = std::min(min_intensity, average_intensity[i + j]);
         max_intensity = std::max(max_intensity, average_intensity[i + j]);
+        window_intensity_sum += average_intensity[i + j];
+        window_bin_num_with_points++;
       }
 
       if (max_intensity <= min_intensity) {
         continue;
+      }
+
+      // Reject a window with a high average intensity, e.g. a surface directly facing the LiDAR,
+      // which can match the pattern by the intensity change around it.
+      // window_bin_num_with_points > 0 because max_intensity > min_intensity.
+      if (param.max_average_intensity_threshold > 0.0) {
+        const double window_average_intensity =
+          window_intensity_sum / static_cast<double>(window_bin_num_with_points);
+        if (window_average_intensity >= param.max_average_intensity_threshold) {
+          result.skipped_window_num_by_high_average_intensity++;
+          continue;
+        }
       }
 
       const double center_intensity = (max_intensity - min_intensity) / 2.0 + min_intensity;
