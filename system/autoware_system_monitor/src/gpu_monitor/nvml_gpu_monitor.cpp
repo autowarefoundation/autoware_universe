@@ -543,7 +543,7 @@ std::string GPUMonitor::toHumanReadable(unsigned long long size)  // NOLINT
     ++count;
   }
   const char * format = (dsize > 0 && dsize < 10) ? "{:.1f}{}" : "{:.0f}{}";
-  return fmt::format(format, dsize, units[count]);
+  return fmt::format(fmt::runtime(format), dsize, units[count]);
 }
 
 void GPUMonitor::checkFrequency(diagnostic_updater::DiagnosticStatusWrapper & stat)
