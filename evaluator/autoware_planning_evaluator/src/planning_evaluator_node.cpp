@@ -412,6 +412,12 @@ void PlanningEvaluatorNode::onTrajectory(
   if (!ego_state_ptr || !traj_msg) {
     return;
   }
+  if (traj_msg->points.size() < 2) {
+    RCLCPP_WARN_THROTTLE(
+      get_logger(), *get_clock(), 1000,
+      "Trajectory size is less than 2 (%zu); skipping evaluation.", traj_msg->points.size());
+    return;
+  }
 
   // Calculate planning trajectory metrics
   const auto trajectory_start = now();
@@ -517,6 +523,12 @@ void PlanningEvaluatorNode::onOdometry(const std::shared_ptr<const Odometry> odo
 void PlanningEvaluatorNode::onReferenceTrajectory(const std::shared_ptr<const Trajectory> traj_msg)
 {
   if (!traj_msg) {
+    return;
+  }
+  if (traj_msg->points.size() < 2) {
+    RCLCPP_WARN_THROTTLE(
+      get_logger(), *get_clock(), 1000,
+      "Reference trajectory size is less than 2 (%zu); skipping update.", traj_msg->points.size());
     return;
   }
   metrics_calculator_.setReferenceTrajectory(*traj_msg);

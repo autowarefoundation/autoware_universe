@@ -24,6 +24,7 @@
 #include "autoware_planning_msgs/msg/trajectory_point.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace planning_diagnostics
 {
@@ -62,7 +63,7 @@ Accumulator<double> calcFrechetDistance(const Trajectory & traj1, const Trajecto
 Accumulator<double> calcLateralDistance(const Trajectory & traj1, const Trajectory & traj2)
 {
   Accumulator<double> stat;
-  if (traj1.points.empty()) {
+  if (traj1.points.size() < 2 || traj2.points.empty()) {
     return stat;
   }
   for (const auto & point : traj2.points) {
@@ -89,8 +90,12 @@ Accumulator<double> calcLateralDistance(const Trajectory & traj1, const Trajecto
       // orthogonal distance
       const auto p1 = autoware_utils::get_point(traj1.points[nearest_segment_idx]);
       const auto p2 = autoware_utils::get_point(traj1.points[nearest_segment_idx + 1]);
-      dist = std::abs((p2.x - p1.x) * (p1.y - p0.y) - (p1.x - p0.x) * (p2.y - p1.y)) /
-             std::sqrt((p2.x - p1.x) * (p2.x - p1.x) + (p2.y - p1.y) * (p2.y - p1.y));
+      const double seg_len = std::hypot(p2.x - p1.x, p2.y - p1.y);
+      if (seg_len < 1e-6) {
+        dist = autoware_utils::calc_distance2d(p1, p0);
+      } else {
+        dist = std::abs((p2.x - p1.x) * (p1.y - p0.y) - (p1.x - p0.x) * (p2.y - p1.y)) / seg_len;
+      }
     }
     stat.add(dist);
   }
@@ -103,7 +108,7 @@ Accumulator<double> calcLookaheadLateralTrajectoryDisplacement(
 {
   Accumulator<double> stat;
 
-  if (traj1.points.empty() || traj2.points.empty()) {
+  if (traj1.points.size() < 2 || traj2.points.size() < 2) {
     return stat;
   }
 
@@ -134,7 +139,9 @@ Accumulator<double> calcLookaheadLateralTrajectoryDisplacement(
   for (const auto & point : resampled_traj1.points) {
     const auto p0 = autoware_utils::get_point(point);
     const double dist = autoware::motion_utils::calcLateralOffset(traj2.points, p0);
-    stat.add(std::abs(dist));
+    if (std::isfinite(dist)) {
+      stat.add(std::abs(dist));
+    }
   }
   return stat;
 }
