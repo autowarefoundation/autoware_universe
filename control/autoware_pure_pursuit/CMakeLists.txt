@@ -27,6 +27,7 @@ ament_auto_add_library(${PROJECT_NAME}_lateral_controller SHARED
 
 target_link_libraries(${PROJECT_NAME}_lateral_controller
   ${PROJECT_NAME}_core
+  fmt::fmt
 )
 
 if(BUILD_TESTING)
