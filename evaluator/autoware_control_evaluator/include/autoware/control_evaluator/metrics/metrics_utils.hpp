@@ -33,7 +33,8 @@ using geometry_msgs::msg::Pose;
  * @brief Get the closest lanelets to the ego vehicle, considering shoulder lanelets.
  * @param [in] route_handler route handler
  * @param [in] ego_pose ego vehicle pose
- * @return closest lanelets to the ego vehicle
+ * @return closest lanelets to the ego vehicle, empty if the route has no lanelet and the ego
+ *         vehicle is not on a shoulder lanelet
  **/
 lanelet::ConstLanelets get_current_lanes(const RouteHandler & route_handler, const Pose & ego_pose);
 
