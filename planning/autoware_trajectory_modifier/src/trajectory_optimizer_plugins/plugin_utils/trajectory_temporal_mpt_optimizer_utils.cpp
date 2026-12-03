@@ -15,8 +15,7 @@
 #include "autoware/trajectory_modifier/trajectory_optimizer_plugins/plugin_utils/trajectory_temporal_mpt_optimizer_utils.hpp"
 
 #include <autoware_utils_geometry/geometry.hpp>
-
-#include <tf2/utils.h>
+#include <tf2/utils.hpp>
 
 #include <algorithm>
 #include <cmath>

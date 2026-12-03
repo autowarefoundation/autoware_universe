@@ -20,6 +20,9 @@ subscribers:
   - name: driving_mode_info
     message_type: tier4_system_msgs/msg/DrivingModeInfo
     remap_target: ~/input/driving_mode_info
+    qos:
+      reliability: reliable
+      durability: transient_local
   - name: current_velocity_limit
     message_type: autoware_internal_planning_msgs/msg/VelocityLimit
     remap_target: ~/input/current_velocity_limit
@@ -37,6 +40,9 @@ publishers:
   - name: mrm_state
     message_type: tier4_system_msgs/msg/DrivingModeMrmState
     remap_target: ~/output/mrm_state
+  - name: driving_mode_active
+    message_type: tier4_system_msgs/msg/DrivingModeFlag
+    remap_target: ~/output/driving_mode_active
 
 servers:
   - name: operate
@@ -59,3 +65,4 @@ processes:
       - to_output: status
       - to_output: velocity_limit
       - to_output: mrm_state
+      - to_output: driving_mode_active

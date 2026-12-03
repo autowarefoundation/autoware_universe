@@ -15,8 +15,9 @@
 #include "autoware/trajectory_modifier/trajectory_optimizer_plugins/plugin_utils/trajectory_extender_utils.hpp"
 #include "test_utils.hpp"
 
+#include <tf2/utils.hpp>
+
 #include <gtest/gtest.h>
-#include <tf2/utils.h>
 
 #include <cmath>
 #include <vector>

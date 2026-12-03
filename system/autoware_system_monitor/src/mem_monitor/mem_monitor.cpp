@@ -248,7 +248,7 @@ std::string MemMonitor::toHumanReadable(const std::string & str)
     ++count;
   }
   const char * format = (count >= 3 || (size > 0 && size < 10)) ? "{:.1f}{}" : "{:.0f}{}";
-  return fmt::format(format, size, units[count]);
+  return fmt::format(fmt::runtime(format), size, units[count]);
 }
 
 uint8_t MemMonitor::determineDiagnosticLevel(size_t mem_available, size_t swap_used)
