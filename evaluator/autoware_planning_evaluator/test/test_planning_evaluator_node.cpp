@@ -18,6 +18,8 @@
 #include "rclcpp/time.hpp"
 #include "tf2_ros/transform_broadcaster.hpp"
 
+#include <autoware/planning_evaluator/metrics/deviation_metrics.hpp>
+#include <autoware/planning_evaluator/metrics/stability_metrics.hpp>
 #include <autoware/planning_evaluator/planning_evaluator_node.hpp>
 #include <autoware/planning_factor_interface/planning_factor_interface.hpp>
 #include <autoware_trajectory_validator/msg/metric_report.hpp>
@@ -518,6 +520,76 @@ TEST_F(EvalTest, TestFrechet)
   t2.points[2].pose.position.x = 0.5;
   t2.points[2].pose.position.y = 0.5;
   EXPECT_DOUBLE_EQ(publishTrajectoryAndGetMetric(t2), std::sqrt(2 * (1.5 * 1.5)));
+}
+
+TEST_F(EvalTest, TestLateralDistanceToSinglePointTrajectory)
+{
+  const Trajectory single_point = makeTrajectory({{0.0, 0.0}});
+  const Trajectory target = makeTrajectory({{3.0, 4.0}});
+
+  // no segment exists, so the distance is the distance to the single point
+  const auto stat = planning_diagnostics::metrics::calcLateralDistance(single_point, target);
+  EXPECT_EQ(stat.count(), 1U);
+  EXPECT_DOUBLE_EQ(stat.mean(), 5.0);
+}
+
+TEST_F(EvalTest, TestLateralDistanceToOverlappingPoints)
+{
+  const Trajectory overlapping = makeTrajectory({{0.0, 0.0}, {0.0, 0.0}, {0.0, 0.0}});
+  const Trajectory target = makeTrajectory({{3.0, 4.0}});
+
+  // all segments have zero length, so the distance is the distance to the point
+  const auto stat = planning_diagnostics::metrics::calcLateralDistance(overlapping, target);
+  EXPECT_EQ(stat.count(), 1U);
+  EXPECT_DOUBLE_EQ(stat.mean(), 5.0);
+}
+
+TEST_F(EvalTest, TestLocalLateralDisplacementSkipsSinglePointTrajectory)
+{
+  const Trajectory single_point = makeTrajectory({{0.0, 0.0}});
+  const Trajectory valid = makeTrajectory({{0.0, 0.0}, {1.0, 0.0}, {2.0, 0.0}});
+  const Pose ego_pose;
+
+  // a single point has no direction, so no lateral offset exists and no value is added
+  EXPECT_EQ(
+    planning_diagnostics::metrics::calcLocalLateralTrajectoryDisplacement(
+      single_point, valid, ego_pose)
+      .count(),
+    0U);
+  EXPECT_EQ(
+    planning_diagnostics::metrics::calcLocalLateralTrajectoryDisplacement(
+      valid, single_point, ego_pose)
+      .count(),
+    0U);
+}
+
+TEST_F(EvalTest, TestLookaheadLateralDisplacementSkipsSinglePointTrajectory)
+{
+  const Trajectory valid = makeTrajectory({{0.0, 0.0}, {1.0, 0.0}, {2.0, 0.0}});
+  const Trajectory single_point = makeTrajectory({{0.0, 0.0}});
+  const Odometry stopped_ego;
+  constexpr double evaluation_time_s = 5.0;
+
+  // ego is stopped, so the evaluation length is 0 and the function does not return early;
+  // the current trajectory is a single point, so no lateral offset exists and no value is added
+  EXPECT_EQ(
+    planning_diagnostics::metrics::calcLookaheadLateralTrajectoryDisplacement(
+      valid, single_point, stopped_ego, evaluation_time_s)
+      .count(),
+    0U);
+}
+
+TEST_F(EvalTest, TestStabilityAfterSinglePointTrajectory)
+{
+  setTargetMetric(planning_diagnostics::Metric::stability);
+  const Trajectory valid = makeTrajectory({{0.0, 0.0}, {1.0, 0.0}, {2.0, 0.0}});
+  const Trajectory single_point = makeTrajectory({{0.0, 0.0}});
+  publishTrajectory(valid);
+  publishTrajectory(single_point);
+  publishTrajectory(single_point);
+
+  // previous = the 1-point trajectory: distances from (0,0), (1,0), (2,0) to (0,0)
+  EXPECT_DOUBLE_EQ(publishTrajectoryAndGetMetric(valid), (0.0 + 1.0 + 2.0) / 3.0);
 }
 
 TEST_F(EvalTest, TestObstacleDistance)
