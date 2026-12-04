@@ -257,6 +257,7 @@ private:
   std::shared_ptr<rclcpp::Time> prev_time_;
   double getDt();
   Control getActualStatusAsCommand();
+  bool isFiniteMeasurement(const double value, const char * name);
 
   VehicleCmdFilter filter_;
   Control filterControlCommand(const Control & in);
