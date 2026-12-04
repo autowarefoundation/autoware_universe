@@ -1,33 +1,42 @@
 <launch>
-  <arg name="external_cmd_source" default="remote" description="options: local, remote"/>
-
   <arg name="input_joy" default="/joy"/>
   <arg name="input_odometry" default="/localization/kinematic_state"/>
+  <arg name="input_operation_mode_state" default="/api/operation_mode/state"/>
+  <arg name="input_control_mode_status" default="/api/manual/local/control_mode/status"/>
 
-  <arg name="output_control_command" default="/external/$(var external_cmd_source)/joy/control_cmd"/>
-  <arg name="output_external_control_command" default="/api/external/set/command/$(var external_cmd_source)/control"/>
-  <arg name="output_shift" default="/api/external/set/command/$(var external_cmd_source)/shift"/>
-  <arg name="output_turn_signal" default="/api/external/set/command/$(var external_cmd_source)/turn_signal"/>
-  <arg name="output_heartbeat" default="/api/external/set/command/$(var external_cmd_source)/heartbeat"/>
-  <arg name="output_gate_mode" default="/control/gate_mode_cmd"/>
-  <arg name="output_vehicle_engage" default="/vehicle/engage"/>
+  <arg name="output_pedals" default="/api/manual/local/command/pedals"/>
+  <arg name="output_steering" default="/api/manual/local/command/steering"/>
+  <arg name="output_acceleration" default="/api/manual/local/command/acceleration"/>
+  <arg name="output_velocity" default="/api/manual/local/command/velocity"/>
+  <arg name="output_gear" default="/api/manual/local/command/gear"/>
+  <arg name="output_turn_indicators" default="/api/manual/local/command/turn_indicators"/>
+  <arg name="output_hazard_lights" default="/api/manual/local/command/hazard_lights"/>
+  <arg name="output_heartbeat" default="/api/manual/local/operator/heartbeat"/>
 
   <arg name="config_file" default="$(find-pkg-share autoware_joy_controller)/config/joy_controller_ds4.param.yaml"/>
 
   <node pkg="autoware_joy_controller" exec="autoware_joy_controller" name="joy_controller" output="screen">
     <remap from="input/joy" to="$(var input_joy)"/>
     <remap from="input/odometry" to="$(var input_odometry)"/>
+    <remap from="input/operation_mode_state" to="$(var input_operation_mode_state)"/>
+    <remap from="input/control_mode_status" to="$(var input_control_mode_status)"/>
 
-    <remap from="output/control_command" to="$(var output_control_command)"/>
-    <remap from="output/external_control_command" to="$(var output_external_control_command)"/>
-    <remap from="output/shift" to="$(var output_shift)"/>
-    <remap from="output/turn_signal" to="$(var output_turn_signal)"/>
-    <remap from="output/gate_mode" to="$(var output_gate_mode)"/>
+    <remap from="output/pedals" to="$(var output_pedals)"/>
+    <remap from="output/steering" to="$(var output_steering)"/>
+    <remap from="output/acceleration" to="$(var output_acceleration)"/>
+    <remap from="output/velocity" to="$(var output_velocity)"/>
+    <remap from="output/gear" to="$(var output_gear)"/>
+    <remap from="output/turn_indicators" to="$(var output_turn_indicators)"/>
+    <remap from="output/hazard_lights" to="$(var output_hazard_lights)"/>
     <remap from="output/heartbeat" to="$(var output_heartbeat)"/>
-    <remap from="output/vehicle_engage" to="$(var output_vehicle_engage)"/>
 
-    <remap from="service/emergency_stop" to="/api/autoware/set/emergency"/>
-    <remap from="service/autoware_engage" to="/api/autoware/set/engage"/>
+    <remap from="service/mrm_request" to="/api/fail_safe/mrm_request/send"/>
+    <remap from="service/change_to_local" to="/api/operation_mode/change_to_local"/>
+    <remap from="service/change_to_stop" to="/api/operation_mode/change_to_stop"/>
+    <remap from="service/change_to_autonomous" to="/api/operation_mode/change_to_autonomous"/>
+    <remap from="service/select_control_mode" to="/api/manual/local/control_mode/select"/>
+    <remap from="service/enable_autoware_control" to="/api/operation_mode/enable_autoware_control"/>
+    <remap from="service/disable_autoware_control" to="/api/operation_mode/disable_autoware_control"/>
 
     <param from="$(var config_file)" allow_substs="true"/>
   </node>

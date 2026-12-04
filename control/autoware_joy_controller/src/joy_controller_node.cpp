@@ -19,7 +19,6 @@
 #include "autoware/joy_controller/joy_converter/xbox_joy_converter.hpp"
 
 #include <autoware/qos_utils/qos_compatibility.hpp>
-#include <tier4_api_utils/tier4_api_utils.hpp>
 
 #include <algorithm>
 #include <memory>
@@ -27,112 +26,104 @@
 
 namespace
 {
-using autoware::joy_controller::GateModeType;
-using autoware::joy_controller::GearShiftType;
-using autoware::joy_controller::TurnSignalType;
-using GearShift = tier4_external_api_msgs::msg::GearShift;
-using TurnSignal = tier4_external_api_msgs::msg::TurnSignal;
-using GateMode = tier4_control_msgs::msg::GateMode;
+using Gear = autoware_adapi_v1_msgs::msg::Gear;
+using TurnIndicators = autoware_adapi_v1_msgs::msg::TurnIndicators;
+using HazardLights = autoware_adapi_v1_msgs::msg::HazardLights;
 
-GearShiftType getUpperShift(const GearShiftType & shift)
+Gear::_status_type getUpperShift(const Gear::_status_type shift)
 {
-  if (shift == GearShift::NONE) {
-    return GearShift::PARKING;
+  if (shift == Gear::UNKNOWN) {
+    return Gear::PARK;
   }
-  if (shift == GearShift::PARKING) {
-    return GearShift::REVERSE;
+  if (shift == Gear::PARK) {
+    return Gear::REVERSE;
   }
-  if (shift == GearShift::REVERSE) {
-    return GearShift::NEUTRAL;
+  if (shift == Gear::REVERSE) {
+    return Gear::NEUTRAL;
   }
-  if (shift == GearShift::NEUTRAL) {
-    return GearShift::DRIVE;
+  if (shift == Gear::NEUTRAL) {
+    return Gear::DRIVE;
   }
-  if (shift == GearShift::DRIVE) {
-    return GearShift::LOW;
+  if (shift == Gear::DRIVE) {
+    return Gear::LOW;
   }
-  if (shift == GearShift::LOW) {
-    return GearShift::LOW;
+  if (shift == Gear::LOW) {
+    return Gear::LOW;
   }
 
-  return GearShift::NONE;
+  return Gear::UNKNOWN;
 }
 
-GearShiftType getLowerShift(const GearShiftType & shift)
+Gear::_status_type getLowerShift(const Gear::_status_type shift)
 {
-  if (shift == GearShift::NONE) {
-    return GearShift::PARKING;
+  if (shift == Gear::UNKNOWN) {
+    return Gear::PARK;
   }
-  if (shift == GearShift::PARKING) {
-    return GearShift::PARKING;
+  if (shift == Gear::PARK) {
+    return Gear::PARK;
   }
-  if (shift == GearShift::REVERSE) {
-    return GearShift::PARKING;
+  if (shift == Gear::REVERSE) {
+    return Gear::PARK;
   }
-  if (shift == GearShift::NEUTRAL) {
-    return GearShift::REVERSE;
+  if (shift == Gear::NEUTRAL) {
+    return Gear::REVERSE;
   }
-  if (shift == GearShift::DRIVE) {
-    return GearShift::NEUTRAL;
+  if (shift == Gear::DRIVE) {
+    return Gear::NEUTRAL;
   }
-  if (shift == GearShift::LOW) {
-    return GearShift::DRIVE;
+  if (shift == Gear::LOW) {
+    return Gear::DRIVE;
   }
 
-  return GearShift::NONE;
+  return Gear::UNKNOWN;
 }
 
-const char * getShiftName(const GearShiftType & shift)
+const char * getShiftName(const Gear::_status_type shift)
 {
-  if (shift == GearShift::NONE) {
-    return "NONE";
+  if (shift == Gear::UNKNOWN) {
+    return "UNKNOWN";
   }
-  if (shift == GearShift::PARKING) {
-    return "PARKING";
+  if (shift == Gear::PARK) {
+    return "PARK";
   }
-  if (shift == GearShift::REVERSE) {
+  if (shift == Gear::REVERSE) {
     return "REVERSE";
   }
-  if (shift == GearShift::NEUTRAL) {
+  if (shift == Gear::NEUTRAL) {
     return "NEUTRAL";
   }
-  if (shift == GearShift::DRIVE) {
+  if (shift == Gear::DRIVE) {
     return "DRIVE";
   }
-  if (shift == GearShift::LOW) {
+  if (shift == Gear::LOW) {
     return "LOW";
   }
 
   return "NOT_SUPPORTED";
 }
 
-const char * getTurnSignalName(const TurnSignalType & turn_signal)
+const char * getTurnIndicatorsName(const TurnIndicators::_status_type turn_indicators)
 {
-  if (turn_signal == TurnSignal::NONE) {
-    return "NONE";
+  if (turn_indicators == TurnIndicators::DISABLE) {
+    return "DISABLE";
   }
-  if (turn_signal == TurnSignal::LEFT) {
+  if (turn_indicators == TurnIndicators::LEFT) {
     return "LEFT";
   }
-  if (turn_signal == TurnSignal::RIGHT) {
+  if (turn_indicators == TurnIndicators::RIGHT) {
     return "RIGHT";
-  }
-  if (turn_signal == TurnSignal::HAZARD) {
-    return "HAZARD";
   }
 
   return "NOT_SUPPORTED";
 }
 
-const char * getGateModeName(const GateModeType & gate_mode)
+const char * getHazardLightsName(const HazardLights::_status_type hazard_lights)
 {
-  using tier4_control_msgs::msg::GateMode;
-
-  if (gate_mode == GateMode::AUTO) {
-    return "AUTO";
+  if (hazard_lights == HazardLights::DISABLE) {
+    return "DISABLE";
   }
-  if (gate_mode == GateMode::EXTERNAL) {
-    return "EXTERNAL";
+  if (hazard_lights == HazardLights::ENABLE) {
+    return "ENABLE";
   }
 
   return "NOT_SUPPORTED";
@@ -174,12 +165,12 @@ void AutowareJoyControllerNode::onJoy()
     publishTurnSignal();
   }
 
-  if (joy_->gate_mode()) {
-    publishGateMode();
-  }
-
   if (joy_->autoware_engage() || joy_->autoware_disengage()) {
     publishAutowareEngage();
+  }
+
+  if (joy_->gate_mode()) {
+    switchAutonomousMode();
   }
 
   if (joy_->vehicle_engage() || joy_->vehicle_disengage()) {
@@ -255,8 +246,50 @@ bool AutowareJoyControllerNode::isDataReady()
   return true;
 }
 
+void AutowareJoyControllerNode::checkControlMode()
+{
+  if (is_control_mode_ready_ || is_control_mode_requesting_) {
+    return;
+  }
+
+  const auto status = sub_control_mode_.take_data();
+  if (!status) {
+    RCLCPP_INFO_THROTTLE(
+      get_logger(), *get_clock(), 5000, "Waiting for manual control mode status");
+    return;
+  }
+
+  if (status->mode.mode == ManualControlMode::PEDALS) {
+    RCLCPP_INFO(get_logger(), "Manual control mode is PEDALS");
+    is_control_mode_ready_ = true;
+    return;
+  }
+
+  if (!client_select_control_mode_->service_is_ready()) {
+    RCLCPP_WARN_THROTTLE(
+      get_logger(), *get_clock(), 5000, "%s is unavailable",
+      client_select_control_mode_->get_service_name());
+    return;
+  }
+
+  RCLCPP_INFO(get_logger(), "Select manual control mode: PEDALS");
+  const auto req = std::make_shared<SelectManualControlMode::Request>();
+  req->mode.mode = ManualControlMode::PEDALS;
+  is_control_mode_requesting_ = true;
+  client_select_control_mode_->async_send_request(
+    req, [this](rclcpp::Client<SelectManualControlMode>::SharedFuture result) {
+      const auto & status = result.get()->status;
+      RCLCPP_INFO(
+        get_logger(), "%s: %s, %d, %s", client_select_control_mode_->get_service_name(),
+        status.success ? "success" : "failure", status.code, status.message.c_str());
+      is_control_mode_ready_ = status.success;
+      is_control_mode_requesting_ = false;
+    });
+}
+
 void AutowareJoyControllerNode::onTimer()
 {
+  checkControlMode();
   onOdometry();
   onJoy();
 
@@ -271,128 +304,123 @@ void AutowareJoyControllerNode::onTimer()
 
 void AutowareJoyControllerNode::publishControlCommand()
 {
-  autoware_control_msgs::msg::Control cmd;
-  cmd.stamp = this->now();
+  const auto stamp = this->now();
+  float velocity = 0.0f;
+  float acceleration = 0.0f;
   {
-    cmd.lateral.steering_tire_angle = steer_ratio_ * joy_->steer();
-    cmd.lateral.steering_tire_rotation_rate = steering_angle_velocity_;
-
     if (joy_->accel()) {
-      cmd.longitudinal.acceleration = accel_ratio_ * joy_->accel();
-      cmd.longitudinal.velocity =
-        twist_->twist.linear.x + velocity_gain_ * cmd.longitudinal.acceleration;
-      cmd.longitudinal.velocity =
-        std::min(cmd.longitudinal.velocity, static_cast<float>(max_forward_velocity_));
+      acceleration = accel_ratio_ * joy_->accel();
+      velocity = twist_->twist.linear.x + velocity_gain_ * acceleration;
+      velocity = std::min(velocity, static_cast<float>(max_forward_velocity_));
     }
 
     if (joy_->brake()) {
-      cmd.longitudinal.velocity = 0.0;
-      cmd.longitudinal.acceleration = -brake_ratio_ * joy_->brake();
+      velocity = 0.0;
+      acceleration = -brake_ratio_ * joy_->brake();
     }
 
     // Backward
     if (joy_->accel() && joy_->brake()) {
-      cmd.longitudinal.acceleration = backward_accel_ratio_ * joy_->accel();
-      cmd.longitudinal.velocity =
-        twist_->twist.linear.x - velocity_gain_ * cmd.longitudinal.acceleration;
-      cmd.longitudinal.velocity =
-        std::max(cmd.longitudinal.velocity, static_cast<float>(-max_backward_velocity_));
+      acceleration = backward_accel_ratio_ * joy_->accel();
+      velocity = twist_->twist.linear.x - velocity_gain_ * acceleration;
+      velocity = std::max(velocity, static_cast<float>(-max_backward_velocity_));
     }
   }
 
-  pub_control_command_->publish(cmd);
-  prev_control_command_ = cmd;
+  AccelerationCommand acceleration_command;
+  acceleration_command.stamp = stamp;
+  acceleration_command.acceleration = acceleration;
+  pub_acceleration_->publish(acceleration_command);
+
+  VelocityCommand velocity_command;
+  velocity_command.stamp = stamp;
+  velocity_command.velocity = velocity;
+  pub_velocity_->publish(velocity_command);
 }
 
 void AutowareJoyControllerNode::publishExternalControlCommand()
 {
-  tier4_external_api_msgs::msg::ControlCommandStamped cmd_stamped;
-  cmd_stamped.stamp = this->now();
-  {
-    auto & cmd = cmd_stamped.control;
+  const auto stamp = this->now();
 
-    cmd.steering_angle = steer_ratio_ * joy_->steer();
-    cmd.steering_angle_velocity = steering_angle_velocity_;
-    cmd.throttle =
-      accel_ratio_ * calcMapping(static_cast<double>(joy_->accel()), accel_sensitivity_);
-    cmd.brake = brake_ratio_ * calcMapping(static_cast<double>(joy_->brake()), brake_sensitivity_);
-  }
+  PedalsCommand pedals;
+  pedals.stamp = stamp;
+  pedals.throttle =
+    accel_ratio_ * calcMapping(static_cast<double>(joy_->accel()), accel_sensitivity_);
+  pedals.brake = brake_ratio_ * calcMapping(static_cast<double>(joy_->brake()), brake_sensitivity_);
+  pub_pedals_->publish(pedals);
 
-  pub_external_control_command_->publish(cmd_stamped);
-  prev_external_control_command_ = cmd_stamped.control;
+  SteeringCommand steering;
+  steering.stamp = stamp;
+  steering.steering_tire_angle = steer_ratio_ * joy_->steer();
+  steering.steering_tire_velocity = steering_angle_velocity_;
+  pub_steering_->publish(steering);
 }
 
 void AutowareJoyControllerNode::publishShift()
 {
-  tier4_external_api_msgs::msg::GearShiftStamped gear_shift;
-  gear_shift.stamp = this->now();
+  GearCommand gear;
+  gear.stamp = this->now();
+  gear.command.status = prev_gear_;
 
   if (joy_->shift_up()) {
-    gear_shift.gear_shift.data = getUpperShift(prev_shift_);
+    gear.command.status = getUpperShift(prev_gear_);
   }
 
   if (joy_->shift_down()) {
-    gear_shift.gear_shift.data = getLowerShift(prev_shift_);
+    gear.command.status = getLowerShift(prev_gear_);
   }
 
   if (joy_->shift_drive()) {
-    gear_shift.gear_shift.data = GearShift::DRIVE;
+    gear.command.status = Gear::DRIVE;
   }
 
   if (joy_->shift_reverse()) {
-    gear_shift.gear_shift.data = GearShift::REVERSE;
+    gear.command.status = Gear::REVERSE;
   }
 
-  RCLCPP_INFO(get_logger(), "GearShift::%s", getShiftName(gear_shift.gear_shift.data));
+  RCLCPP_INFO(get_logger(), "Gear::%s", getShiftName(gear.command.status));
 
-  pub_shift_->publish(gear_shift);
-  prev_shift_ = gear_shift.gear_shift.data;
+  pub_gear_->publish(gear);
+  prev_gear_ = gear.command.status;
 }
 
 void AutowareJoyControllerNode::publishTurnSignal()
 {
-  tier4_external_api_msgs::msg::TurnSignalStamped turn_signal;
-  turn_signal.stamp = this->now();
+  TurnIndicatorsCommand turn_indicators;
+  turn_indicators.stamp = this->now();
+  HazardLightsCommand hazard_lights;
+  hazard_lights.stamp = turn_indicators.stamp;
 
   if (joy_->turn_signal_left() && joy_->turn_signal_right()) {
-    turn_signal.turn_signal.data = TurnSignal::HAZARD;
+    turn_indicators.command.status = TurnIndicators::DISABLE;
+    hazard_lights.command.status = HazardLights::ENABLE;
   } else if (joy_->turn_signal_left()) {
-    turn_signal.turn_signal.data = TurnSignal::LEFT;
+    turn_indicators.command.status = TurnIndicators::LEFT;
+    hazard_lights.command.status = HazardLights::DISABLE;
   } else if (joy_->turn_signal_right()) {
-    turn_signal.turn_signal.data = TurnSignal::RIGHT;
+    turn_indicators.command.status = TurnIndicators::RIGHT;
+    hazard_lights.command.status = HazardLights::DISABLE;
   }
 
   if (joy_->clear_turn_signal()) {
-    turn_signal.turn_signal.data = TurnSignal::NONE;
+    turn_indicators.command.status = TurnIndicators::DISABLE;
+    hazard_lights.command.status = HazardLights::DISABLE;
   }
 
-  RCLCPP_INFO(get_logger(), "TurnSignal::%s", getTurnSignalName(turn_signal.turn_signal.data));
+  RCLCPP_INFO(
+    get_logger(), "TurnIndicators::%s, HazardLights::%s",
+    getTurnIndicatorsName(turn_indicators.command.status),
+    getHazardLightsName(hazard_lights.command.status));
 
-  pub_turn_signal_->publish(turn_signal);
-}
-
-void AutowareJoyControllerNode::publishGateMode()
-{
-  tier4_control_msgs::msg::GateMode gate_mode;
-
-  if (prev_gate_mode_ == GateMode::AUTO) {
-    gate_mode.data = GateMode::EXTERNAL;
-  }
-
-  if (prev_gate_mode_ == GateMode::EXTERNAL) {
-    gate_mode.data = GateMode::AUTO;
-  }
-
-  RCLCPP_INFO(get_logger(), "GateMode::%s", getGateModeName(gate_mode.data));
-
-  pub_gate_mode_->publish(gate_mode);
-  prev_gate_mode_ = gate_mode.data;
+  pub_turn_indicators_->publish(turn_indicators);
+  pub_hazard_lights_->publish(hazard_lights);
 }
 
 void AutowareJoyControllerNode::publishHeartbeat()
 {
-  tier4_external_api_msgs::msg::Heartbeat heartbeat;
+  ManualOperatorHeartbeat heartbeat;
   heartbeat.stamp = this->now();
+  heartbeat.ready = true;
   pub_heartbeat_->publish(heartbeat);
 }
 
@@ -400,14 +428,14 @@ void AutowareJoyControllerNode::sendEmergencyRequest(bool emergency)
 {
   RCLCPP_INFO(get_logger(), "%s emergency stop", emergency ? "Set" : "Clear");
 
-  auto request = std::make_shared<tier4_external_api_msgs::srv::SetEmergency::Request>();
-  request->emergency = emergency;
+  auto request = std::make_shared<SendMrmRequest::Request>();
+  request->request.sender = "autoware_joy_controller";
+  request->request.strategy = emergency ? MrmRequest::DELEGATE : MrmRequest::CANCEL;
 
-  client_emergency_stop_->async_send_request(
-    request,
-    [this](rclcpp::Client<tier4_external_api_msgs::srv::SetEmergency>::SharedFuture result) {
+  client_mrm_request_->async_send_request(
+    request, [this](rclcpp::Client<SendMrmRequest>::SharedFuture result) {
       auto response = result.get();
-      if (tier4_api_utils::is_success(response->status)) {
+      if (response->status.success) {
         RCLCPP_INFO(get_logger(), "service succeeded");
       } else {
         RCLCPP_WARN(get_logger(), "service failed: %s", response->status.message.c_str());
@@ -417,45 +445,63 @@ void AutowareJoyControllerNode::sendEmergencyRequest(bool emergency)
 
 void AutowareJoyControllerNode::publishAutowareEngage()
 {
-  auto req = std::make_shared<tier4_external_api_msgs::srv::Engage::Request>();
   if (joy_->autoware_engage()) {
-    req->engage = true;
     RCLCPP_INFO(get_logger(), "Autoware Engage");
+    sendChangeOperationMode(client_change_to_local_);
   }
 
   if (joy_->autoware_disengage()) {
-    req->engage = false;
     RCLCPP_INFO(get_logger(), "Autoware Disengage");
+    sendChangeOperationMode(client_change_to_stop_);
   }
+}
 
-  if (!client_autoware_engage_->service_is_ready()) {
-    RCLCPP_WARN(get_logger(), "%s is unavailable", client_autoware_engage_->get_service_name());
+void AutowareJoyControllerNode::switchAutonomousMode()
+{
+  const auto state = sub_operation_mode_.take_data();
+  if (!state) {
+    RCLCPP_WARN(get_logger(), "operation mode state is not received");
     return;
   }
 
-  client_autoware_engage_->async_send_request(
-    req, [this](rclcpp::Client<tier4_external_api_msgs::srv::Engage>::SharedFuture result) {
-      RCLCPP_INFO(
-        get_logger(), "%s: %d, %s", client_autoware_engage_->get_service_name(),
-        result.get()->status.code, result.get()->status.message.c_str());
-    });
+  if (state->mode == OperationModeState::AUTONOMOUS) {
+    RCLCPP_INFO(get_logger(), "Switch to Local Mode");
+    sendChangeOperationMode(client_change_to_local_);
+  } else if (state->mode == OperationModeState::LOCAL) {
+    RCLCPP_INFO(get_logger(), "Switch to Autonomous Mode");
+    sendChangeOperationMode(client_change_to_autonomous_);
+  }
 }
 
 void AutowareJoyControllerNode::publishVehicleEngage()
 {
-  autoware_vehicle_msgs::msg::Engage engage;
-
   if (joy_->vehicle_engage()) {
-    engage.engage = true;
     RCLCPP_INFO(get_logger(), "Vehicle Engage");
+    sendChangeOperationMode(client_enable_autoware_control_);
   }
 
   if (joy_->vehicle_disengage()) {
-    engage.engage = false;
     RCLCPP_INFO(get_logger(), "Vehicle Disengage");
+    sendChangeOperationMode(client_disable_autoware_control_);
+  }
+}
+
+void AutowareJoyControllerNode::sendChangeOperationMode(
+  const rclcpp::Client<ChangeOperationMode>::SharedPtr & client)
+{
+  if (!client->service_is_ready()) {
+    RCLCPP_WARN(get_logger(), "%s is unavailable", client->get_service_name());
+    return;
   }
 
-  pub_vehicle_engage_->publish(engage);
+  const auto req = std::make_shared<ChangeOperationMode::Request>();
+  client->async_send_request(
+    req, [this, client](rclcpp::Client<ChangeOperationMode>::SharedFuture result) {
+      const auto & status = result.get()->status;
+      RCLCPP_INFO(
+        get_logger(), "%s: %s, %d, %s", client->get_service_name(),
+        status.success ? "success" : "failure", status.code, status.message.c_str());
+    });
 }
 
 void AutowareJoyControllerNode::initTimer(double period_s)
@@ -496,35 +542,36 @@ AutowareJoyControllerNode::AutowareJoyControllerNode(const rclcpp::NodeOptions &
   }
 
   // Publisher
-  pub_control_command_ =
-    this->create_publisher<autoware_control_msgs::msg::Control>("output/control_command", 1);
-  pub_external_control_command_ =
-    this->create_publisher<tier4_external_api_msgs::msg::ControlCommandStamped>(
-      "output/external_control_command", 1);
-  pub_shift_ =
-    this->create_publisher<tier4_external_api_msgs::msg::GearShiftStamped>("output/shift", 1);
-  pub_turn_signal_ = this->create_publisher<tier4_external_api_msgs::msg::TurnSignalStamped>(
-    "output/turn_signal", 1);
-  pub_gate_mode_ = this->create_publisher<tier4_control_msgs::msg::GateMode>("output/gate_mode", 1);
-  pub_heartbeat_ =
-    this->create_publisher<tier4_external_api_msgs::msg::Heartbeat>("output/heartbeat", 1);
-  pub_vehicle_engage_ =
-    this->create_publisher<autoware_vehicle_msgs::msg::Engage>("output/vehicle_engage", 1);
+  pub_pedals_ = create_publisher<PedalsCommand>("output/pedals", 1);
+  pub_steering_ = create_publisher<SteeringCommand>("output/steering", 1);
+  pub_acceleration_ = create_publisher<AccelerationCommand>("output/acceleration", 1);
+  pub_velocity_ = create_publisher<VelocityCommand>("output/velocity", 1);
+  pub_gear_ = create_publisher<GearCommand>("output/gear", 1);
+  pub_turn_indicators_ = create_publisher<TurnIndicatorsCommand>("output/turn_indicators", 1);
+  pub_hazard_lights_ = create_publisher<HazardLightsCommand>("output/hazard_lights", 1);
+  pub_heartbeat_ = create_publisher<ManualOperatorHeartbeat>("output/heartbeat", 1);
 
   // Service Client
-  client_emergency_stop_ = this->create_client<tier4_external_api_msgs::srv::SetEmergency>(
-    "service/emergency_stop", AUTOWARE_DEFAULT_SERVICES_QOS_PROFILE(), callback_group_services_);
-  while (!client_emergency_stop_->wait_for_service(std::chrono::seconds(1))) {
+  client_mrm_request_ = create_client<SendMrmRequest>(
+    "service/mrm_request", AUTOWARE_DEFAULT_SERVICES_QOS_PROFILE(), callback_group_services_);
+  while (!client_mrm_request_->wait_for_service(std::chrono::seconds(1))) {
     if (!rclcpp::ok()) {
       RCLCPP_ERROR(get_logger(), "Interrupted while waiting for service.");
       rclcpp::shutdown();
       return;
     }
-    RCLCPP_INFO(get_logger(), "Waiting for emergency_stop service connection...");
+    RCLCPP_INFO(get_logger(), "Waiting for mrm_request service connection...");
   }
 
-  client_autoware_engage_ =
-    this->create_client<tier4_external_api_msgs::srv::Engage>("service/autoware_engage");
+  client_change_to_local_ = create_client<ChangeOperationMode>("service/change_to_local");
+  client_change_to_stop_ = create_client<ChangeOperationMode>("service/change_to_stop");
+  client_change_to_autonomous_ = create_client<ChangeOperationMode>("service/change_to_autonomous");
+  client_select_control_mode_ =
+    create_client<SelectManualControlMode>("service/select_control_mode");
+  client_enable_autoware_control_ =
+    create_client<ChangeOperationMode>("service/enable_autoware_control");
+  client_disable_autoware_control_ =
+    create_client<ChangeOperationMode>("service/disable_autoware_control");
 
   // Timer
   initTimer(1.0 / update_rate_);
