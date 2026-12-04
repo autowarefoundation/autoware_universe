@@ -25,6 +25,9 @@ subscribers:
   - name: driving_mode_info
     message_type: tier4_system_msgs/msg/DrivingModeInfo
     remap_target: /system/driving_mode/info
+    qos:
+      reliability: reliable
+      durability: transient_local
 publishers:
   - name: transition_available
     message_type: tier4_system_msgs/msg/ModeChangeAvailable
@@ -37,8 +40,8 @@ publishers:
     remap_target: /system/driving_mode/stable
   - name: diagnostics
     message_type: diagnostic_msgs/msg/DiagnosticArray
-    global: /diagnostics
     remap_target: /diagnostics
+    global: /diagnostics
   - name: debug_info
     message_type: autoware_operation_mode_transition_manager/msg/OperationModeTransitionManagerDebug
     remap_target: ~/debug_info

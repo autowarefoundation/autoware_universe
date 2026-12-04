@@ -15,9 +15,10 @@
 #include "autoware/shape_estimation/corrector/utils.hpp"
 #include "autoware_utils/geometry/geometry.hpp"
 
+#include <tf2/LinearMath/Quaternion.hpp>
+#include <tf2/utils.hpp>
+
 #include <gtest/gtest.h>
-#include <tf2/LinearMath/Quaternion.h>
-#include <tf2/utils.h>
 
 #include <cmath>
 #include <vector>

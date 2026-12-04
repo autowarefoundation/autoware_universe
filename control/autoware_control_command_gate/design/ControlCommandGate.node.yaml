@@ -13,73 +13,69 @@ launch:
   node_output: screen
 
 # interfaces
+# one input set per command source listed in the default config (inputs_names); the driving mode
+# manager selects the source and the filter through the source/filter services.
 subscribers:
-  # command source: autonomous driving
-  - name: main_control
-    message_type: autoware_control_msgs/msg/Control
-    remap_target: ~/inputs/main/control
-  - name: main_gear
-    message_type: autoware_vehicle_msgs/msg/GearCommand
-    remap_target: ~/inputs/main/gear
-  - name: main_turn_indicators
-    message_type: autoware_vehicle_msgs/msg/TurnIndicatorsCommand
-    remap_target: ~/inputs/main/turn_indicators
-  - name: main_hazard_lights
-    message_type: autoware_vehicle_msgs/msg/HazardLightsCommand
-    remap_target: ~/inputs/main/hazard_lights
-  # command source: local manual control
-  - name: local_control
-    message_type: autoware_control_msgs/msg/Control
-    remap_target: ~/inputs/local/control
-  - name: local_gear
-    message_type: autoware_vehicle_msgs/msg/GearCommand
-    remap_target: ~/inputs/local/gear
-  - name: local_turn_indicators
-    message_type: autoware_vehicle_msgs/msg/TurnIndicatorsCommand
-    remap_target: ~/inputs/local/turn_indicators
-  - name: local_hazard_lights
-    message_type: autoware_vehicle_msgs/msg/HazardLightsCommand
-    remap_target: ~/inputs/local/hazard_lights
-  # command source: remote manual control
-  - name: remote_control
-    message_type: autoware_control_msgs/msg/Control
-    remap_target: ~/inputs/remote/control
-  - name: remote_gear
-    message_type: autoware_vehicle_msgs/msg/GearCommand
-    remap_target: ~/inputs/remote/gear
-  - name: remote_turn_indicators
-    message_type: autoware_vehicle_msgs/msg/TurnIndicatorsCommand
-    remap_target: ~/inputs/remote/turn_indicators
-  - name: remote_hazard_lights
-    message_type: autoware_vehicle_msgs/msg/HazardLightsCommand
-    remap_target: ~/inputs/remote/hazard_lights
-  # command source: stop mode
-  - name: stop_control
+  - name: inputs/stop/control
     message_type: autoware_control_msgs/msg/Control
     remap_target: ~/inputs/stop/control
-  - name: stop_gear
+  - name: inputs/stop/gear
     message_type: autoware_vehicle_msgs/msg/GearCommand
     remap_target: ~/inputs/stop/gear
-  - name: stop_turn_indicators
+  - name: inputs/stop/turn_indicators
     message_type: autoware_vehicle_msgs/msg/TurnIndicatorsCommand
     remap_target: ~/inputs/stop/turn_indicators
-  - name: stop_hazard_lights
+  - name: inputs/stop/hazard_lights
     message_type: autoware_vehicle_msgs/msg/HazardLightsCommand
     remap_target: ~/inputs/stop/hazard_lights
-  # command source: emergency stop (MRM)
-  - name: emergency_stop_control
+  - name: inputs/main/control
+    message_type: autoware_control_msgs/msg/Control
+    remap_target: ~/inputs/main/control
+  - name: inputs/main/gear
+    message_type: autoware_vehicle_msgs/msg/GearCommand
+    remap_target: ~/inputs/main/gear
+  - name: inputs/main/turn_indicators
+    message_type: autoware_vehicle_msgs/msg/TurnIndicatorsCommand
+    remap_target: ~/inputs/main/turn_indicators
+  - name: inputs/main/hazard_lights
+    message_type: autoware_vehicle_msgs/msg/HazardLightsCommand
+    remap_target: ~/inputs/main/hazard_lights
+  - name: inputs/local/control
+    message_type: autoware_control_msgs/msg/Control
+    remap_target: ~/inputs/local/control
+  - name: inputs/local/gear
+    message_type: autoware_vehicle_msgs/msg/GearCommand
+    remap_target: ~/inputs/local/gear
+  - name: inputs/local/turn_indicators
+    message_type: autoware_vehicle_msgs/msg/TurnIndicatorsCommand
+    remap_target: ~/inputs/local/turn_indicators
+  - name: inputs/local/hazard_lights
+    message_type: autoware_vehicle_msgs/msg/HazardLightsCommand
+    remap_target: ~/inputs/local/hazard_lights
+  - name: inputs/remote/control
+    message_type: autoware_control_msgs/msg/Control
+    remap_target: ~/inputs/remote/control
+  - name: inputs/remote/gear
+    message_type: autoware_vehicle_msgs/msg/GearCommand
+    remap_target: ~/inputs/remote/gear
+  - name: inputs/remote/turn_indicators
+    message_type: autoware_vehicle_msgs/msg/TurnIndicatorsCommand
+    remap_target: ~/inputs/remote/turn_indicators
+  - name: inputs/remote/hazard_lights
+    message_type: autoware_vehicle_msgs/msg/HazardLightsCommand
+    remap_target: ~/inputs/remote/hazard_lights
+  - name: inputs/emergency_stop/control
     message_type: autoware_control_msgs/msg/Control
     remap_target: ~/inputs/emergency_stop/control
-  - name: emergency_stop_gear
+  - name: inputs/emergency_stop/gear
     message_type: autoware_vehicle_msgs/msg/GearCommand
     remap_target: ~/inputs/emergency_stop/gear
-  - name: emergency_stop_turn_indicators
+  - name: inputs/emergency_stop/turn_indicators
     message_type: autoware_vehicle_msgs/msg/TurnIndicatorsCommand
     remap_target: ~/inputs/emergency_stop/turn_indicators
-  - name: emergency_stop_hazard_lights
+  - name: inputs/emergency_stop/hazard_lights
     message_type: autoware_vehicle_msgs/msg/HazardLightsCommand
     remap_target: ~/inputs/emergency_stop/hazard_lights
-  # vehicle status: node-side names are fixed
   - name: kinematics
     message_type: nav_msgs/msg/Odometry
     remap_target: /localization/kinematic_state
@@ -109,35 +105,55 @@ publishers:
   - name: source_status
     message_type: tier4_system_msgs/msg/CommandSourceStatus
     remap_target: ~/source/status
+    qos:
+      reliability: reliable
+      durability: transient_local
   - name: filter_status
     message_type: tier4_system_msgs/msg/CommandFilterStatus
     remap_target: ~/filter/status
-  # legacy interfaces: node-side names are fixed
+    qos:
+      reliability: reliable
+      durability: transient_local
   - name: external_emergency
     message_type: tier4_external_api_msgs/msg/Emergency
     remap_target: /api/autoware/get/emergency
+    qos:
+      reliability: reliable
+      durability: transient_local
   - name: is_paused
     message_type: tier4_control_msgs/msg/IsPaused
     remap_target: /control/vehicle_cmd_gate/is_paused
+    qos:
+      reliability: reliable
+      durability: transient_local
   - name: is_start_requested
     message_type: tier4_control_msgs/msg/IsStartRequested
     remap_target: /control/vehicle_cmd_gate/is_start_requested
+    qos:
+      reliability: reliable
+      durability: transient_local
   - name: is_stopped
     message_type: tier4_control_msgs/msg/IsStopped
     remap_target: /control/vehicle_cmd_gate/is_stopped
+    qos:
+      reliability: reliable
+      durability: transient_local
+  - name: diagnostics
+    message_type: diagnostic_msgs/msg/DiagnosticArray
+    remap_target: /diagnostics
+    global: /diagnostics
 
 servers:
   - name: source_change
     message_type: tier4_system_msgs/srv/ChangeCommandSource
     remap_target: ~/source/change
-  - name: source_select
-    message_type: tier4_system_msgs/srv/SelectCommandSource
-    remap_target: ~/source/select
   - name: filter_change
     message_type: tier4_system_msgs/srv/ChangeCommandFilter
     remap_target: ~/filter/change
-  # legacy interfaces: node-side names are fixed
-  - name: external_emergency_service
+  - name: source_select
+    message_type: tier4_system_msgs/srv/SelectCommandSource
+    remap_target: ~/source/select
+  - name: set_external_emergency
     message_type: tier4_external_api_msgs/srv/SetEmergency
     remap_target: /api/autoware/set/emergency
   - name: set_pause
@@ -150,7 +166,7 @@ servers:
 # parameters
 param_files:
   - name: config
-    default: $(find-pkg-share autoware_control_command_gate)/config/default.param.yaml
+    default: config/default.param.yaml
 
 param_values: []
 
@@ -158,15 +174,19 @@ param_values: []
 processes:
   - name: gate_control
     trigger_conditions:
-      - periodic: 10.0
+      - on_input: inputs/main/control
     outcomes:
       - to_output: control
       - to_output: gear
       - to_output: turn_indicators
       - to_output: hazard_lights
+  - name: report_status
+    trigger_conditions:
+      - periodic: 10 # Hz
+    outcomes:
       - to_output: source_status
       - to_output: filter_status
-      - to_output: external_emergency
       - to_output: is_paused
       - to_output: is_start_requested
       - to_output: is_stopped
+      - to_output: external_emergency

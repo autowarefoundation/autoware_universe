@@ -15,10 +15,9 @@
 #include "autoware/trajectory_ranker/metrics/trajectory_consistency_metric.hpp"
 
 #include <rclcpp/time.hpp>
+#include <tf2/utils.hpp>
 
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
-
-#include <tf2/utils.h>
 
 #include <algorithm>
 #include <cmath>

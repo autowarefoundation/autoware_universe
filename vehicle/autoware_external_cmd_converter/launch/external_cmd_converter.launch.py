@@ -28,7 +28,7 @@ def _create_mapping_tuple(name):
 
 def generate_launch_description():
     arguments = [
-        # node
+        # node name
         DeclareLaunchArgument(
             "node_name",
             default_value="external_cmd_converter",

@@ -31,12 +31,21 @@ publishers:
   - name: gear
     message_type: autoware_vehicle_msgs/msg/GearCommand
     remap_target: ~/gear
+    qos:
+      reliability: reliable
+      durability: transient_local
   - name: turn_indicators
     message_type: autoware_vehicle_msgs/msg/TurnIndicatorsCommand
     remap_target: ~/turn_indicators
+    qos:
+      reliability: reliable
+      durability: transient_local
   - name: hazard_lights
     message_type: autoware_vehicle_msgs/msg/HazardLightsCommand
     remap_target: ~/hazard_lights
+    qos:
+      reliability: reliable
+      durability: transient_local
 
 # parameters
 param_files:

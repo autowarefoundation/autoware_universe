@@ -13,34 +13,43 @@ launch:
   node_output: screen
 
 # interfaces
+# owns the operation mode and the MRM state: requests driving modes, switches the
+# trajectory/command gate sources and the vehicle control mode, and tracks the
+# availability, activity and stability flags of each driving mode.
 subscribers:
-  # driving mode flags reported by the diagnostic graph, the transition checker and the MRM operators
-  - name: driving_mode_available
+  - name: driving_mode/available
     message_type: tier4_system_msgs/msg/DrivingModeFlag
     remap_target: ~/system/driving_mode/available
-  - name: driving_mode_active
+  - name: driving_mode/active
     message_type: tier4_system_msgs/msg/DrivingModeFlag
     remap_target: ~/system/driving_mode/active
-  - name: driving_mode_stable
+  - name: driving_mode/stable
     message_type: tier4_system_msgs/msg/DrivingModeFlag
     remap_target: ~/system/driving_mode/stable
-  - name: driving_mode_continuable
+  - name: driving_mode/continuable
     message_type: tier4_system_msgs/msg/DrivingModeFlag
     remap_target: ~/system/driving_mode/continuable
-  - name: driving_mode_mrm_state
+  - name: driving_mode/mrm_state
     message_type: tier4_system_msgs/msg/DrivingModeMrmState
-    global: /system/driving_mode/mrm_state
     remap_target: ~/system/driving_mode/mrm_state
-  # status of the gates and the vehicle
   - name: trajectory_source_status
     message_type: tier4_system_msgs/msg/TrajectorySourceStatus
     remap_target: ~/trajectory/source/status
+    qos:
+      reliability: reliable
+      durability: transient_local
   - name: command_source_status
     message_type: tier4_system_msgs/msg/CommandSourceStatus
     remap_target: ~/command/source/status
+    qos:
+      reliability: reliable
+      durability: transient_local
   - name: command_filter_status
     message_type: tier4_system_msgs/msg/CommandFilterStatus
     remap_target: ~/command/filter/status
+    qos:
+      reliability: reliable
+      durability: transient_local
   - name: control_mode_report
     message_type: autoware_vehicle_msgs/msg/ControlModeReport
     remap_target: ~/vehicle/control_mode/report
@@ -49,25 +58,28 @@ publishers:
   - name: operation_mode_state
     message_type: autoware_adapi_v1_msgs/msg/OperationModeState
     remap_target: ~/system/operation_mode_state
+    qos:
+      reliability: reliable
+      durability: transient_local
   - name: mrm_state
     message_type: autoware_adapi_v1_msgs/msg/MrmState
     remap_target: ~/system/mrm_state
-  - name: driving_mode_request
+    qos:
+      reliability: reliable
+      durability: transient_local
+  - name: driving_mode/request
     message_type: tier4_system_msgs/msg/DrivingModeRequest
     remap_target: ~/system/driving_mode/request
-  - name: driving_mode_info
+  - name: driving_mode/info
     message_type: tier4_system_msgs/msg/DrivingModeInfo
     remap_target: ~/system/driving_mode/info
+    qos:
+      reliability: reliable
+      durability: transient_local
   - name: diagnostics
     message_type: diagnostic_msgs/msg/DiagnosticArray
-    global: /diagnostics
     remap_target: ~/diagnostics
-  - name: debug_flags
-    message_type: autoware_driving_mode_manager/msg/DebugModeFlags
-    remap_target: ~/debug/flags
-  - name: debug_request
-    message_type: autoware_driving_mode_manager/msg/DebugModeRequest
-    remap_target: ~/debug/request
+    global: /diagnostics
 
 servers:
   - name: change_operation_mode
@@ -103,14 +115,11 @@ param_values: []
 
 # processes
 processes:
-  - name: manage_driving_mode
+  - name: manage
     trigger_conditions:
-      - periodic: 10.0
+      - periodic: 10 # Hz
     outcomes:
       - to_output: operation_mode_state
       - to_output: mrm_state
-      - to_output: driving_mode_request
-      - to_output: driving_mode_info
-      - to_output: diagnostics
-      - to_output: debug_flags
-      - to_output: debug_request
+      - to_output: driving_mode/request
+      - to_output: driving_mode/info

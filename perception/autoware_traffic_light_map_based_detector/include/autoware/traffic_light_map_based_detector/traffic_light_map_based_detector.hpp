@@ -18,6 +18,7 @@
 #include <autoware_lanelet2_extension/regulatory_elements/autoware_traffic_light.hpp>
 #include <rclcpp/time.hpp>
 #include <tf2/LinearMath/Transform.hpp>
+#include <tf2/buffer_core.hpp>
 
 #include <autoware_map_msgs/msg/lanelet_map_bin.hpp>
 #include <autoware_planning_msgs/msg/lanelet_route.hpp>
@@ -29,7 +30,6 @@
 #include <lanelet2_routing/RoutingGraph.h>
 #include <lanelet2_routing/RoutingGraphContainer.h>
 #include <lanelet2_traffic_rules/TrafficRulesFactory.h>
-#include <tf2/buffer_core.h>
 
 #include <memory>
 #include <optional>
