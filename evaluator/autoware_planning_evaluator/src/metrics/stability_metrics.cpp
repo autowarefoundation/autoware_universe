@@ -73,7 +73,6 @@ Accumulator<double> calcLateralDistance(const Trajectory & traj1, const Trajecto
     }
     return stat;
   }
-  // same overlap threshold as autoware::motion_utils::removeOverlapPoints()
   constexpr double min_segment_length = 1.0e-8;
   for (const auto & point : traj2.points) {
     const auto p0 = autoware_utils::get_point(point);
