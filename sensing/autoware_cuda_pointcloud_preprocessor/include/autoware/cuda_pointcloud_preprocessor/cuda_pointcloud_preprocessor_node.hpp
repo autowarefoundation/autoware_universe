@@ -30,14 +30,13 @@
 #include <cuda_blackboard/cuda_pointcloud2.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <tf2/transform_datatypes.hpp>
+#include <tf2_ros/buffer.hpp>
+#include <tf2_ros/transform_listener.hpp>
 
 #include <geometry_msgs/msg/twist_with_covariance_stamped.hpp>
 #include <geometry_msgs/msg/vector3_stamped.hpp>
 #include <sensor_msgs/msg/imu.hpp>
 #include <sensor_msgs/msg/point_cloud2.hpp>
-
-#include <tf2_ros/buffer.h>
-#include <tf2_ros/transform_listener.h>
 
 #include <cstddef>
 #include <deque>
@@ -54,7 +53,6 @@ namespace autoware::cuda_pointcloud_preprocessor
 {
 
 static_assert(sizeof(InputPointType) == sizeof(autoware::point_types::PointXYZIRCAEDT));
-static_assert(sizeof(OutputPointType) == sizeof(autoware::point_types::PointXYZIRC));
 
 CHECK_OFFSET(InputPointType, autoware::point_types::PointXYZIRCAEDT, x);
 CHECK_OFFSET(InputPointType, autoware::point_types::PointXYZIRCAEDT, y);
@@ -66,13 +64,6 @@ CHECK_OFFSET(InputPointType, autoware::point_types::PointXYZIRCAEDT, azimuth);
 CHECK_OFFSET(InputPointType, autoware::point_types::PointXYZIRCAEDT, elevation);
 CHECK_OFFSET(InputPointType, autoware::point_types::PointXYZIRCAEDT, distance);
 CHECK_OFFSET(InputPointType, autoware::point_types::PointXYZIRCAEDT, time_stamp);
-
-CHECK_OFFSET(OutputPointType, autoware::point_types::PointXYZIRCAEDT, x);
-CHECK_OFFSET(OutputPointType, autoware::point_types::PointXYZIRCAEDT, y);
-CHECK_OFFSET(OutputPointType, autoware::point_types::PointXYZIRCAEDT, z);
-CHECK_OFFSET(OutputPointType, autoware::point_types::PointXYZIRCAEDT, intensity);
-CHECK_OFFSET(OutputPointType, autoware::point_types::PointXYZIRCAEDT, return_type);
-CHECK_OFFSET(OutputPointType, autoware::point_types::PointXYZIRCAEDT, channel);
 
 struct InputBoundsParams
 {

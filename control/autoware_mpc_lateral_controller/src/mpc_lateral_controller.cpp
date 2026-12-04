@@ -231,12 +231,13 @@ MpcLateralControllerResult MpcLateralController::runDetailed(
   result.steering_offset.data = static_cast<float>(m_steering_offset_filtered_);
 
   const auto createLateralOutput =
-    [this, &stamp](
+    [this, &stamp, &mpc_solved_status](
       const auto & cmd, const bool is_mpc_solved,
       const auto & cmd_horizon) -> trajectory_follower::LateralOutput {
     trajectory_follower::LateralOutput output;
     output.control_cmd = createCtrlCmdMsg(cmd, stamp);
     output.control_cmd_horizon = createCtrlCmdHorizonMsg(cmd_horizon, stamp);
+    output.predicted_trajectory = mpc_solved_status.predicted_trajectory;
     // To be sure current steering of the vehicle is desired steering angle, we need to check
     // following conditions.
     // 1. At the last loop, mpc should be solved because command should be optimized output.
@@ -327,7 +328,15 @@ void MpcLateralController::setTrajectory(
   m_mpc->setReferenceTrajectory(msg, m_trajectory_filtering_param, current_kinematics);
 
   // update trajectory buffer to check the trajectory shape change.
-  m_trajectory_buffer.push_back(m_current_trajectory);
+  // setTrajectory() is called every control cycle with the latest received trajectory, so skip
+  // trajectories that are already buffered. Otherwise, the buffer grows without bound while the
+  // trajectory is not updated, because the time-based trimming below never removes entries that
+  // share the same stamp.
+  if (
+    m_trajectory_buffer.empty() || rclcpp::Time(m_trajectory_buffer.back().header.stamp) !=
+                                     rclcpp::Time(m_current_trajectory.header.stamp)) {
+    m_trajectory_buffer.push_back(m_current_trajectory);
+  }
   while (true) {
     const auto time_diff = rclcpp::Time(m_trajectory_buffer.back().header.stamp) -
                            rclcpp::Time(m_trajectory_buffer.front().header.stamp);

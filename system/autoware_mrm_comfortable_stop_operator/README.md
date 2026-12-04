@@ -10,9 +10,10 @@ MRM comfortable stop operator is a node that generates comfortable stop commands
 
 ### Input
 
-| Name                                   | Type                                 | Description         |
-| -------------------------------------- | ------------------------------------ | ------------------- |
-| `~/input/mrm/comfortable_stop/operate` | `tier4_system_msgs::srv::OperateMrm` | MRM execution order |
+| Name                                   | Type                                                  | Description                      |
+| -------------------------------------- | ----------------------------------------------------- | -------------------------------- |
+| `~/input/mrm/comfortable_stop/operate` | `tier4_system_msgs::srv::OperateMrm`                  | MRM execution order              |
+| `~/input/current_velocity_limit`       | `autoware_internal_planning_msgs::msg::VelocityLimit` | Currently applied velocity limit |
 
 ### Output
 
@@ -24,7 +25,7 @@ MRM comfortable stop operator is a node that generates comfortable stop commands
 
 ## Parameters
 
-{{ json_to_markdown("system/mrm_comfortable_stop_operator/schema/mrm_comfortable_stop_operator.schema.json") }}
+{{ json_to_markdown("system/autoware_mrm_comfortable_stop_operator/schema/mrm_comfortable_stop_operator.schema.json") }}
 
 ## Assumptions / Known limits
 

@@ -28,9 +28,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <stdexcept>
 #include <string>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -115,7 +115,9 @@ struct RadarObjectsAdapterParams
 };
 
 // Converts radar objects into detected objects and into tracked objects. Learns which fields the
-// radar provides from its radar info messages; until a valid one has arrived, nothing is converted.
+// radar provides from its radar info messages: the first message that declares every required
+// field fixes the answer, and later messages are ignored; until then, each message is judged on
+// its own and nothing is converted.
 class RadarObjectsAdapter
 {
 public:
@@ -126,7 +128,8 @@ public:
   // What the adapter decided from a radar info: the configuration it will convert with (the
   // optional fields it will fill from a parameter instead of the object), or why it cannot
   // convert at all. The node logs this; the adapter is where the field -> parameter pairing
-  // lives. Nothing is decided from an invalid radar info.
+  // lives. Nothing is decided from an invalid radar info, and nothing new from a message after
+  // the first valid one: that one comes back with the configuration already fixed.
   tl::expected<ConversionConfiguration, InvalidRadarInfo> update_radar_info(
     const autoware_sensing_msgs::msg::RadarInfo & radar_info_msg);
 
@@ -136,18 +139,6 @@ public:
     const autoware_sensing_msgs::msg::RadarObjects & input_msg) const;
 
 private:
-  void radar_cov_to_detection_pose_cov(
-    const std::array<float, 6> & radar_pose_cov, const double orientation_std,
-    std::array<double, 36> & pose_cov) const;
-
-  void radar_cov_to_detection_twist_cov(
-    const std::array<float, 6> & radar_twist_cov, const float yaw, const float yaw_rate_std,
-    std::array<double, 36> & twist_cov) const;
-
-  static void radar_cov_to_detection_acceleration_cov(
-    const std::array<float, 6> & radar_acceleration_cov, const float yaw,
-    std::array<double, 36> & acceleration_cov);
-
   template <typename ObjectType>
   void populate_common_fields(
     const autoware_sensing_msgs::msg::RadarObject & input_object, ObjectType & output_object,
@@ -165,9 +156,9 @@ private:
 
   RadarObjectsAdapterParams params_;
 
-  std::unordered_map<std::string, autoware_sensing_msgs::msg::RadarFieldInfo> field_info_map_;
-
-  bool valid_radar_info_{false};
+  // Set by the first radar info that declares every required field, and kept; converts nothing
+  // before.
+  std::optional<ConversionConfiguration> configuration_;
 
   std::vector<std::string> required_attributes_;
 

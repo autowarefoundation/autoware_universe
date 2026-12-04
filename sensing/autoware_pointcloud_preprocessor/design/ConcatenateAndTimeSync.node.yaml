@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.4.1
 
 # node information
 name: ConcatenateAndTimeSync.node
@@ -14,10 +14,14 @@ launch:
 
 # interfaces
 subscribers:
+  - name: ros_transform
+    message_type: tf2_msgs/msg/TFMessage
+    global: /tf
   - name: twist
     message_type: geometry_msgs/msg/TwistWithCovarianceStamped
   - name: odometry
     message_type: nav_msgs/msg/Odometry
+    remap_target: ~/input/odom
   - name: input1
     message_type: sensor_msgs/msg/PointCloud2
   - name: input2
@@ -29,6 +33,9 @@ publishers:
   - name: output_info
     message_type: autoware_sensing_msgs/msg/ConcatenatedPointCloudInfo
     remap_target: output_info
+  - name: diagnostics
+    message_type: diagnostic_msgs/msg/DiagnosticArray
+    global: /diagnostics
 
 # parameters
 param_files:
@@ -42,21 +49,36 @@ param_values:
   - name: output_frame
     type: string
     default: base_link
+  - name: output_point_type
+    type: string
+    default: XYZIRC
   - name: input_topics
     type: array
     default: "[${input input1}, ${input input2}]"
 
 # processes
 processes:
+  - name: queue_twist
+    trigger_conditions:
+      - on_input: twist
+      - on_input: odometry
+    outcomes:
+      - to_queue: twist
   - name: update
     trigger_conditions:
       - on_input: input1
       - on_input: input2
     outcomes:
       - to_trigger: concatenate
+  # Fires when a collector holds every input, or on its one-shot timeout (timeout_sec) after
+  # the first cloud.
   - name: concatenate
     trigger_conditions:
       - on_trigger: update
       - periodic: 10.0 # Hz
+    reads:
+      - from_queue: twist
     outcomes:
       - to_output: output
+      - to_output: output_info
+      - to_output: diagnostics
