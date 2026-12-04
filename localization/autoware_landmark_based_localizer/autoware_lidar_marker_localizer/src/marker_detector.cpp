@@ -257,6 +257,15 @@ DetectionResult detect_landmarks(
   std::vector<landmark_manager::Landmark> detected_landmarks;
 
   for (size_t i = 0; i < bin_num - param.intensity_pattern.size(); i++) {
+    // for debug
+    if (vote[i] > result.max_vote) {
+      result.max_vote = vote[i];
+      result.max_vote_x =
+        (static_cast<double>(i) + static_cast<double>(param.intensity_pattern.size()) / 2.0) *
+          param.resolution +
+        min_x;
+    }
+
     if (vote[i] > param.vote_threshold_for_detect_marker) {
       // The y of the marker on a vertical surface is unknown if the reference ring has no point in
       // the bin, e.g. the reference ring is not in the point cloud
