@@ -19,6 +19,7 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
 #include <cstdint>
 #include <memory>
 #include <stdexcept>
@@ -420,7 +421,8 @@ rclcpp::NodeOptions make_node_options(
      {"self_pose_distance_tolerance_m", 1.0},
      {"limit_distance_from_self_pose_to_nearest_marker", 1.0},
      {"limit_distance_from_self_pose_to_nearest_marker_y", 1.0},
-     {"limit_distance_from_self_pose_to_marker", 1.0},
+     {"limit_distance_from_self_pose_to_marker_x", 1.0},
+     {"limit_distance_from_self_pose_to_marker_y", 1.0},
      {"base_covariance", std::vector<double>(36, 0.0)},
      {"ring_id_min", ring_id_min},
      {"ring_id_max", ring_id_max},
@@ -491,6 +493,68 @@ TEST(LidarMarkerLocalizer, RejectRingIdOutOfRange)
   EXPECT_THROW(
     std::make_shared<LidarMarkerLocalizer>(make_node_options(-1, 10, -1)), std::invalid_argument);
   EXPECT_NO_THROW(std::make_shared<LidarMarkerLocalizer>(make_node_options(0, 65535, -1)));
+}
+
+namespace
+{
+geometry_msgs::msg::Pose make_pose(const double x, const double y, const double yaw)
+{
+  geometry_msgs::msg::Pose pose;
+  pose.position.x = x;
+  pose.position.y = y;
+  pose.orientation.z = std::sin(yaw / 2.0);
+  pose.orientation.w = std::cos(yaw / 2.0);
+  return pose;
+}
+}  // namespace
+
+// With yaw 0, x and y on base_link are x and y on map.
+TEST(CheckCorrection, YawZero)
+{
+  const auto result =
+    check_correction(make_pose(10.0, 20.0, 0.0), make_pose(14.0, 17.0, 0.0), 5.0, 3.5);
+  EXPECT_DOUBLE_EQ(result.distance, 5.0);
+  EXPECT_NEAR(result.distance_x, 4.0, 1e-9);
+  EXPECT_NEAR(result.distance_y, 3.0, 1e-9);
+  EXPECT_TRUE(result.is_within_limit);
+}
+
+// The correction on map is rotated into base_link by the yaw of the self pose.
+TEST(CheckCorrection, RotatedByYaw)
+{
+  // heading +y on map: +x on map is -y (right) on base_link, +y on map is +x (front) on base_link
+  const auto self_pose = make_pose(0.0, 0.0, M_PI / 2.0);
+  const auto lateral = check_correction(self_pose, make_pose(3.0, 0.0, 0.0), 5.0, 3.5);
+  EXPECT_NEAR(lateral.distance_x, 0.0, 1e-9);
+  EXPECT_NEAR(lateral.distance_y, 3.0, 1e-9);
+  EXPECT_TRUE(lateral.is_within_limit);
+
+  const auto longitudinal = check_correction(self_pose, make_pose(0.0, -4.5, 0.0), 5.0, 3.5);
+  EXPECT_NEAR(longitudinal.distance_x, 4.5, 1e-9);
+  EXPECT_NEAR(longitudinal.distance_y, 0.0, 1e-9);
+  EXPECT_TRUE(longitudinal.is_within_limit);
+
+  // yaw 45 deg: (1, 1) on map is (sqrt(2), 0) on base_link
+  const auto diagonal =
+    check_correction(make_pose(0.0, 0.0, M_PI / 4.0), make_pose(1.0, 1.0, 0.0), 5.0, 3.5);
+  EXPECT_NEAR(diagonal.distance_x, std::sqrt(2.0), 1e-9);
+  EXPECT_NEAR(diagonal.distance_y, 0.0, 1e-9);
+}
+
+// The pose is rejected if either the longitudinal or the lateral correction is not less than its
+// limit, even if the norm is less than the other limit.
+TEST(CheckCorrection, RejectOutsideLimit)
+{
+  const auto self_pose = make_pose(0.0, 0.0, M_PI / 2.0);
+  // 4 m lateral, more than 3.5 m
+  EXPECT_FALSE(check_correction(self_pose, make_pose(4.0, 0.0, 0.0), 5.0, 3.5).is_within_limit);
+  // 6 m longitudinal, more than 5 m
+  EXPECT_FALSE(check_correction(self_pose, make_pose(0.0, 6.0, 0.0), 5.0, 3.5).is_within_limit);
+  // equal to the limit
+  EXPECT_FALSE(
+    check_correction(make_pose(0.0, 0.0, 0.0), make_pose(5.0, 0.0, 0.0), 5.0, 3.5).is_within_limit);
+  // the false positives far from the markers (about 89 m)
+  EXPECT_FALSE(check_correction(self_pose, make_pose(60.0, 66.0, 0.0), 5.0, 3.5).is_within_limit);
 }
 
 }  // namespace autoware::lidar_marker_localizer
