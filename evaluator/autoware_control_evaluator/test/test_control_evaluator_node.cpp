@@ -20,6 +20,7 @@
 
 #include <autoware/control_evaluator/control_evaluator_node.hpp>
 #include <autoware/planning_factor_interface/planning_factor_interface.hpp>
+#include <autoware_test_utils/autoware_test_utils.hpp>
 #include <tf2/LinearMath/Quaternion.hpp>
 
 #include "autoware_planning_msgs/msg/trajectory.hpp"
@@ -37,6 +38,8 @@
 #include <vector>
 
 using EvalNode = control_diagnostics::ControlEvaluatorNode;
+using LaneletMapBin = autoware_map_msgs::msg::LaneletMapBin;
+using LaneletRoute = autoware_planning_msgs::msg::LaneletRoute;
 using Trajectory = autoware_planning_msgs::msg::Trajectory;
 using TrajectoryPoint = autoware_planning_msgs::msg::TrajectoryPoint;
 using MetricArrayMsg = tier4_metric_msgs::msg::MetricArray;
@@ -95,6 +98,10 @@ protected:
       dummy_node, "/control_evaluator/input/acceleration", 1);
     objects_pub_ =
       rclcpp::create_publisher<PredictedObjects>(dummy_node, "/control_evaluator/input/objects", 1);
+    map_pub_ = rclcpp::create_publisher<LaneletMapBin>(
+      dummy_node, "/control_evaluator/input/vector_map", rclcpp::QoS(1).transient_local());
+    route_pub_ = rclcpp::create_publisher<LaneletRoute>(
+      dummy_node, "/control_evaluator/input/route", rclcpp::QoS(1).transient_local());
     planning_factor_interface_ =
       std::make_unique<autoware::planning_factor_interface::PlanningFactorInterface>(
         dummy_node.get(), "stop_line");
@@ -258,6 +265,8 @@ protected:
   rclcpp::Publisher<Odometry>::SharedPtr odom_pub_;
   rclcpp::Publisher<AccelWithCovarianceStamped>::SharedPtr acc_pub_;
   rclcpp::Publisher<PredictedObjects>::SharedPtr objects_pub_;
+  rclcpp::Publisher<LaneletMapBin>::SharedPtr map_pub_;
+  rclcpp::Publisher<LaneletRoute>::SharedPtr route_pub_;
   std::unique_ptr<autoware::planning_factor_interface::PlanningFactorInterface>
     planning_factor_interface_;
 
@@ -390,4 +399,35 @@ TEST_F(EvalTest, TestClosestObjectDistanceExcludedLabels)
 
   const double closest_distance = publishObjectsAndGetMetric(objects);
   EXPECT_GT(closest_distance, 5.0);
+}
+
+TEST_F(EvalTest, TestRouteWithoutLanelet)
+{
+  // The goal deviation is calculated after the lanelet metrics.
+  setTargetMetric("goal_longitudinal_deviation");
+  bool is_lanelet_metric_published = false;
+  const auto lanelet_metric_sub = rclcpp::create_subscription<MetricArrayMsg>(
+    dummy_node, "/control_evaluator/metrics", 1, [&](const MetricArrayMsg::ConstSharedPtr msg) {
+      for (const auto & metric : msg->metric_array) {
+        is_lanelet_metric_published |= metric.name.rfind("ego_lane_info/", 0) == 0 ||
+                                       metric.name.rfind("lateral_deviation_centerline", 0) == 0;
+      }
+    });
+
+  // A route that has a segment without any lanelet
+  LaneletRoute route;
+  route.header.frame_id = "map";
+  route.goal_pose.position.x = 10.0;
+  route.goal_pose.orientation.w = 1.0;
+  route.segments.resize(1);
+
+  map_pub_->publish(autoware::test_utils::makeMapBinMsg());
+  route_pub_->publish(route);
+  for (int i = 0; i < 100 && !metric_updated_; ++i) {
+    publishEgoPose(0.0, 0.0, 0.0);
+  }
+
+  ASSERT_TRUE(metric_updated_);
+  EXPECT_NEAR(metric_value_, -10.0, epsilon);
+  EXPECT_FALSE(is_lanelet_metric_published);
 }

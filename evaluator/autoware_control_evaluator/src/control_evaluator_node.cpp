@@ -269,6 +269,9 @@ void ControlEvaluatorNode::AddMetricMsg(
 void ControlEvaluatorNode::AddLaneletInfoMsg(const Pose & ego_pose)
 {
   const auto current_lanelets = metrics::utils::get_current_lanes(route_handler_, ego_pose);
+  if (current_lanelets.empty()) {
+    return;
+  }
   const auto arc_coordinates =
     autoware::experimental::lanelet2_utils::get_arc_coordinates(current_lanelets, ego_pose);
   const auto current_lane_opt =
@@ -504,6 +507,9 @@ void ControlEvaluatorNode::AddYawDeviationMetricMsg(const Trajectory & traj, con
 void ControlEvaluatorNode::AddLateralDeviationCenterlineMetricMsg(const Pose & ego_pose)
 {
   const auto current_lanelets = metrics::utils::get_current_lanes(route_handler_, ego_pose);
+  if (current_lanelets.empty()) {
+    return;
+  }
   const auto arc_coordinates =
     autoware::experimental::lanelet2_utils::get_arc_coordinates(current_lanelets, ego_pose);
   const double metric_value = arc_coordinates.distance;
