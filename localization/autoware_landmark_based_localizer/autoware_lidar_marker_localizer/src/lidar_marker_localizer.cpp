@@ -93,6 +93,23 @@ void validate_ring_parameters(const DetectionParam & param)
 }
 }  // namespace
 
+std::string make_diagnostic_name(
+  const std::string & node_namespace, const std::string & node_name, const std::string & base_name)
+{
+  const size_t end = node_namespace.find_last_not_of('/');
+  if (end == std::string::npos) {
+    // the root namespace "/" or an empty namespace
+    return base_name;
+  }
+  const size_t slash = node_namespace.rfind('/', end);
+  const size_t begin = (slash == std::string::npos) ? 0 : slash + 1;
+  const std::string last_element = node_namespace.substr(begin, end - begin + 1);
+  if (last_element == node_name) {
+    return base_name;
+  }
+  return last_element + "/" + base_name;
+}
+
 LidarMarkerLocalizer::LidarMarkerLocalizer(const rclcpp::NodeOptions & node_options)
 : Node("lidar_marker_localizer", node_options), is_activated_(false)
 {
@@ -207,8 +224,9 @@ LidarMarkerLocalizer::LidarMarkerLocalizer(const rclcpp::NodeOptions & node_opti
   tf_buffer_ = std::make_shared<tf2_ros::Buffer>(this->get_clock());
   tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_, this, false);
 
-  diagnostics_interface_.reset(
-    new autoware_utils::DiagnosticsInterface(this, "marker_detection_status"));
+  diagnostics_interface_.reset(new autoware_utils::DiagnosticsInterface(
+    this,
+    make_diagnostic_name(this->get_namespace(), this->get_name(), "marker_detection_status")));
 }
 
 void LidarMarkerLocalizer::initialize_diagnostics()
