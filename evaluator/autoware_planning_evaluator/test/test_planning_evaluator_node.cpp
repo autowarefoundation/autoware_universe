@@ -18,6 +18,7 @@
 #include "rclcpp/time.hpp"
 #include "tf2_ros/transform_broadcaster.hpp"
 
+#include <autoware/planning_evaluator/metrics/stability_metrics.hpp>
 #include <autoware/planning_evaluator/planning_evaluator_node.hpp>
 #include <autoware/planning_factor_interface/planning_factor_interface.hpp>
 #include <autoware_trajectory_validator/msg/metric_report.hpp>
@@ -495,6 +496,30 @@ TEST_F(EvalTest, TestStability)
   t2.points.back().pose.position.x = 4.0;
   t2.points.back().pose.position.y = 3.0;
   EXPECT_DOUBLE_EQ(publishTrajectoryAndGetMetric(t2), 1.0 / 4);
+}
+
+TEST_F(EvalTest, TestSinglePointAndOverlappingTrajectoryNoCrash)
+{
+  Trajectory single_point = makeTrajectory({{0.0, 0.0}});
+  Trajectory valid_traj = makeTrajectory({{0.0, 0.0}, {1.0, 0.0}, {2.0, 0.0}});
+  Trajectory overlapping_traj = makeTrajectory({{0.0, 0.0}, {0.0, 0.0}, {0.0, 0.0}});
+
+  // Direct unit check on calcLateralDistance with < 2 points and zero-length segments
+  const auto stat_single =
+    planning_diagnostics::metrics::calcLateralDistance(single_point, valid_traj);
+  EXPECT_EQ(stat_single.count(), 0U);
+
+  const auto stat_overlap =
+    planning_diagnostics::metrics::calcLateralDistance(overlapping_traj, valid_traj);
+  EXPECT_EQ(stat_overlap.count(), valid_traj.points.size());
+  EXPECT_TRUE(std::isfinite(stat_overlap.mean()));
+
+  // End-to-end node sequence: valid -> 1-point -> valid must not crash or overwrite
+  // previous_trajectory_
+  setTargetMetric(planning_diagnostics::Metric::stability);
+  publishTrajectory(valid_traj);
+  publishTrajectory(single_point);
+  EXPECT_DOUBLE_EQ(publishTrajectoryAndGetMetric(valid_traj), 0.0);
 }
 
 TEST_F(EvalTest, TestFrechet)
