@@ -24,6 +24,7 @@
 #include "autoware_planning_msgs/msg/trajectory_point.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace planning_diagnostics
 {
@@ -65,6 +66,15 @@ Accumulator<double> calcLateralDistance(const Trajectory & traj1, const Trajecto
   if (traj1.points.empty()) {
     return stat;
   }
+  if (traj1.points.size() == 1) {
+    // no segment exists: use the distance to the single point
+    for (const auto & point : traj2.points) {
+      stat.add(autoware_utils::calc_distance2d(traj1.points.front(), point));
+    }
+    return stat;
+  }
+  // same overlap threshold as autoware::motion_utils::removeOverlapPoints()
+  constexpr double min_segment_length = 1.0e-8;
   for (const auto & point : traj2.points) {
     const auto p0 = autoware_utils::get_point(point);
     // find nearest segment
@@ -89,8 +99,15 @@ Accumulator<double> calcLateralDistance(const Trajectory & traj1, const Trajecto
       // orthogonal distance
       const auto p1 = autoware_utils::get_point(traj1.points[nearest_segment_idx]);
       const auto p2 = autoware_utils::get_point(traj1.points[nearest_segment_idx + 1]);
-      dist = std::abs((p2.x - p1.x) * (p1.y - p0.y) - (p1.x - p0.x) * (p2.y - p1.y)) /
-             std::sqrt((p2.x - p1.x) * (p2.x - p1.x) + (p2.y - p1.y) * (p2.y - p1.y));
+      const double segment_length =
+        std::sqrt((p2.x - p1.x) * (p2.x - p1.x) + (p2.y - p1.y) * (p2.y - p1.y));
+      if (segment_length < min_segment_length) {
+        // zero-length segment: use the distance to the point
+        dist = autoware_utils::calc_distance2d(p1, p0);
+      } else {
+        dist =
+          std::abs((p2.x - p1.x) * (p1.y - p0.y) - (p1.x - p0.x) * (p2.y - p1.y)) / segment_length;
+      }
     }
     stat.add(dist);
   }
@@ -134,7 +151,10 @@ Accumulator<double> calcLookaheadLateralTrajectoryDisplacement(
   for (const auto & point : resampled_traj1.points) {
     const auto p0 = autoware_utils::get_point(point);
     const double dist = autoware::motion_utils::calcLateralOffset(traj2.points, p0);
-    stat.add(std::abs(dist));
+    // a 1-point or fully overlapping trajectory has no lateral offset (NaN)
+    if (std::isfinite(dist)) {
+      stat.add(std::abs(dist));
+    }
   }
   return stat;
 }
