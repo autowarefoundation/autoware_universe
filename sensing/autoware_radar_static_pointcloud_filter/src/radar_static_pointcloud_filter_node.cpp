@@ -74,6 +74,16 @@ geometry_msgs::msg::Vector3 compensateEgoVehicleTwist(
     .y(v_r.y + v_e.y)
     .z(v_r.z + v_e.z);
 }
+
+// message_filters on ROS 2 Lyrical and later takes rclcpp::QoS, and removed subscriber.h.
+auto to_message_filters_qos(const rclcpp::QoS & qos)
+{
+#if __has_include(<message_filters/subscriber.h>)
+  return qos.get_rmw_qos_profile();
+#else
+  return qos;
+#endif
+}
 }  // namespace
 
 namespace autoware::radar_static_pointcloud_filter
@@ -102,10 +112,10 @@ RadarStaticPointcloudFilterNode::RadarStaticPointcloudFilterNode(
 
   sub_radar_.subscribe(
     this, "~/input/radar",
-    rclcpp::SensorDataQoS().keep_last(node_param_.max_queue_size).get_rmw_qos_profile());
+    to_message_filters_qos(rclcpp::SensorDataQoS().keep_last(node_param_.max_queue_size)));
   sub_odometry_.subscribe(
     this, "~/input/odometry",
-    rclcpp::SensorDataQoS().keep_last(node_param_.max_queue_size).get_rmw_qos_profile());
+    to_message_filters_qos(rclcpp::SensorDataQoS().keep_last(node_param_.max_queue_size)));
 
   sync_ptr_ = std::make_shared<Sync>(SyncPolicy(10), sub_radar_, sub_odometry_);
   sync_ptr_->registerCallback(std::bind(&RadarStaticPointcloudFilterNode::onData, this, _1, _2));
