@@ -39,9 +39,6 @@ OperationModeNode::OperationModeNode(const rclcpp::NodeOptions & options)
   adaptor.init_cli(cli_mode_, group_cli_);
   adaptor.init_cli(cli_control_, group_cli_);
 
-  const auto name = "/system/operation_mode/availability";
-  const auto qos = rclcpp::QoS(1);
-
   timer_ = autoware::agnocast_wrapper::create_timer(
     this, get_clock(), rclcpp::Rate(5.0).period(), std::bind(&OperationModeNode::on_timer, this));
 
