@@ -32,6 +32,7 @@
   <depend>diagnostic_msgs</depend>
   <depend>diagnostic_updater</depend>
   <depend>eigen</depend>
+  <depend>fmt</depend>
   <depend>geometry_msgs</depend>
   <depend>libexpected-dev</depend>
   <depend>rclcpp</depend>

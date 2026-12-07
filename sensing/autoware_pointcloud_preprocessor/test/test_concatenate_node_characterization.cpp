@@ -21,6 +21,7 @@
 
 #include <rclcpp/rclcpp.hpp>
 #include <rclcpp_components/component_manager.hpp>
+#include <tf2_ros/static_transform_broadcaster.hpp>
 
 #include <autoware_internal_debug_msgs/msg/float64_stamped.hpp>
 #include <autoware_sensing_msgs/msg/concatenated_point_cloud_info.hpp>
@@ -34,7 +35,6 @@
 #include <sensor_msgs/point_cloud2_iterator.hpp>
 
 #include <gtest/gtest.h>
-#include <tf2_ros/static_transform_broadcaster.h>
 
 #include <algorithm>
 #include <array>

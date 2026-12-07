@@ -43,6 +43,9 @@ struct DetectionParam
   int64_t positive_match_num_threshold;
   int64_t negative_match_num_threshold;
   int64_t vote_threshold_for_detect_marker;
+  // the pattern is not matched in a window whose average intensity is not less than this, to reject
+  // surfaces directly facing the LiDAR. 0.0 disables the check.
+  double max_average_intensity_threshold;
   double marker_to_vehicle_offset_y;
   double marker_height_from_ground;
   // ring ID whose points give the y of a marker on a vertical surface, or all_rings_as_reference
@@ -63,6 +66,9 @@ struct DetectionResult
   // number of the markers on a vertical surface skipped because the reference ring has no point in
   // the bin, so their y is unknown
   size_t skipped_marker_num_without_reference_ring{0};
+  // number of the windows of the intensity pattern, summed over the rings, not matched because
+  // their average intensity is not less than max_average_intensity_threshold
+  size_t skipped_window_num_by_high_average_intensity{0};
   // poses of the detected markers on base_link
   std::vector<landmark_manager::Landmark> landmarks;
 

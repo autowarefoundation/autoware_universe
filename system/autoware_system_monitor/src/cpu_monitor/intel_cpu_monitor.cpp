@@ -25,6 +25,7 @@
 #include <boost/algorithm/string.hpp>
 #include <boost/archive/text_iarchive.hpp>
 #include <boost/filesystem.hpp>
+#include <boost/range/iterator_range.hpp>
 
 #include <fmt/format.h>
 #include <sys/socket.h>

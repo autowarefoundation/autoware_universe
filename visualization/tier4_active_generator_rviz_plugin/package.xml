@@ -20,7 +20,7 @@
   <depend>libqt5-gui</depend>
   <depend>libqt5-widgets</depend>
   <depend>pluginlib</depend>
-  <depend>qtbase5-dev</depend>
+  <depend>qt-base-dev</depend>
   <depend>rclcpp</depend>
   <depend>rviz_common</depend>
 

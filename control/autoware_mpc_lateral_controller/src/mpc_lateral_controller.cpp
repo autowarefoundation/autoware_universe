@@ -328,7 +328,15 @@ void MpcLateralController::setTrajectory(
   m_mpc->setReferenceTrajectory(msg, m_trajectory_filtering_param, current_kinematics);
 
   // update trajectory buffer to check the trajectory shape change.
-  m_trajectory_buffer.push_back(m_current_trajectory);
+  // setTrajectory() is called every control cycle with the latest received trajectory, so skip
+  // trajectories that are already buffered. Otherwise, the buffer grows without bound while the
+  // trajectory is not updated, because the time-based trimming below never removes entries that
+  // share the same stamp.
+  if (
+    m_trajectory_buffer.empty() || rclcpp::Time(m_trajectory_buffer.back().header.stamp) !=
+                                     rclcpp::Time(m_current_trajectory.header.stamp)) {
+    m_trajectory_buffer.push_back(m_current_trajectory);
+  }
   while (true) {
     const auto time_diff = rclcpp::Time(m_trajectory_buffer.back().header.stamp) -
                            rclcpp::Time(m_trajectory_buffer.front().header.stamp);
