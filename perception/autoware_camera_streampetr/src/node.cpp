@@ -499,21 +499,21 @@ void StreamPetrNode::publish_debug_metrics(
   }
 
   debug_publisher_ptr_->publish<autoware_internal_debug_msgs::msg::Float64Stamped>(
-    "latency/total", processing_time_ms);
+    "debug/processing_time/total_ms", processing_time_ms);
   debug_publisher_ptr_->publish<autoware_internal_debug_msgs::msg::Float64Stamped>(
-    "latency/preprocess", data_store_->get_preprocess_time_ms());
+    "debug/processing_time/preprocess_ms", data_store_->get_preprocess_time_ms());
   debug_publisher_ptr_->publish<autoware_internal_debug_msgs::msg::Float64Stamped>(
-    "latency/inference", inference_time_ms);
+    "debug/processing_time/inference_ms", inference_time_ms);
   debug_publisher_ptr_->publish<autoware_internal_debug_msgs::msg::Float64Stamped>(
-    "latency/inference/backbone", subnetwork_timings.backbone_ms);
+    "debug/processing_time/inference/backbone_ms", subnetwork_timings.backbone_ms);
   debug_publisher_ptr_->publish<autoware_internal_debug_msgs::msg::Float64Stamped>(
-    "latency/inference/ptshead", subnetwork_timings.ptshead_ms);
+    "debug/processing_time/inference/ptshead_ms", subnetwork_timings.ptshead_ms);
   debug_publisher_ptr_->publish<autoware_internal_debug_msgs::msg::Float64Stamped>(
-    "latency/inference/pos_embed", subnetwork_timings.pos_embed_ms);
+    "debug/processing_time/inference/pos_embed_ms", subnetwork_timings.pos_embed_ms);
   debug_publisher_ptr_->publish<autoware_internal_debug_msgs::msg::Float64Stamped>(
-    "latency/postprocess", postprocess_time_ms);
+    "debug/processing_time/postprocess_ms", postprocess_time_ms);
   debug_publisher_ptr_->publish<autoware_internal_debug_msgs::msg::Float64Stamped>(
-    "latency/cycle_time_ms", stop_watch_.toc("latency/cycle_time_ms", true));
+    "debug/cyclic_time_ms", stop_watch_.toc("latency/cycle_time_ms", true));
   stop_watch_.tic("latency/cycle_time_ms");
 }
 
