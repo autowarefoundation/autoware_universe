@@ -29,6 +29,19 @@
 #include <memory>
 #include <string>
 
+namespace
+{
+// message_filters on ROS 2 Lyrical and later takes rclcpp::QoS, and removed subscriber.h.
+auto to_message_filters_qos(const rclcpp::QoS & qos)
+{
+#if __has_include(<message_filters/subscriber.h>)
+  return qos.get_rmw_qos_profile();
+#else
+  return qos;
+#endif
+}
+}  // namespace
+
 namespace autoware::occupancy_grid_map
 {
 using autoware_utils::ScopedTimeTrack;
@@ -62,12 +75,12 @@ LaserscanBasedOccupancyGridMapNode::LaserscanBasedOccupancyGridMapNode(
 
   /* Subscriber and publisher */
   laserscan_sub_.subscribe(
-    this, "~/input/laserscan", rclcpp::SensorDataQoS{}.keep_last(1).get_rmw_qos_profile());
+    this, "~/input/laserscan", to_message_filters_qos(rclcpp::SensorDataQoS{}.keep_last(1)));
   obstacle_pointcloud_sub_.subscribe(
     this, "~/input/obstacle_pointcloud",
-    rclcpp::SensorDataQoS{}.keep_last(1).get_rmw_qos_profile());
+    to_message_filters_qos(rclcpp::SensorDataQoS{}.keep_last(1)));
   raw_pointcloud_sub_.subscribe(
-    this, "~/input/raw_pointcloud", rclcpp::SensorDataQoS{}.keep_last(1).get_rmw_qos_profile());
+    this, "~/input/raw_pointcloud", to_message_filters_qos(rclcpp::SensorDataQoS{}.keep_last(1)));
   // add dummy callback to enable passthrough filter
   laserscan_sub_.registerCallback(
     std::bind(&LaserscanBasedOccupancyGridMapNode::onDummyPointCloud2, this, _1));

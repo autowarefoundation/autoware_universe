@@ -60,6 +60,19 @@
 #include <utility>
 #include <vector>
 
+namespace
+{
+// message_filters on ROS 2 Lyrical and later takes rclcpp::QoS, and removed subscriber.h.
+auto to_message_filters_qos(const rclcpp::QoS & qos)
+{
+#if __has_include(<message_filters/subscriber.h>)
+  return qos.get_rmw_qos_profile();
+#else
+  return qos;
+#endif
+}
+}  // namespace
+
 namespace autoware
 {
 namespace tensorrt_bevformer
@@ -285,13 +298,13 @@ void TRTBEVFormerNode::startImageSubscription()
   using std::placeholders::_7;
 
   // Subscribe to topics
-  sub_fl_img_.subscribe(this, "~/input/topic_img_fl", rclcpp::QoS{1}.get_rmw_qos_profile());
-  sub_f_img_.subscribe(this, "~/input/topic_img_f", rclcpp::QoS{1}.get_rmw_qos_profile());
-  sub_fr_img_.subscribe(this, "~/input/topic_img_fr", rclcpp::QoS{1}.get_rmw_qos_profile());
-  sub_bl_img_.subscribe(this, "~/input/topic_img_bl", rclcpp::QoS{1}.get_rmw_qos_profile());
-  sub_b_img_.subscribe(this, "~/input/topic_img_b", rclcpp::QoS{1}.get_rmw_qos_profile());
-  sub_br_img_.subscribe(this, "~/input/topic_img_br", rclcpp::QoS{1}.get_rmw_qos_profile());
-  sub_kinematic_state.subscribe(this, "~/input/can_bus", rclcpp::QoS{1}.get_rmw_qos_profile());
+  sub_fl_img_.subscribe(this, "~/input/topic_img_fl", to_message_filters_qos(rclcpp::QoS{1}));
+  sub_f_img_.subscribe(this, "~/input/topic_img_f", to_message_filters_qos(rclcpp::QoS{1}));
+  sub_fr_img_.subscribe(this, "~/input/topic_img_fr", to_message_filters_qos(rclcpp::QoS{1}));
+  sub_bl_img_.subscribe(this, "~/input/topic_img_bl", to_message_filters_qos(rclcpp::QoS{1}));
+  sub_b_img_.subscribe(this, "~/input/topic_img_b", to_message_filters_qos(rclcpp::QoS{1}));
+  sub_br_img_.subscribe(this, "~/input/topic_img_br", to_message_filters_qos(rclcpp::QoS{1}));
+  sub_kinematic_state.subscribe(this, "~/input/can_bus", to_message_filters_qos(rclcpp::QoS{1}));
 
   // Synchronize
   sync_ = std::make_shared<Sync>(
