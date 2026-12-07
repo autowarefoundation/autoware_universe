@@ -69,7 +69,8 @@ MotionEvaluatorNode::~MotionEvaluatorNode()
     }
 
     // get output folder
-    // rclcpp 29 deprecates get_logging_directory(), and later releases remove it.
+    // Humble and Jazzy have only get_logging_directory(). Lyrical has only get_log_directory().
+    // Remove the #else branch when Autoware drops Jazzy support.
 #if RCLCPP_VERSION_GTE(29, 0, 0)
     const std::string output_folder_str =
       rclcpp::get_log_directory().string() + "/autoware_metrics";

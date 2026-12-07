@@ -26,8 +26,9 @@
 
 namespace generic_service_divider
 {
-// rclcpp 31 (ROS 2 Lyrical) and later pass the shared pointers of handle_request() and
-// handle_response() by const reference.
+// Humble and Jazzy pass the shared pointers of handle_request() and handle_response() by value.
+// Lyrical passes them by const reference.
+// Remove the #else branch when Autoware drops Jazzy support.
 #if RCLCPP_VERSION_GTE(31, 0, 0)
 using RequestHeaderArg = const std::shared_ptr<rmw_request_id_t> &;
 using MessageArg = const std::shared_ptr<void> &;
