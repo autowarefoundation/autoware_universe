@@ -20,6 +20,19 @@
 #include <string>
 #include <vector>
 
+namespace
+{
+// message_filters on ROS 2 Lyrical and later takes rclcpp::QoS, and removed subscriber.h.
+auto to_message_filters_qos(const rclcpp::QoS & qos)
+{
+#if __has_include(<message_filters/subscriber.h>)
+  return qos.get_rmw_qos_profile();
+#else
+  return qos;
+#endif
+}
+}  // namespace
+
 namespace autoware::traffic_light
 {
 namespace
@@ -127,9 +140,9 @@ TrafficLightRecognitionNode::TrafficLightRecognitionNode(const rclcpp::NodeOptio
     "~/input/route", rclcpp::QoS{1}.transient_local(),
     std::bind(&TrafficLightRecognitionNode::route_callback, this, std::placeholders::_1),
     transient_local_options);
-  image_sub_.subscribe(this, "~/input/image", rclcpp::SensorDataQoS().get_rmw_qos_profile());
+  image_sub_.subscribe(this, "~/input/image", to_message_filters_qos(rclcpp::SensorDataQoS()));
   camera_info_sub_.subscribe(
-    this, "~/input/camera_info", rclcpp::SensorDataQoS().get_rmw_qos_profile());
+    this, "~/input/camera_info", to_message_filters_qos(rclcpp::SensorDataQoS()));
   sync_ = std::make_unique<Sync>(SyncPolicy(10), image_sub_, camera_info_sub_);
   sync_->setMaxIntervalDuration(rclcpp::Duration::from_seconds(0.05));
   sync_->registerCallback(

@@ -17,7 +17,7 @@
 
 #include <autoware/trajectory/path_point_with_lane_id.hpp>
 #include <autoware/vehicle_info_utils/vehicle_info.hpp>
-#include <in_lane_mrm_planner_parameters.hpp>
+#include <autoware_in_lane_mrm_planner/in_lane_mrm_planner_parameters.hpp>
 
 #include <autoware_internal_planning_msgs/msg/candidate_trajectories.hpp>
 #include <autoware_internal_planning_msgs/msg/path_with_lane_id.hpp>
