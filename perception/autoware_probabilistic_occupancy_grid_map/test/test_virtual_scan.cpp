@@ -299,6 +299,8 @@ TEST(VirtualScan, PointOnAngleMaxIsNotWrittenPastTheLastBin)
 {
   // atan2 returns the float32 value of pi for a point on the -x axis. With these limits the
   // angle span is exactly 8 increments, so that point gets the index 8 of an 8 bin scan.
+  // A write to index 8 does not change the 8 ranges, so only a build with AddressSanitizer makes
+  // this test fail on it.
   const double pi = static_cast<double>(static_cast<float>(M_PI));
   VirtualScanParams params = default_params();
   params.angle_min = -pi;
