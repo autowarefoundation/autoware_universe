@@ -105,7 +105,7 @@ In several places we have modified the external code written in BSD3 license.
 Bresenham's_line_algorithm
 
 - <https://en.wikipedia.org/wiki/Bresenham%27s_line_algorithm>
-- <https://ieeexplore.ieee.org/document/5388473>
+- J. E. Bresenham, "Algorithm for computer control of a digital plotter", IBM Systems Journal, vol. 4, no. 1, pp. 25-30, 1965, DOI 10.1147/sj.41.0025
 
 ## (Optional) Future extensions / Unimplemented parts
 
