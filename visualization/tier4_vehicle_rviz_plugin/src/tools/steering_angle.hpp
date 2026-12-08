@@ -48,7 +48,11 @@ private Q_SLOTS:
   void updateVisualization();
 
 protected:
+#ifdef RVIZ_COMMON_CHRONO_UPDATE
+  void update(std::chrono::nanoseconds wall_dt, std::chrono::nanoseconds ros_dt) override;
+#else
   void update(float wall_dt, float ros_dt) override;
+#endif
   void processMessage(
     const autoware_vehicle_msgs::msg::SteeringReport::ConstSharedPtr msg_ptr) override;
 
