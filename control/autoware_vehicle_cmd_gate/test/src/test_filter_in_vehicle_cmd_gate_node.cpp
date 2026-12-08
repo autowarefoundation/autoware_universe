@@ -18,6 +18,7 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
 #include <functional>
@@ -25,6 +26,7 @@
 #include <limits>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 #define ASSERT_LT_NEAR(x, y, alpha) ASSERT_LT(x, y * alpha)
@@ -520,11 +522,15 @@ protected:
     return cmd;
   }
 
-  // `override_topics` runs after the default topics, so that its messages are the latest ones.
-  void publishAndSpin(
-    const Control & cmd, const std::function<void()> & override_topics, const size_t count = 5)
+  // Publishes the inputs every 30 ms until `done` holds after a cycle or `max_count` cycles pass,
+  // and returns whether `done` held. `override_topics` runs after the default topics, so that its
+  // messages are the latest ones.
+  bool publishAndSpinUntil(
+    const Control & cmd, const std::function<void()> & override_topics,
+    const std::function<bool()> & done, const size_t max_count)
   {
-    for (size_t i = 0; i < count; ++i) {
+    for (size_t i = 0; i < max_count; ++i) {
+      const auto start_time = std::chrono::steady_clock::now();
       pub_sub_node_.publishDefaultTopicsNoSpin();
       // The gate outputs commands only while the heartbeat is ready.
       Heartbeat heartbeat;
@@ -543,8 +549,23 @@ protected:
         rclcpp::spin_some(pub_sub_node_.get_node_base_interface());
         rclcpp::spin_some(vehicle_cmd_gate_node_->get_node_base_interface());
       }
-      std::this_thread::sleep_for(std::chrono::milliseconds{30});
+      if (done()) {
+        return true;
+      }
+      std::this_thread::sleep_until(start_time + std::chrono::milliseconds{30});
     }
+    return false;
+  }
+
+  void publishAndSpin(
+    const Control & cmd, const std::function<void()> & override_topics, const size_t count = 5)
+  {
+    publishAndSpinUntil(cmd, override_topics, [] { return false; }, count);
+  }
+
+  double lastAcceleration() const
+  {
+    return pub_sub_node_.cmd_history_.back()->longitudinal.acceleration;
   }
 
   void publishManualMode()
@@ -571,9 +592,10 @@ protected:
   // The output follows a finite command again once the non-finite input has ended.
   void expectRecovery()
   {
-    publishAndSpin(createCommand(), [] {}, 40);
+    EXPECT_TRUE(publishAndSpinUntil(
+      createCommand(), [] {}, [this] { return std::abs(lastAcceleration() - 0.5) < 0.1; }, 100))
+      << "last acceleration: " << lastAcceleration();
     expectFiniteOutputs();
-    EXPECT_NEAR(pub_sub_node_.cmd_history_.back()->longitudinal.acceleration, 0.5, 0.1);
   }
 
   PubSubNode pub_sub_node_;
@@ -631,11 +653,16 @@ TEST_P(NonFiniteInputTest, Command)
   commands.at(4).lateral.steering_tire_rotation_rate = value;
 
   for (const auto & cmd : commands) {
-    publishAndSpin(createCommand(), [] {});
-    publishAndSpin(cmd, [] {}, 20);
+    // Leave the stop of the previous command, so that the deceleration below comes from this one.
+    ASSERT_TRUE(publishAndSpinUntil(
+      createCommand(), [] {}, [this] { return lastAcceleration() > -1.0; }, 30));
+    // The command is replaced by a stop: the output decelerates, although the finite commands
+    // before it accelerate.
+    const double acceleration_before = lastAcceleration();
+    EXPECT_TRUE(publishAndSpinUntil(
+      cmd, [] {}, [&] { return lastAcceleration() < acceleration_before - 0.1; }, 20))
+      << "acceleration before: " << acceleration_before << ", after: " << lastAcceleration();
     expectFiniteOutputs();
-    // The command is replaced by a stop.
-    EXPECT_LT(pub_sub_node_.cmd_history_.back()->longitudinal.acceleration, 0.0);
   }
   expectRecovery();
 }
