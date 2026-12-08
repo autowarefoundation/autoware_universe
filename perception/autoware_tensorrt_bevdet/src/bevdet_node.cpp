@@ -20,6 +20,19 @@
 #include <string>
 #include <vector>
 
+namespace
+{
+// message_filters on ROS 2 Lyrical and later takes rclcpp::QoS, and removed subscriber.h.
+auto to_message_filters_qos(const rclcpp::QoS & qos)
+{
+#if __has_include(<message_filters/subscriber.h>)
+  return qos.get_rmw_qos_profile();
+#else
+  return qos;
+#endif
+}
+}  // namespace
+
 namespace autoware
 {
 namespace tensorrt_bevdet
@@ -126,23 +139,23 @@ void TRTBEVDetNode::startImageSubscription()
   using std::placeholders::_6;
 
   sub_f_img_.subscribe(
-    this, "~/input/topic_img_front", rclcpp::SensorDataQoS{}.keep_last(1).get_rmw_qos_profile());
+    this, "~/input/topic_img_front", to_message_filters_qos(rclcpp::SensorDataQoS{}.keep_last(1)));
   sub_b_img_.subscribe(
-    this, "~/input/topic_img_back", rclcpp::SensorDataQoS{}.keep_last(1).get_rmw_qos_profile());
+    this, "~/input/topic_img_back", to_message_filters_qos(rclcpp::SensorDataQoS{}.keep_last(1)));
 
   sub_fl_img_.subscribe(
     this, "~/input/topic_img_front_left",
-    rclcpp::SensorDataQoS{}.keep_last(1).get_rmw_qos_profile());
+    to_message_filters_qos(rclcpp::SensorDataQoS{}.keep_last(1)));
   sub_fr_img_.subscribe(
     this, "~/input/topic_img_front_right",
-    rclcpp::SensorDataQoS{}.keep_last(1).get_rmw_qos_profile());
+    to_message_filters_qos(rclcpp::SensorDataQoS{}.keep_last(1)));
 
   sub_bl_img_.subscribe(
     this, "~/input/topic_img_back_left",
-    rclcpp::SensorDataQoS{}.keep_last(1).get_rmw_qos_profile());
+    to_message_filters_qos(rclcpp::SensorDataQoS{}.keep_last(1)));
   sub_br_img_.subscribe(
     this, "~/input/topic_img_back_right",
-    rclcpp::SensorDataQoS{}.keep_last(1).get_rmw_qos_profile());
+    to_message_filters_qos(rclcpp::SensorDataQoS{}.keep_last(1)));
 
   sync_ = std::make_shared<Sync>(
     MultiCameraApproxSync(10), sub_fl_img_, sub_f_img_, sub_fr_img_, sub_bl_img_, sub_b_img_,

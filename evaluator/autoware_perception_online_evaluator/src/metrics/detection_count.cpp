@@ -31,6 +31,20 @@ namespace metrics
 {
 using autoware_utils::to_hex_string;
 
+namespace
+{
+// rclcpp 29 (ROS 2 Kilted) and later throw on a negative time point. Message stamps are never
+// negative, so a cutoff of zero keeps the same result.
+rclcpp::Time seconds_before(const rclcpp::Time & time, const double seconds)
+{
+  const auto duration = rclcpp::Duration::from_seconds(seconds);
+  if (time.nanoseconds() < duration.nanoseconds()) {
+    return rclcpp::Time(0, 0, time.get_clock_type());
+  }
+  return time - duration;
+}
+}  // namespace
+
 bool isCountObject(
   const std::uint8_t classification, const std::unordered_map<uint8_t, ObjectParameter> & params)
 {
@@ -140,8 +154,7 @@ DetectionCounter::getAverageCount(double seconds) const
   if (unique_timestamps_.size() == 0) {
     return averages;
   }
-  const rclcpp::Time cutoff_time =
-    *unique_timestamps_.rbegin() - rclcpp::Duration::from_seconds(seconds);
+  const rclcpp::Time cutoff_time = seconds_before(*unique_timestamps_.rbegin(), seconds);
 
   for (auto & [classification, range_map] : time_series_counts_) {
     if (
@@ -217,7 +230,7 @@ DetectionCounter::getTotalCount() const
 void DetectionCounter::purgeOldRecords(rclcpp::Time current_time)
 {
   const rclcpp::Time cutoff_time =
-    current_time - rclcpp::Duration::from_seconds(parameters_->detection_count_purge_seconds);
+    seconds_before(current_time, parameters_->detection_count_purge_seconds);
 
   // Remove timestamps older than purge_seconds_ from time_series_counts_
   for (auto & [classification, range_map] : time_series_counts_) {
