@@ -69,19 +69,19 @@ No                  Yes                                                         
 
 ### Output
 
-| Name                          | Type                                                | Description                                                                                                    | RTX 3090 Latency (ms) |
-| ----------------------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------- |
-| `~/output/objects`            | `autoware_perception_msgs::msg::DetectedObjects`    | Detected objects.                                                                                              | —                     |
-| `latency/preprocess`          | `autoware_internal_debug_msgs::msg::Float64Stamped` | Preprocessing time per image(ms).                                                                              | 3.25                  |
-| `latency/total`               | `autoware_internal_debug_msgs::msg::Float64Stamped` | Total processing time (ms): preprocessing + inference + postprocessing.                                        | 26.04                 |
-| `latency/inference`           | `autoware_internal_debug_msgs::msg::Float64Stamped` | Model forward pass (ms), stream-synchronized before returning.                                                 | 22.13                 |
-| `latency/inference/backbone`  | `autoware_internal_debug_msgs::msg::Float64Stamped` | Backbone inference time (ms).                                                                                  | 16.21                 |
-| `latency/inference/ptshead`   | `autoware_internal_debug_msgs::msg::Float64Stamped` | Points head inference time (ms).                                                                               | 5.45                  |
-| `latency/inference/pos_embed` | `autoware_internal_debug_msgs::msg::Float64Stamped` | Position embedding inference time (ms).                                                                        | 0.40                  |
-| `latency/postprocess`         | `autoware_internal_debug_msgs::msg::Float64Stamped` | bbox decode + nms + converting network predictions to autoware format (ms); disjoint from `latency/inference`. | 0.40                  |
-| `latency/cycle_time_ms`       | `autoware_internal_debug_msgs::msg::Float64Stamped` | Time between two consecutive predictions (ms).                                                                 | 110.65                |
+| Name                                           | Type                                                | Description                                                                                                                     | RTX 3090 Latency (ms) |
+| ---------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | --------------------- |
+| `~/output/objects`                             | `autoware_perception_msgs::msg::DetectedObjects`    | Detected objects.                                                                                                               | —                     |
+| `debug/processing_time/preprocess_ms`          | `autoware_internal_debug_msgs::msg::Float64Stamped` | Preprocessing time per image(ms).                                                                                               | 3.25                  |
+| `debug/processing_time/total_ms`               | `autoware_internal_debug_msgs::msg::Float64Stamped` | Total processing time (ms): preprocessing + inference + postprocessing.                                                         | 26.04                 |
+| `debug/processing_time/inference_ms`           | `autoware_internal_debug_msgs::msg::Float64Stamped` | Model forward pass (ms), stream-synchronized before returning.                                                                  | 22.13                 |
+| `debug/processing_time/inference/backbone_ms`  | `autoware_internal_debug_msgs::msg::Float64Stamped` | Backbone inference time (ms).                                                                                                   | 16.21                 |
+| `debug/processing_time/inference/ptshead_ms`   | `autoware_internal_debug_msgs::msg::Float64Stamped` | Points head inference time (ms).                                                                                                | 5.45                  |
+| `debug/processing_time/inference/pos_embed_ms` | `autoware_internal_debug_msgs::msg::Float64Stamped` | Position embedding inference time (ms).                                                                                         | 0.40                  |
+| `debug/processing_time/postprocess_ms`         | `autoware_internal_debug_msgs::msg::Float64Stamped` | bbox decode + nms + converting network predictions to autoware format (ms); disjoint from `debug/processing_time/inference_ms`. | 0.40                  |
+| `debug/cyclic_time_ms`                         | `autoware_internal_debug_msgs::msg::Float64Stamped` | Time between two consecutive predictions (ms).                                                                                  | 110.65                |
 
-All `latency/*` topics are published only when `debug_mode` is enabled.
+All `debug/*` topics are published only when `debug_mode` is enabled.
 
 ### Diagnostics
 
@@ -133,7 +133,7 @@ that is not densely packed, and those frames never reach the model.
 longer than `diagnostics.max_acceptable_consecutive_delay_ms`. It reports "waiting" until the
 first inference completes, and carries a per-stage breakdown of the measured cycle —
 `preprocess_time_ms`, `inference_time_ms` and `postprocess_time_ms`, mirroring the
-`latency/preprocess`, `latency/inference` and `latency/postprocess` debug topics — so an
+`debug/processing_time/{preprocess,inference,postprocess}_ms` debug topics — so an
 over-budget `processing_time_ms` can be localized without enabling `debug_mode`.
 
 `inference_time_ms` (the model forward pass) and `postprocess_time_ms` (bbox decode and NMS)
