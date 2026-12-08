@@ -255,12 +255,17 @@ TEST(VirtualScan, AngleOutsideLimitsIsSkipped)
 {
   VirtualScanParams params = default_params();
   params.angle_min = -1.0;
-  params.angle_max = 1.0;
+  params.angle_max = 0.9;
   params.angle_increment = 0.5;
+  // The two points next to the limits are nearer than the points of bin 0 and bin 2. Without the
+  // angle check, the first one gets the index 0, because -0.5 truncates to 0, and the second one
+  // gets the index 3, because bin 3 ends at 1.0 rad.
   const PointCloud2 cloud = make_cloud<pcl::PointXYZ>(
     {{-5.0f, 1.0f, 1.0f},    // behind, on the left
      {-5.0f, -1.0f, 1.0f},   // behind, on the right
      {0.0f, 5.0f, 1.0f},     // 90 degrees
+     {1.0f, -3.0f, 1.0f},    // -1.249 rad, less than one bin below angle_min
+     {2.0f, 3.0f, 1.0f},     // 0.983 rad, above angle_max
      {5.0f, -4.0f, 1.0f},    // -0.675 rad, bin 0
      {10.0f, 2.0f, 1.0f}});  // 0.197 rad, bin 2
 
