@@ -23352,56 +23352,56 @@ No                  Yes                                                         
 <td>—</td>
 </tr>
 <tr>
-<td><code>latency/preprocess</code></td>
+<td><code>debug/processing_time/preprocess_ms</code></td>
 <td><code>autoware_internal_debug_msgs::msg::Float64Stamped</code></td>
 <td>Preprocessing time per image(ms).</td>
 <td>3.25</td>
 </tr>
 <tr>
-<td><code>latency/total</code></td>
+<td><code>debug/processing_time/total_ms</code></td>
 <td><code>autoware_internal_debug_msgs::msg::Float64Stamped</code></td>
 <td>Total processing time (ms): preprocessing + inference + postprocessing.</td>
 <td>26.04</td>
 </tr>
 <tr>
-<td><code>latency/inference</code></td>
+<td><code>debug/processing_time/inference_ms</code></td>
 <td><code>autoware_internal_debug_msgs::msg::Float64Stamped</code></td>
 <td>Model forward pass (ms), stream-synchronized before returning.</td>
 <td>22.13</td>
 </tr>
 <tr>
-<td><code>latency/inference/backbone</code></td>
+<td><code>debug/processing_time/inference/backbone_ms</code></td>
 <td><code>autoware_internal_debug_msgs::msg::Float64Stamped</code></td>
 <td>Backbone inference time (ms).</td>
 <td>16.21</td>
 </tr>
 <tr>
-<td><code>latency/inference/ptshead</code></td>
+<td><code>debug/processing_time/inference/ptshead_ms</code></td>
 <td><code>autoware_internal_debug_msgs::msg::Float64Stamped</code></td>
 <td>Points head inference time (ms).</td>
 <td>5.45</td>
 </tr>
 <tr>
-<td><code>latency/inference/pos_embed</code></td>
+<td><code>debug/processing_time/inference/pos_embed_ms</code></td>
 <td><code>autoware_internal_debug_msgs::msg::Float64Stamped</code></td>
 <td>Position embedding inference time (ms).</td>
 <td>0.40</td>
 </tr>
 <tr>
-<td><code>latency/postprocess</code></td>
+<td><code>debug/processing_time/postprocess_ms</code></td>
 <td><code>autoware_internal_debug_msgs::msg::Float64Stamped</code></td>
-<td>bbox decode + nms + converting network predictions to autoware format (ms); disjoint from <code>latency/inference</code>.</td>
+<td>bbox decode + nms + converting network predictions to autoware format (ms); disjoint from <code>debug/processing_time/inference_ms</code>.</td>
 <td>0.40</td>
 </tr>
 <tr>
-<td><code>latency/cycle_time_ms</code></td>
+<td><code>debug/cyclic_time_ms</code></td>
 <td><code>autoware_internal_debug_msgs::msg::Float64Stamped</code></td>
 <td>Time between two consecutive predictions (ms).</td>
 <td>110.65</td>
 </tr>
 </tbody>
 </table>
-<p>All <code>latency/*</code> topics are published only when <code>debug_mode</code> is enabled.</p>
+<p>All <code>debug/*</code> topics are published only when <code>debug_mode</code> is enabled.</p>
 <h3 id="diagnostics">Diagnostics<a class="headerlink" href="#diagnostics" title="Permanent link">#</a></h3>
 <p>Published on <code>/diagnostics</code> regardless of <code>debug_mode</code>. Both statuses are tasks of one
 timer-driven updater (period <code>diagnostics.validation_callback_interval_ms</code>, hardware_id = the
@@ -23506,7 +23506,7 @@ that is not densely packed, and those frames never reach the model.</p>
 longer than <code>diagnostics.max_acceptable_consecutive_delay_ms</code>. It reports "waiting" until the
 first inference completes, and carries a per-stage breakdown of the measured cycle —
 <code>preprocess_time_ms</code>, <code>inference_time_ms</code> and <code>postprocess_time_ms</code>, mirroring the
-<code>latency/preprocess</code>, <code>latency/inference</code> and <code>latency/postprocess</code> debug topics — so an
+<code>debug/processing_time/{preprocess,inference,postprocess}_ms</code> debug topics — so an
 over-budget <code>processing_time_ms</code> can be localized without enabling <code>debug_mode</code>.</p>
 <p><code>inference_time_ms</code> (the model forward pass) and <code>postprocess_time_ms</code> (bbox decode and NMS)
 are disjoint stages. <code>preprocess_time_ms</code> however is the cost of a single image rather than the
