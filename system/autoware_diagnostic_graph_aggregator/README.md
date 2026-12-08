@@ -69,7 +69,7 @@ This is an example of a diagnostic graph configuration. The configuration can be
 ros2 launch autoware_diagnostic_graph_aggregator example-main.launch.xml
 ```
 
-If you want to share the same settings with a configuration that is missing some diagnostics due to differences in variations, we recommend that you unify the diagnostics by using [dummy_diag_publisher](../autoware_dummy_diag_publisher/README.md), etc.
+If you want to share the same settings with a configuration that is missing some diagnostics due to differences in variations, we recommend that you unify the diagnostics by using [dummy_diag_publisher](../../simulator/autoware_dummy_diag_publisher/README.md), etc.
 
 ## Debug tools
 
