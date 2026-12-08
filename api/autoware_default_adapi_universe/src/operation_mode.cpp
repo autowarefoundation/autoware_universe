@@ -144,6 +144,7 @@ void OperationModeNode::on_disable_autoware_control(
 
 void OperationModeNode::on_state(const OperationModeState::Message & msg)
 {
+  // Update the timestamp first to compare everything except it.
   if (state_) state_->stamp = msg.stamp;
   if (state_ != msg) pub_state_->publish(msg);
   state_ = msg;
