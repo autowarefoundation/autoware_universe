@@ -23614,7 +23614,9 @@
 </table>
 <h2 id="virtual-scan-node">Virtual scan node<a class="headerlink" href="#virtual-scan-node" title="Permanent link">#</a></h2>
 <p><code>laserscan_based_occupancy_grid_map.launch.py</code> loads <code>autoware::occupancy_grid_map::VirtualScanNode</code> together with the occupancy grid map node. This node converts the obstacle point cloud into the 2D laserscan that the occupancy grid map node reads from <code>~/input/laserscan</code>.</p>
-<p>The node divides the angle range into bins of <code>angle_increment</code>. Each bin holds the range of the nearest point that is inside the height limits and the range limits. The node subscribes to the point cloud only while the laserscan has a subscriber.</p>
+<p><img alt="The virtual scan node reads the obstacle point cloud in one pass and publishes the laserscan that the occupancy grid map node reads." src="../image/virtual_scan_flow.svg"></p>
+<p>The node divides the angle range into bins of <code>angle_increment</code>. Each bin holds the range of the nearest point that is inside the height limits and the range limits. A bin without such a point holds <code>+inf</code>. The node subscribes to the point cloud only while the laserscan has a subscriber.</p>
+<p><img alt="The virtual scan node keeps the points between the height limits, then keeps the range of the nearest point in each angle bin." src="../image/virtual_scan_overview.svg"></p>
 <p>The point cloud must be little-endian and must have the fields <code>x</code>, <code>y</code> and <code>z</code> of type <code>FLOAT32</code>. The node does not read the other fields.</p>
 <h3 id="virtual-scan-input">Virtual scan input<a class="headerlink" href="#virtual-scan-input" title="Permanent link">#</a></h3>
 <table>
