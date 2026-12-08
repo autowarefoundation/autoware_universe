@@ -56,7 +56,11 @@ $$
 
 `laserscan_based_occupancy_grid_map.launch.py` loads `autoware::occupancy_grid_map::VirtualScanNode` together with the occupancy grid map node. This node converts the obstacle point cloud into the 2D laserscan that the occupancy grid map node reads from `~/input/laserscan`.
 
-The node divides the angle range into bins of `angle_increment`. Each bin holds the range of the nearest point that is inside the height limits and the range limits. The node subscribes to the point cloud only while the laserscan has a subscriber.
+![The virtual scan node reads the obstacle point cloud in one pass and publishes the laserscan that the occupancy grid map node reads.](./image/virtual_scan_flow.svg)
+
+The node divides the angle range into bins of `angle_increment`. Each bin holds the range of the nearest point that is inside the height limits and the range limits. A bin without such a point holds `+inf`. The node subscribes to the point cloud only while the laserscan has a subscriber.
+
+![The virtual scan node keeps the points between the height limits, then keeps the range of the nearest point in each angle bin.](./image/virtual_scan_overview.svg)
 
 The point cloud must be little-endian and must have the fields `x`, `y` and `z` of type `FLOAT32`. The node does not read the other fields.
 
