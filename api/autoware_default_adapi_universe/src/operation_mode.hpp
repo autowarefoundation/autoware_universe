@@ -49,9 +49,7 @@ private:
   using AutowareControlRequest =
     autoware::component_interface_specs_universe::system::ChangeAutowareControl::Service::Request;
 
-  OperationModeState::Message curr_state_;
-  OperationModeState::Message prev_state_;
-  std::unordered_map<OperationModeState::Message::_mode_type, bool> mode_available_;
+  std::optional<OperationModeState::Message> state_;
 
   rclcpp::CallbackGroup::SharedPtr group_cli_;
   AUTOWARE_TIMER_PTR timer_;
@@ -86,12 +84,11 @@ private:
     const DisableAutowareControl::Service::Request::SharedPtr req,
     const DisableAutowareControl::Service::Response::SharedPtr res);
 
-  void on_state(const OperationModeState::Message::ConstSharedPtr msg);
-  void on_timer();
-  void update_state();
+  void on_state(const OperationModeState::Message & msg);
 
   template <class ResponseT>
   void change_mode(const ResponseT res, const OperationModeRequest::_mode_type mode);
+  bool is_mode_available(const OperationModeState::Message::_mode_type mode);
 };
 
 }  // namespace autoware::default_adapi
