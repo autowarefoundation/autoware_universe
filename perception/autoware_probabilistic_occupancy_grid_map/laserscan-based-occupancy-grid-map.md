@@ -52,6 +52,42 @@ $$
 | `map_length`                        | double | The length of the map. -100 if it is 50~50[m]                                                                                                                  |
 | `map_resolution`                    | double | The map cell resolution [m]                                                                                                                                    |
 
+## Virtual scan node
+
+`laserscan_based_occupancy_grid_map.launch.py` loads `autoware::occupancy_grid_map::VirtualScanNode` together with the occupancy grid map node. This node converts the obstacle point cloud into the 2D laserscan that the occupancy grid map node reads from `~/input/laserscan`.
+
+The node divides the angle range into bins of `angle_increment`. Each bin holds the range of the nearest point that is inside the height limits and the range limits. The node subscribes to the point cloud only while the laserscan has a subscriber.
+
+The point cloud must be little-endian and must have the fields `x`, `y` and `z` of type `FLOAT32`. The node does not read the other fields.
+
+### Virtual scan input
+
+| Name                 | Type                       | Description         |
+| -------------------- | -------------------------- | ------------------- |
+| `~/input/pointcloud` | `sensor_msgs::PointCloud2` | obstacle pointcloud |
+
+### Virtual scan output
+
+| Name                 | Type                     | Description                 |
+| -------------------- | ------------------------ | --------------------------- |
+| `~/output/laserscan` | `sensor_msgs::LaserScan` | laserscan in `target_frame` |
+
+### Virtual scan parameters
+
+The default values are in `config/virtual_scan.param.yaml`.
+
+| Name                       | Type   | Description                                                                                                                                                    |
+| -------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `target_frame`             | string | frame of the laserscan. The launch file sets it to the `scan_origin_frame` of the occupancy grid map node. An empty string keeps the frame of the point cloud. |
+| `transform_tolerance`      | double | time to wait for the transform into `target_frame` [s]. The point cloud is dropped if the transform does not arrive in this time.                              |
+| `min_height`, `max_height` | double | height limits of the points to use, in `target_frame` [m]                                                                                                      |
+| `angle_min`, `angle_max`   | double | angle range of the laserscan [rad]                                                                                                                             |
+| `angle_increment`          | double | angle of one bin [rad]                                                                                                                                         |
+| `scan_time`                | double | value of the `scan_time` field of the laserscan [s]                                                                                                            |
+| `range_min`, `range_max`   | double | range limits of the points to use [m]                                                                                                                          |
+| `use_inf`                  | bool   | If this is true, a bin without a point holds `+inf`. If this is false, it holds `range_max + inf_epsilon`.                                                     |
+| `inf_epsilon`              | double | value added to `range_max` for a bin without a point, if `use_inf` is false [m]                                                                                |
+
 ## Assumptions / Known limits
 
 In several places we have modified the external code written in BSD3 license.
