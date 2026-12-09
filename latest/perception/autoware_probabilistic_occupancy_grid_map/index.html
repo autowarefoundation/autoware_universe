@@ -23874,6 +23874,108 @@
 </table>
 </li>
 </ul>
+<ul>
+<li>
+<p>virtual scan</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+<th>Default</th>
+<th>Range</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>target_<wbr>frame</wbr></td>
+<td>string</td>
+<td>The frame ID of the scan. The points are transformed into this frame. An empty string keeps the frame of the input point cloud.</td>
+<td>base_<wbr>link</wbr></td>
+<td>N/A</td>
+</tr>
+<tr>
+<td>transform_<wbr>tolerance</wbr></td>
+<td>float</td>
+<td>The time to wait for the transform into the target frame [s]. The point cloud is dropped if the transform does not arrive in this time.</td>
+<td>0.01</td>
+<td>≥0.0</td>
+</tr>
+<tr>
+<td>min_<wbr>height</wbr></td>
+<td>float</td>
+<td>The minimum height of the points to use, in the frame of the scan [m].</td>
+<td>0.0</td>
+<td>N/A</td>
+</tr>
+<tr>
+<td>max_<wbr>height</wbr></td>
+<td>float</td>
+<td>The maximum height of the points to use, in the frame of the scan [m].</td>
+<td>2.0</td>
+<td>N/A</td>
+</tr>
+<tr>
+<td>angle_<wbr>min</wbr></td>
+<td>float</td>
+<td>The start angle of the scan [rad].</td>
+<td>-3.141592</td>
+<td>N/A</td>
+</tr>
+<tr>
+<td>angle_<wbr>max</wbr></td>
+<td>float</td>
+<td>The end angle of the scan [rad]. It must be larger than angle_min.</td>
+<td>3.141592</td>
+<td>N/A</td>
+</tr>
+<tr>
+<td>angle_<wbr>increment</wbr></td>
+<td>float</td>
+<td>The angle between two bins of the scan [rad].</td>
+<td>0.0034906585</td>
+<td>&gt;0.0</td>
+</tr>
+<tr>
+<td>scan_<wbr>time</wbr></td>
+<td>float</td>
+<td>The value of the scan_time field of the scan [s].</td>
+<td>0.0</td>
+<td>N/A</td>
+</tr>
+<tr>
+<td>range_<wbr>min</wbr></td>
+<td>float</td>
+<td>The minimum range of the points to use [m].</td>
+<td>1.0</td>
+<td>N/A</td>
+</tr>
+<tr>
+<td>range_<wbr>max</wbr></td>
+<td>float</td>
+<td>The maximum range of the points to use [m].</td>
+<td>200.0</td>
+<td>N/A</td>
+</tr>
+<tr>
+<td>use_<wbr>inf</wbr></td>
+<td>boolean</td>
+<td>If true, a bin without a point holds +inf. If false, it holds range_max + inf_epsilon.</td>
+<td>true</td>
+<td>N/A</td>
+</tr>
+<tr>
+<td>inf_<wbr>epsilon</wbr></td>
+<td>float</td>
+<td>The value added to range_max for a bin without a point if use_inf is false [m].</td>
+<td>1.0</td>
+<td>N/A</td>
+</tr>
+</tbody>
+</table>
+</li>
+</ul>
 <h3 id="downsample-input-pointcloudoptional">Downsample input pointcloud(Optional)<a class="headerlink" href="#downsample-input-pointcloudoptional" title="Permanent link">#</a></h3>
 <p>If you set <code>downsample_input_pointcloud</code> to <code>true</code>, the input pointcloud will be downsampled and following topics are also used. This feature is currently only for the pointcloud based occupancy grid map.</p>
 <ul>
