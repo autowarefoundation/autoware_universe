@@ -19,10 +19,6 @@ subscribers:
     message_type: autoware_adapi_v1_msgs/msg/OperationModeState
     description: Operation mode state from the operation mode transition manager.
     remap_target: /system/operation_mode/state
-  - name: availability
-    message_type: tier4_system_msgs/msg/OperationModeAvailability
-    description: Availability of each operation mode from the system.
-    remap_target: /system/operation_mode/availability
 
 publishers:
   - name: state
@@ -77,7 +73,6 @@ processes:
     description: Masks the operation mode state with the system availability and publishes it on change.
     trigger_conditions:
       - on_input: operation_mode_state
-      - on_input: availability
     outcomes:
       - to_output: state
   - name: change_mode
