@@ -516,7 +516,8 @@ if(BUILD_TESTING)
     )
     target_link_libraries(test_blockage_diag_node pointcloud_preprocessor_filter)
 
-    ament_add_gtest(test_keep_input_fields
+    # ament_auto, so that the test is compiled with the same dependencies as the nodes it holds
+    ament_auto_add_gtest(test_keep_input_fields
       test/test_keep_input_fields.cpp
     )
     target_link_libraries(test_keep_input_fields pointcloud_preprocessor_filter)
