@@ -14,7 +14,6 @@
 
 #include "autoware/pointcloud_preprocessor/utility/point_cloud.hpp"
 
-#include <cstddef>
 #include <cstring>
 
 namespace autoware::pointcloud_preprocessor::utils
@@ -31,15 +30,11 @@ void copy_points(
   output.width = static_cast<uint32_t>(indices.size());
   output.row_step = output.width * output.point_step;
   output.is_dense = input.is_dense;
-  output.data.resize(static_cast<std::size_t>(output.row_step));
-
-  // Organized inputs can pad their rows, so a point is found by its row and column.
-  const auto width = static_cast<std::size_t>(input.width);
-  const auto point_step = static_cast<std::size_t>(input.point_step);
-  for (std::size_t i = 0; i < indices.size(); ++i) {
-    const auto index = static_cast<std::size_t>(indices[i]);
-    const std::size_t offset = (index / width) * input.row_step + (index % width) * point_step;
-    std::memcpy(&output.data[i * point_step], &input.data[offset], point_step);
+  output.data.resize(output.row_step);
+  for (size_t i = 0; i < indices.size(); ++i) {
+    const auto index = static_cast<size_t>(indices[i]);
+    std::memcpy(
+      &output.data[i * input.point_step], &input.data[index * input.point_step], input.point_step);
   }
 }
 }  // namespace autoware::pointcloud_preprocessor::utils

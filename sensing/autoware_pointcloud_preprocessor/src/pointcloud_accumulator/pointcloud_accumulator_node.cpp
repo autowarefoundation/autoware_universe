@@ -14,28 +14,7 @@
 
 #include "autoware/pointcloud_preprocessor/pointcloud_accumulator/pointcloud_accumulator_node.hpp"
 
-#include <cstddef>
-#include <cstdint>
 #include <vector>
-
-namespace
-{
-bool has_same_layout(
-  const sensor_msgs::msg::PointCloud2 & a, const sensor_msgs::msg::PointCloud2 & b)
-{
-  return a.fields == b.fields && a.point_step == b.point_step && a.is_bigendian == b.is_bigendian;
-}
-
-// Append the points of the cloud, without the padding at the end of its rows.
-void append_points(const sensor_msgs::msg::PointCloud2 & cloud, std::vector<uint8_t> & data)
-{
-  const auto row_size = static_cast<std::size_t>(cloud.width) * cloud.point_step;
-  for (std::size_t row = 0; row < cloud.height; ++row) {
-    const auto row_begin = cloud.data.begin() + static_cast<std::ptrdiff_t>(row * cloud.row_step);
-    data.insert(data.end(), row_begin, row_begin + static_cast<std::ptrdiff_t>(row_size));
-  }
-}
-}  // namespace
 
 namespace autoware::pointcloud_preprocessor
 {
@@ -63,32 +42,22 @@ void PointcloudAccumulatorComponent::filter(
   }
   pointcloud_buffer_.push_front(input);
   rclcpp::Time last_time = input->header.stamp;
-
-  // The output keeps all the fields of the input. Clouds with another layout cannot be joined
-  // to it, so they are skipped.
-  output.header = input->header;
-  output.fields = input->fields;
-  output.is_bigendian = input->is_bigendian;
-  output.point_step = input->point_step;
-  output.is_dense = true;
-  output.data.clear();
-  for (size_t i = 0; i < pointcloud_buffer_.size(); i++) {
+  // Join the clouds as bytes, so that the output keeps all the fields of the input.
+  output = *input;
+  output.height = 1;
+  output.width = input->width * input->height;
+  for (size_t i = 1; i < pointcloud_buffer_.size(); i++) {
     const auto & cloud = *pointcloud_buffer_.at(i);
     if (accumulation_time_sec_ < (last_time - cloud.header.stamp).seconds()) {
       break;
     }
-    if (!has_same_layout(cloud, *input)) {
-      RCLCPP_WARN_THROTTLE(
-        get_logger(), *get_clock(), 5000,
-        "Skipping a buffered pointcloud whose fields differ from the latest input.");
+    if (cloud.fields != input->fields || cloud.point_step != input->point_step) {
+      RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 5000, "Skipping a cloud with other fields.");
       continue;
     }
-    append_points(cloud, output.data);
-    output.is_dense = output.is_dense && cloud.is_dense;
+    output.data.insert(output.data.end(), cloud.data.begin(), cloud.data.end());
+    output.width += cloud.width * cloud.height;
   }
-  output.height = 1;
-  output.width =
-    output.point_step == 0 ? 0 : static_cast<uint32_t>(output.data.size() / output.point_step);
   output.row_step = output.width * output.point_step;
 }
 

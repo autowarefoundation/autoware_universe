@@ -22,15 +22,7 @@
 namespace autoware::pointcloud_preprocessor::utils
 {
 /** \brief Copy the points at the given indices of the input, with all their fields.
- *
- * The output keeps the fields, the point step, the endianness and the header of the input, so a
- * filter that only selects points does not drop fields such as intensity or channel.
- * An index is the position of a point in the input in row-major order, as in a `pcl::PointCloud`
- * made from the input with `pcl::fromROSMsg()`. The output is unorganized (height 1), and its
- * points are in the order of the indices.
- * \param input the point cloud to copy from
- * \param indices the indices of the points to copy, each in [0, width * height)
- * \param output the copied points
+ * The output is unorganized and has the fields, point step and header of the input.
  */
 void copy_points(
   const sensor_msgs::msg::PointCloud2 & input, const pcl::Indices & indices,
