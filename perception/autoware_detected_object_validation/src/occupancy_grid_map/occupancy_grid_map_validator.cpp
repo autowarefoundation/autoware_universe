@@ -27,16 +27,23 @@
 
 #include <boost/optional.hpp>
 
+#include <string>
+#include <type_traits>
+
 namespace
 {
-// message_filters on ROS 2 Lyrical and later takes rclcpp::QoS, and removed subscriber.h.
+// The constructor of message_filters::Subscriber takes only rmw_qos_profile_t on Humble and Jazzy,
+// and only rclcpp::QoS on Lyrical.
+template <typename SubscriberT>
 auto to_message_filters_qos(const rclcpp::QoS & qos)
 {
-#if __has_include(<message_filters/subscriber.h>)
-  return qos.get_rmw_qos_profile();
-#else
-  return qos;
-#endif
+  if constexpr (
+    std::is_constructible_v<
+      SubscriberT, rclcpp::Node *, const std::string &, const rclcpp::QoS &>) {
+    return qos;
+  } else {
+    return qos.get_rmw_qos_profile();
+  }
 }
 }  // namespace
 
@@ -49,8 +56,12 @@ using Polygon2d = autoware_utils::Polygon2d;
 
 OccupancyGridBasedValidator::OccupancyGridBasedValidator(const rclcpp::NodeOptions & node_options)
 : rclcpp::Node("occupancy_grid_based_validator", node_options),
-  objects_sub_(this, "~/input/detected_objects", to_message_filters_qos(rclcpp::QoS{1})),
-  occ_grid_sub_(this, "~/input/occupancy_grid_map", to_message_filters_qos(rclcpp::QoS{1})),
+  objects_sub_(
+    this, "~/input/detected_objects",
+    to_message_filters_qos<decltype(objects_sub_)>(rclcpp::QoS{1})),
+  occ_grid_sub_(
+    this, "~/input/occupancy_grid_map",
+    to_message_filters_qos<decltype(occ_grid_sub_)>(rclcpp::QoS{1})),
   tf_buffer_(get_clock()),
   tf_listener_(tf_buffer_),
   sync_(SyncPolicy(10), objects_sub_, occ_grid_sub_)

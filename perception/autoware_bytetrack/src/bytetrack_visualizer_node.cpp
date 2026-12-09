@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <type_traits>
 #include <vector>
 
 #if __has_include(<cv_bridge/cv_bridge.hpp>)
@@ -32,14 +33,19 @@
 
 namespace
 {
-// message_filters on ROS 2 Lyrical and later takes rclcpp::QoS, and removed subscriber.h.
-auto to_message_filters_qos(const rclcpp::QoS & qos)
+// message_filters::Subscriber::subscribe() takes only rmw_qos_profile_t on Humble and Jazzy, and
+// only rclcpp::QoS on Lyrical.
+template <typename SubscriberT>
+void subscribe_with_qos(
+  SubscriberT & subscriber, rclcpp::Node * node, const std::string & topic, const rclcpp::QoS & qos)
 {
-#if __has_include(<message_filters/subscriber.h>)
-  return qos.get_rmw_qos_profile();
-#else
-  return qos;
-#endif
+  // Cppcheck 2.13 cannot parse a bare decltype as the return type, and it wants const for auto &.
+  auto accepts_qos = [](auto && s) -> std::void_t<decltype(s.subscribe(node, topic, qos))> {};
+  if constexpr (std::is_invocable_v<decltype(accepts_qos), SubscriberT &>) {
+    subscriber.subscribe(node, topic, qos);
+  } else {
+    subscriber.subscribe(node, topic, qos.get_rmw_qos_profile());
+  }
 }
 }  // namespace
 
@@ -109,8 +115,8 @@ void ByteTrackVisualizerNode::on_timer()
     // All queries are succeeded. Stop the timer and start subscribing
     std::string conversion_type = use_raw_ ? "raw" : "compressed";
     image_sub_.subscribe(this, image_topic, conversion_type, image_qos.get_rmw_qos_profile());
-    rect_sub_.subscribe(this, rect_topic, to_message_filters_qos(rect_qos));
-    uuid_sub_.subscribe(this, uuid_topic, to_message_filters_qos(uuid_qos));
+    subscribe_with_qos(rect_sub_, this, rect_topic, rect_qos);
+    subscribe_with_qos(uuid_sub_, this, uuid_topic, uuid_qos);
     // Since rect and uuid topics inherit the header information from the source image,
     // ExactTime sync policy suits the purpose
     sync_ptr_ =
