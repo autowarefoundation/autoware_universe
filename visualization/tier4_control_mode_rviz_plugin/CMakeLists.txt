@@ -10,12 +10,18 @@ find_package(ament_cmake_auto REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rviz_common REQUIRED)
 find_package(autoware_vehicle_msgs REQUIRED)
-find_package(Qt5 REQUIRED COMPONENTS Widgets)
+# Use the Qt version of rviz_common. RViz cannot load a plugin built with another Qt version.
+if(Qt6_FOUND)
+  set(QT_VERSION_MAJOR 6)
+else()
+  set(QT_VERSION_MAJOR 5)
+endif()
+find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Widgets)
 find_package(pluginlib REQUIRED)
 
 include_directories(
   include
-  ${Qt5Widgets_INCLUDE_DIRS}
+  ${Qt${QT_VERSION_MAJOR}Widgets_INCLUDE_DIRS}
   ${rviz_common_INCLUDE_DIRS}
 )
 
@@ -28,14 +34,14 @@ add_library(${PROJECT_NAME} SHARED
 
 target_link_libraries(${PROJECT_NAME}
   rviz_common::rviz_common
-  Qt5::Widgets
+  Qt${QT_VERSION_MAJOR}::Widgets
   ${pluginlib_LIBRARIES}
 )
 
 target_include_directories(${PROJECT_NAME} PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
   $<INSTALL_INTERFACE:include>
-  ${Qt5Widgets_INCLUDE_DIRS}
+  ${Qt${QT_VERSION_MAJOR}Widgets_INCLUDE_DIRS}
   ${rviz_common_INCLUDE_DIRS}
 )
 
@@ -68,7 +74,7 @@ ament_export_dependencies(
   rclcpp
   rviz_common
   autoware_vehicle_msgs
-  Qt5
+  Qt${QT_VERSION_MAJOR}
   pluginlib
 )
 

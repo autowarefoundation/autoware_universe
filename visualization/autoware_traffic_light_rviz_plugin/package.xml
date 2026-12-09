@@ -18,9 +18,9 @@
   <depend>autoware_lanelet2_extension</depend>
   <depend>autoware_lanelet2_utils</depend>
   <depend>autoware_perception_msgs</depend>
-  <depend>libqt5-core</depend>
-  <depend>libqt5-gui</depend>
-  <depend>libqt5-widgets</depend>
+  <depend>libqtcore</depend>
+  <depend>libqtgui</depend>
+  <depend>libqtwidgets</depend>
   <depend>qt-base-dev</depend>
   <depend>rclcpp</depend>
   <depend>rviz_common</depend>

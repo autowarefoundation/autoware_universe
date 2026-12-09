@@ -6,7 +6,13 @@ find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(std_msgs REQUIRED)
 find_package(rviz_common REQUIRED)
-find_package(Qt5 REQUIRED COMPONENTS Widgets)
+# Use the Qt version of rviz_common. RViz cannot load a plugin built with another Qt version.
+if(Qt6_FOUND)
+  set(QT_VERSION_MAJOR 6)
+else()
+  set(QT_VERSION_MAJOR 5)
+endif()
+find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Widgets)
 find_package(autoware_planning_msgs REQUIRED)
 find_package(tier4_external_api_msgs REQUIRED)
 find_package(tier4_planning_msgs REQUIRED)
@@ -31,7 +37,7 @@ ament_target_dependencies(tier4_manual_lane_change_rviz_plugin
 )
 
 target_link_libraries(tier4_manual_lane_change_rviz_plugin
-  Qt5::Widgets
+  Qt${QT_VERSION_MAJOR}::Widgets
 )
 
 # Export plugin XML
