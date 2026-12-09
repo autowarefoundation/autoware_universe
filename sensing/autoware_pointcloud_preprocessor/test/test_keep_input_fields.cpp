@@ -29,11 +29,15 @@
 #include <sensor_msgs/point_cloud2_iterator.hpp>
 
 #include <gtest/gtest.h>
+#include <pcl/filters/voxel_grid.h>
+#include <pcl/pcl_config.h>
+#include <pcl_conversions/pcl_conversions.h>
 
 #include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstring>
+#include <iostream>
 #include <memory>
 #include <vector>
 
@@ -110,6 +114,47 @@ PointCloud2 run(const rclcpp::NodeOptions & options, const PointCloud2 & input)
   return output;
 }
 }  // namespace
+
+// TODO(remove before merge): diagnostics for the CI crash in the voxel grid outlier test.
+TEST(DiagnosticsTest, InputConvertsToTheExpectedCoordinates)
+{
+  const auto input = make_cloud({{0.1F, 0.1F, 0.1F}, {0.2F, 0.2F, 0.2F}, {5.5F, 5.5F, 5.5F}});
+  std::cerr << "PCL " << PCL_VERSION_PRETTY << ", point_step " << input.point_step << ", width "
+            << input.width << ", height " << input.height << ", row_step " << input.row_step
+            << ", data " << input.data.size() << std::endl;
+  for (const auto & field : input.fields) {
+    std::cerr << "field " << field.name << " offset " << field.offset << " type "
+              << static_cast<int>(field.datatype) << std::endl;
+  }
+  pcl::PointCloud<pcl::PointXYZ> xyz;
+  pcl::fromROSMsg(input, xyz);
+  ASSERT_EQ(xyz.size(), 3U);
+  for (const auto & p : xyz.points) {
+    std::cerr << "point " << p.x << " " << p.y << " " << p.z << std::endl;
+  }
+  EXPECT_FLOAT_EQ(xyz.points[2].z, 5.5F);
+}
+
+TEST(DiagnosticsTest, VoxelGridAloneOnTheSameInput)
+{
+  const auto input = make_cloud({{0.1F, 0.1F, 0.1F}, {0.2F, 0.2F, 0.2F}, {5.5F, 5.5F, 5.5F}});
+  pcl::PointCloud<pcl::PointXYZ>::Ptr xyz(new pcl::PointCloud<pcl::PointXYZ>);
+  pcl::fromROSMsg(input, *xyz);
+  pcl::VoxelGrid<pcl::PointXYZ> voxel_filter;
+  pcl::PointCloud<pcl::PointXYZ> voxelized;
+  voxel_filter.setInputCloud(xyz);
+  voxel_filter.setSaveLeafLayout(true);
+  voxel_filter.setLeafSize(1.0, 1.0, 1.0);
+  voxel_filter.setMinimumPointsNumberPerVoxel(2);
+  voxel_filter.filter(voxelized);
+  std::cerr << "voxelized " << voxelized.size() << std::endl;
+  for (const auto & p : xyz->points) {
+    std::cerr << "centroid index "
+              << voxel_filter.getCentroidIndexAt(voxel_filter.getGridCoordinates(p.x, p.y, p.z))
+              << std::endl;
+  }
+  EXPECT_EQ(voxelized.size(), 1U);
+}
 
 TEST(KeepInputFieldsTest, RadiusSearch2DOutlierFilter)
 {
