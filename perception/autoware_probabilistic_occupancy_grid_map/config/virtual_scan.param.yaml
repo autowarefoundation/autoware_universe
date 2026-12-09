@@ -1,0 +1,22 @@
+/**:
+  ros__parameters:
+    # Frame of the scan. laserscan_based_occupancy_grid_map.launch.py replaces this value with
+    # the scan_origin_frame of the occupancy grid map node. An empty string keeps the frame of
+    # the input point cloud.
+    target_frame: "base_link"
+    transform_tolerance: 0.01 # [s]
+
+    min_height: 0.0 # [m]
+    max_height: 2.0 # [m]
+
+    angle_min: -3.141592 # [rad]
+    angle_max: 3.141592 # [rad]
+    angle_increment: 0.00349065850 # [rad], 0.2 degrees
+    scan_time: 0.0 # [s]
+
+    range_min: 1.0 # [m]
+    range_max: 200.0 # [m]
+
+    # true: a bin without a point holds +inf. false: it holds range_max + inf_epsilon.
+    use_inf: true
+    inf_epsilon: 1.0 # [m]
