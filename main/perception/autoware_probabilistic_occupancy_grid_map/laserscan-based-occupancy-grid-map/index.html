@@ -10401,6 +10401,56 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#virtual-scan-node" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Virtual scan node
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Virtual scan node">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#virtual-scan-input" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Virtual scan input
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#virtual-scan-output" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Virtual scan output
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#virtual-scan-parameters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Virtual scan parameters
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#assumptions-known-limits" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -23323,6 +23373,56 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#virtual-scan-node" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Virtual scan node
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Virtual scan node">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#virtual-scan-input" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Virtual scan input
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#virtual-scan-output" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Virtual scan output
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#virtual-scan-parameters" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Virtual scan parameters
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#assumptions-known-limits" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -23512,6 +23612,104 @@
 </tr>
 </tbody>
 </table>
+<h2 id="virtual-scan-node">Virtual scan node<a class="headerlink" href="#virtual-scan-node" title="Permanent link">#</a></h2>
+<p><code>laserscan_based_occupancy_grid_map.launch.py</code> loads <code>autoware::occupancy_grid_map::VirtualScanNode</code> together with the occupancy grid map node. This node converts the obstacle point cloud into the 2D laserscan that the occupancy grid map node reads from <code>~/input/laserscan</code>.</p>
+<p><img alt="The virtual scan node reads the obstacle point cloud in one pass and publishes the laserscan that the occupancy grid map node reads." src="../image/virtual_scan_flow.svg"></p>
+<p>The node divides the angle range into bins of <code>angle_increment</code>. Each bin holds the range of the nearest point that is inside the height limits and the range limits. A bin without such a point holds <code>+inf</code>. The node subscribes to the point cloud only while the laserscan has a subscriber.</p>
+<p><img alt="The virtual scan node keeps the points between the height limits, then keeps the range of the nearest point in each angle bin." src="../image/virtual_scan_overview.svg"></p>
+<p>The point cloud must be little-endian and must have the fields <code>x</code>, <code>y</code> and <code>z</code> of type <code>FLOAT32</code>. The node does not read the other fields.</p>
+<h3 id="virtual-scan-input">Virtual scan input<a class="headerlink" href="#virtual-scan-input" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>~/input/pointcloud</code></td>
+<td><code>sensor_msgs::PointCloud2</code></td>
+<td>obstacle pointcloud</td>
+</tr>
+</tbody>
+</table>
+<h3 id="virtual-scan-output">Virtual scan output<a class="headerlink" href="#virtual-scan-output" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>~/output/laserscan</code></td>
+<td><code>sensor_msgs::LaserScan</code></td>
+<td>laserscan in <code>target_frame</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="virtual-scan-parameters">Virtual scan parameters<a class="headerlink" href="#virtual-scan-parameters" title="Permanent link">#</a></h3>
+<p>The default values are in <code>config/virtual_scan.param.yaml</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Type</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>target_frame</code></td>
+<td>string</td>
+<td>frame of the laserscan. The launch file sets it to the <code>scan_origin_frame</code> of the occupancy grid map node. An empty string keeps the frame of the point cloud.</td>
+</tr>
+<tr>
+<td><code>transform_tolerance</code></td>
+<td>double</td>
+<td>time to wait for the transform into <code>target_frame</code> [s]. The point cloud is dropped if the transform does not arrive in this time.</td>
+</tr>
+<tr>
+<td><code>min_height</code>, <code>max_height</code></td>
+<td>double</td>
+<td>height limits of the points to use, in <code>target_frame</code> [m]</td>
+</tr>
+<tr>
+<td><code>angle_min</code>, <code>angle_max</code></td>
+<td>double</td>
+<td>angle range of the laserscan [rad]</td>
+</tr>
+<tr>
+<td><code>angle_increment</code></td>
+<td>double</td>
+<td>angle of one bin [rad]</td>
+</tr>
+<tr>
+<td><code>scan_time</code></td>
+<td>double</td>
+<td>value of the <code>scan_time</code> field of the laserscan [s]</td>
+</tr>
+<tr>
+<td><code>range_min</code>, <code>range_max</code></td>
+<td>double</td>
+<td>range limits of the points to use [m]</td>
+</tr>
+<tr>
+<td><code>use_inf</code></td>
+<td>bool</td>
+<td>If this is true, a bin without a point holds <code>+inf</code>. If this is false, it holds <code>range_max + inf_epsilon</code>.</td>
+</tr>
+<tr>
+<td><code>inf_epsilon</code></td>
+<td>double</td>
+<td>value added to <code>range_max</code> for a bin without a point, if <code>use_inf</code> is false [m]</td>
+</tr>
+</tbody>
+</table>
 <h2 id="assumptions-known-limits">Assumptions / Known limits<a class="headerlink" href="#assumptions-known-limits" title="Permanent link">#</a></h2>
 <p>In several places we have modified the external code written in BSD3 license.</p>
 <ul>
@@ -23525,7 +23723,7 @@
 <p>Bresenham's_line_algorithm</p>
 <ul>
 <li><a href="https://en.wikipedia.org/wiki/Bresenham%27s_line_algorithm">https://en.wikipedia.org/wiki/Bresenham%27s_line_algorithm</a></li>
-<li><a href="https://ieeexplore.ieee.org/document/5388473">https://ieeexplore.ieee.org/document/5388473</a></li>
+<li>J. E. Bresenham, "Algorithm for computer control of a digital plotter", IBM Systems Journal, vol. 4, no. 1, pp. 25-30, 1965, DOI 10.1147/sj.41.0025</li>
 </ul>
 <h2 id="optional-future-extensions-unimplemented-parts">(Optional) Future extensions / Unimplemented parts<a class="headerlink" href="#optional-future-extensions-unimplemented-parts" title="Permanent link">#</a></h2>
 <ul>
