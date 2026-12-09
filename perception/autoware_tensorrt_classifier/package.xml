@@ -24,6 +24,9 @@
   <depend>autoware_cuda_utils</depend>
   <depend>autoware_tensorrt_common</depend>
   <depend>rclcpp</depend>
+  <exec_depend>libopencv-core</exec_depend>
+  <exec_depend>libopencv-imgcodecs</exec_depend>
+  <exec_depend>libopencv-imgproc</exec_depend>
 
   <build_export_depend>libopencv-dev</build_export_depend>
 

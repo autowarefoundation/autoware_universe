@@ -23,6 +23,8 @@
   <depend>rclcpp</depend>
   <depend>rclcpp_components</depend>
   <depend>tier4_perception_msgs</depend>
+  <exec_depend>libopencv-core</exec_depend>
+  <exec_depend>libopencv-imgproc</exec_depend>
 
   <test_depend>ament_cmake_gtest</test_depend>
   <test_depend>ament_lint_auto</test_depend>

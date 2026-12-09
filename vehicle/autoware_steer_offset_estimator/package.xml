@@ -30,6 +30,7 @@
   <depend>tf2_geometry_msgs</depend>
   <depend>yaml_cpp_vendor</depend>
   <exec_depend>autoware_global_parameter_loader</exec_depend>
+  <exec_depend>libfmt</exec_depend> <!-- waiting for https://github.com/ros/rosdistro/pull/56061 -->
 
   <build_export_depend>libexpected-dev</build_export_depend>
 

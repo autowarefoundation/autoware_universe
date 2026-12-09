@@ -18,6 +18,7 @@
   <depend>autoware_perception_msgs</depend>
   <depend>autoware_utils_geometry</depend>
   <depend>rclcpp</depend>
+  <exec_depend>libopencv-core</exec_depend>
 
   <build_export_depend>libopencv-dev</build_export_depend>
 

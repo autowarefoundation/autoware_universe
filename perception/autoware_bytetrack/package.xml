@@ -33,6 +33,10 @@
   <depend>sensor_msgs</depend>
   <depend>tier4_perception_msgs</depend>
   <exec_depend>libboost-system</exec_depend>
+  <exec_depend>libopencv-core</exec_depend>
+  <exec_depend>libopencv-highgui</exec_depend>
+  <exec_depend>libopencv-imgproc</exec_depend>
+  <exec_depend>libyaml-cpp</exec_depend> <!-- waiting for https://github.com/ros/rosdistro/pull/56061 -->
 
   <build_export_depend>eigen</build_export_depend>
   <build_export_depend>libboost-system-dev</build_export_depend>

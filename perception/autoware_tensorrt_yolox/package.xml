@@ -37,6 +37,11 @@
   <depend>tier4_perception_msgs</depend>
 
   <exec_depend>autoware_image_transport_decompressor</exec_depend>
+  <exec_depend>libopencv-core</exec_depend>
+  <exec_depend>libopencv-dnn</exec_depend> <!-- waiting for https://github.com/ros/rosdistro/pull/56061 -->
+  <exec_depend>libopencv-highgui</exec_depend>
+  <exec_depend>libopencv-imgcodecs</exec_depend>
+  <exec_depend>libopencv-imgproc</exec_depend>
 
   <build_export_depend>libexpected-dev</build_export_depend>
   <build_export_depend>libopencv-dev</build_export_depend>

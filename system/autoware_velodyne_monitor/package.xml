@@ -21,6 +21,7 @@
   <depend>rclcpp</depend>
   <depend>rclcpp_components</depend>
   <depend>std_msgs</depend>
+  <exec_depend>libcpprest</exec_depend> <!-- waiting for https://github.com/ros/rosdistro/pull/56061 -->
 
   <build_export_depend>libcpprest-dev</build_export_depend>
 

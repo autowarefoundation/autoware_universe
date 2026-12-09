@@ -18,6 +18,7 @@
   <depend>rclcpp</depend>
   <depend>rclcpp_components</depend>
 
+  <exec_depend>libfmt</exec_depend> <!-- waiting for https://github.com/ros/rosdistro/pull/56061 -->
   <exec_depend>rqt_reconfigure</exec_depend>
   <exec_depend>rqt_robot_monitor</exec_depend>
   <exec_depend>rqt_runtime_monitor</exec_depend>

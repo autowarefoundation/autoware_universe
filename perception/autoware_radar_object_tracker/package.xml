@@ -30,6 +30,7 @@
   <depend>tf2</depend>
   <depend>tf2_ros</depend>
   <depend>unique_identifier_msgs</depend>
+  <exec_depend>libyaml-cpp</exec_depend> <!-- waiting for https://github.com/ros/rosdistro/pull/56061 -->
 
   <build_export_depend>eigen</build_export_depend>
 

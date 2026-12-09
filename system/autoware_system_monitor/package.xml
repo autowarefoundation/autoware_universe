@@ -36,6 +36,7 @@
   <exec_depend>libboost-regex</exec_depend>
   <exec_depend>libboost-serialization</exec_depend>
   <exec_depend>libboost-thread</exec_depend>
+  <exec_depend>libfmt</exec_depend> <!-- waiting for https://github.com/ros/rosdistro/pull/56061 -->
   <exec_depend>libnl-3</exec_depend>
   <exec_depend>sysstat</exec_depend>
 

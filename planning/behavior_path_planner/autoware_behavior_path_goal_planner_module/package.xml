@@ -30,6 +30,7 @@
   <depend>pluginlib</depend>
   <depend>rclcpp</depend>
   <depend>visualization_msgs</depend>
+  <exec_depend>libtbb</exec_depend> <!-- waiting for https://github.com/ros/rosdistro/pull/56061 -->
 
   <test_depend>ament_cmake_ros</test_depend>
   <test_depend>ament_index_cpp</test_depend>

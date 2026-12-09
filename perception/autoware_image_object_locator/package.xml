@@ -27,6 +27,8 @@
   <depend>tf2_eigen</depend>
   <depend>tf2_sensor_msgs</depend>
   <depend>tier4_perception_msgs</depend>
+  <exec_depend>libopencv-calib3d</exec_depend> <!-- waiting for https://github.com/ros/rosdistro/pull/56061 -->
+  <exec_depend>libopencv-core</exec_depend>
 
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>autoware_lint_common</test_depend>
