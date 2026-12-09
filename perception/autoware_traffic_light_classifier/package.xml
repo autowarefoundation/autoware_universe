@@ -34,7 +34,6 @@
   <depend>sensor_msgs</depend>
   <depend>tier4_perception_msgs</depend>
   <exec_depend>libboost-filesystem</exec_depend>
-  <build_export_depend>libboost-filesystem-dev</build_export_depend>
 
   <test_depend>ament_cmake_ros</test_depend>
 

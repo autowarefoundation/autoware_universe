@@ -31,9 +31,6 @@
   <depend>rclcpp</depend>
   <depend>visualization_msgs</depend>
 
-  <build_export_depend>range-v3</build_export_depend>
-  <build_export_depend>tbb</build_export_depend>
-
   <test_depend>ament_cmake_ros</test_depend>
   <test_depend>ament_index_cpp</test_depend>
   <test_depend>ament_lint_auto</test_depend>

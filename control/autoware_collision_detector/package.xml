@@ -39,9 +39,6 @@
   <depend>tf2_ros</depend>
   <exec_depend>libpcl-all</exec_depend>
 
-  <build_export_depend>eigen</build_export_depend>
-  <build_export_depend>libpcl-all-dev</build_export_depend>
-
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>autoware_lint_common</test_depend>
 

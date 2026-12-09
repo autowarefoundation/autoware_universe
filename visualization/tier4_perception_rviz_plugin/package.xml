@@ -24,8 +24,6 @@
   <exec_depend>libqtwidgets</exec_depend>
   <exec_depend>rviz2</exec_depend>
 
-  <build_export_depend>libpcl-all-dev</build_export_depend>
-
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>autoware_lint_common</test_depend>
 

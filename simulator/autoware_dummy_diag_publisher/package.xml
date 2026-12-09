@@ -22,8 +22,6 @@
   <exec_depend>rqt_robot_monitor</exec_depend>
   <exec_depend>rqt_runtime_monitor</exec_depend>
 
-  <build_export_depend>fmt</build_export_depend>
-
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>autoware_lint_common</test_depend>
 

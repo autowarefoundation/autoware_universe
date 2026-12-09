@@ -54,7 +54,6 @@
 
   <exec_depend>autoware_tensorrt_plugins</exec_depend>
 
-  <build_export_depend>boost</build_export_depend>
   <build_export_depend>libexpected-dev</build_export_depend>
   <build_export_depend>nlohmann-json-dev</build_export_depend>
 

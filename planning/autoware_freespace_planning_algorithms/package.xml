@@ -32,8 +32,6 @@
 
   <exec_depend>rosbag2_storage_mcap</exec_depend>
 
-  <build_export_depend>nlohmann-json-dev</build_export_depend>
-
   <test_depend>ament_cmake_ros</test_depend>
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>autoware_lint_common</test_depend>

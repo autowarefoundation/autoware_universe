@@ -26,7 +26,6 @@
   <depend>lanelet2_core</depend>
   <depend>rclcpp</depend>
 
-  <build_export_depend>boost</build_export_depend>
   <build_export_depend>libexpected-dev</build_export_depend>
 
   <test_depend>ament_cmake_ros</test_depend>

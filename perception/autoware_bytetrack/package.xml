@@ -37,7 +37,6 @@
   <build_export_depend>eigen</build_export_depend>
   <build_export_depend>libboost-system-dev</build_export_depend>
   <build_export_depend>libopencv-dev</build_export_depend>
-  <build_export_depend>yaml-cpp</build_export_depend>
 
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>autoware_lint_common</test_depend>

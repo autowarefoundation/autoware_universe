@@ -22,9 +22,6 @@
   <depend>rclcpp_components</depend>
   <depend>std_msgs</depend>
 
-  <build_export_depend>crypto++</build_export_depend>
-  <build_export_depend>fmt</build_export_depend>
-  <build_export_depend>libboost-dev</build_export_depend>
   <build_export_depend>libcpprest-dev</build_export_depend>
 
   <test_depend>ament_lint_auto</test_depend>

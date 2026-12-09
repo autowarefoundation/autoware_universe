@@ -40,7 +40,6 @@
   <depend>tf2</depend>
   <depend>tf2_ros</depend>
 
-  <build_export_depend>eigen</build_export_depend>
   <build_export_depend>libexpected-dev</build_export_depend>
 
   <test_depend>ament_cmake_ros</test_depend>

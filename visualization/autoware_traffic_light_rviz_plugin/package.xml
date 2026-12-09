@@ -29,8 +29,6 @@
 
   <exec_depend>pluginlib</exec_depend>
 
-  <build_export_depend>qt-base-dev</build_export_depend>
-
   <export>
     <build_type>ament_cmake</build_type>
     <rviz plugin="plugins/plugin_description.xml"/>

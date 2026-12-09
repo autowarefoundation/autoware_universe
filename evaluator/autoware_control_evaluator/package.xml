@@ -45,9 +45,6 @@
   <depend>tf2_ros</depend>
   <depend>tier4_metric_msgs</depend>
 
-  <build_export_depend>libboost-dev</build_export_depend>
-  <build_export_depend>nlohmann-json-dev</build_export_depend>
-
   <test_depend>ament_cmake_ros</test_depend>
   <test_depend>ament_index_cpp</test_depend>
   <test_depend>ament_lint_auto</test_depend>

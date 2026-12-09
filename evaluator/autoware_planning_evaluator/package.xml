@@ -45,7 +45,6 @@
   <depend>tier4_metric_msgs</depend>
   <depend>unique_identifier_msgs</depend>
 
-  <build_export_depend>eigen</build_export_depend>
   <build_export_depend>libboost-dev</build_export_depend>
   <build_export_depend>nlohmann-json-dev</build_export_depend>
 

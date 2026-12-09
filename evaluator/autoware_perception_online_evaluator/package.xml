@@ -42,9 +42,6 @@
   <depend>unique_identifier_msgs</depend>
   <depend>visualization_msgs</depend>
 
-  <build_export_depend>eigen</build_export_depend>
-  <build_export_depend>libboost-dev</build_export_depend>
-
   <test_depend>ament_cmake_ros</test_depend>
   <test_depend>ament_index_cpp</test_depend>
   <test_depend>ament_lint_auto</test_depend>

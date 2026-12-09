@@ -35,9 +35,7 @@
   <depend>tf2_eigen</depend>
   <depend>tf2_geometry_msgs</depend>
 
-  <build_export_depend>boost</build_export_depend>
   <build_export_depend>fmt</build_export_depend>
-  <build_export_depend>libboost-dev</build_export_depend>
 
   <test_depend>ament_cmake_ros</test_depend>
   <test_depend>ament_index_cpp</test_depend>

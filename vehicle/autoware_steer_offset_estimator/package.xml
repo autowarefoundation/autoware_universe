@@ -31,7 +31,6 @@
   <depend>yaml_cpp_vendor</depend>
   <exec_depend>autoware_global_parameter_loader</exec_depend>
 
-  <build_export_depend>fmt</build_export_depend>
   <build_export_depend>libexpected-dev</build_export_depend>
 
   <test_depend>ament_cmake_gtest</test_depend>

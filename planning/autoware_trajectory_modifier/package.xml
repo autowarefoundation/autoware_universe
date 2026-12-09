@@ -57,7 +57,6 @@
   <exec_depend>autoware_core_planning</exec_depend>
   <exec_depend>python3-matplotlib</exec_depend>
   <build_export_depend>libexpected-dev</build_export_depend>
-  <build_export_depend>range-v3</build_export_depend>
 
   <test_depend>ament_cmake_ros</test_depend>
   <test_depend>ament_lint_auto</test_depend>
