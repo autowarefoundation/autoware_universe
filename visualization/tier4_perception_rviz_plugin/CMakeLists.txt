@@ -3,6 +3,7 @@ project(tier4_perception_rviz_plugin)
 
 find_package(autoware_cmake REQUIRED)
 autoware_package()
+find_package(PCL REQUIRED COMPONENTS filters)
 
 find_package(Qt5 REQUIRED COMPONENTS Widgets)
 set(CMAKE_AUTOMOC ON)
@@ -29,6 +30,7 @@ target_link_libraries(${PROJECT_NAME}
   Qt5::Widgets
 )
 target_include_directories(${PROJECT_NAME} PRIVATE include)
+target_link_libraries(${PROJECT_NAME} pcl_filters)
 
 # Settings to improve the build as suggested on https://github.com/ros2/rviz/blob/ros2/docs/plugin_development.md
 target_compile_definitions(${PROJECT_NAME} PUBLIC "PLUGINLIB__DISABLE_BOOST_FUNCTIONS")
