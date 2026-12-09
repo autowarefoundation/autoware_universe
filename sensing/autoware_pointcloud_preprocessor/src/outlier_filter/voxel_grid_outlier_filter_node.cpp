@@ -59,6 +59,13 @@ void VoxelGridOutlierFilterComponent::filter(
 
   pcl::Indices kept_indices;
   kept_indices.reserve(pcl_input->points.size());
+  // cSpell:ignore Warray
+  // With -O3, GCC reports a false -Warray-bounds when getCentroidIndexAt() loads the 12-byte
+  // Vector3i from getGridCoordinates() into a 16-byte SIMD register. Silence it here instead of
+  // defining EIGEN_DONT_VECTORIZE, which changes the layout of pcl::VoxelGrid and so breaks the
+  // calls into the precompiled PCL library.
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Warray-bounds"
   for (size_t i = 0; i < pcl_input->points.size(); ++i) {
     const int index = voxel_filter.getCentroidIndexAt(voxel_filter.getGridCoordinates(
       pcl_input->points.at(i).x, pcl_input->points.at(i).y, pcl_input->points.at(i).z));
@@ -66,6 +73,7 @@ void VoxelGridOutlierFilterComponent::filter(
       kept_indices.push_back(static_cast<pcl::index_t>(i));
     }
   }
+#pragma GCC diagnostic pop
 
   utils::copy_points(*input, kept_indices, output);
 }
