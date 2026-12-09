@@ -14,6 +14,8 @@
 
 #include "autoware/pointcloud_preprocessor/outlier_filter/radius_search_2d_outlier_filter_node.hpp"
 
+#include "autoware/pointcloud_preprocessor/utility/point_cloud.hpp"
+
 #include <pcl/kdtree/kdtree_flann.h>
 #include <pcl/search/kdtree.h>
 #include <pcl/segmentation/segment_differences.h>
@@ -59,15 +61,15 @@ void RadiusSearch2DOutlierFilterComponent::filter(
   std::vector<int> k_indices(xy_cloud->points.size());
   std::vector<float> k_sqr_distances(xy_cloud->points.size());
   kd_tree_->setInputCloud(xy_cloud);
-  pcl::PointCloud<pcl::PointXYZ>::Ptr pcl_output(new pcl::PointCloud<pcl::PointXYZ>);
+  pcl::Indices kept_indices;
+  kept_indices.reserve(xy_cloud->points.size());
   for (size_t i = 0; i < xy_cloud->points.size(); ++i) {
     size_t k = kd_tree_->radiusSearch(i, search_radius_, k_indices, k_sqr_distances);
     if (k >= min_neighbors_) {
-      pcl_output->points.push_back(xyz_cloud->points.at(i));
+      kept_indices.push_back(static_cast<pcl::index_t>(i));
     }
   }
-  pcl::toROSMsg(*pcl_output, output);
-  output.header = input->header;
+  utils::copy_points(*input, kept_indices, output);
 }
 
 rcl_interfaces::msg::SetParametersResult RadiusSearch2DOutlierFilterComponent::param_callback(

@@ -14,17 +14,21 @@
 
 #include "autoware/pointcloud_preprocessor/vector_map_filter/vector_map_inside_area_filter_node.hpp"
 
+#include <sensor_msgs/point_cloud2_iterator.hpp>
+
 #include <memory>
 #include <string>
 #include <vector>
 
 namespace
 {
-autoware_utils::Box2d calcBoundingBox(const pcl::PointCloud<pcl::PointXYZ>::ConstPtr & input_cloud)
+autoware_utils::Box2d calcBoundingBox(const sensor_msgs::msg::PointCloud2 & input_cloud)
 {
   MultiPoint2d candidate_points;
-  for (const auto & p : input_cloud->points) {
-    candidate_points.emplace_back(p.x, p.y);
+  for (sensor_msgs::PointCloud2ConstIterator<float> iter_x(input_cloud, "x"),
+       iter_y(input_cloud, "y");
+       iter_x != iter_x.end(); ++iter_x, ++iter_y) {
+    candidate_points.emplace_back(*iter_x, *iter_y);
   }
 
   return boost::geometry::return_envelope<autoware_utils::Box2d>(candidate_points);
@@ -42,8 +46,8 @@ lanelet::ConstPolygons3d calcIntersectedPolygons(
   return intersected_polygons;
 }
 
-pcl::PointCloud<pcl::PointXYZ> removePointsWithinPolygons(
-  const pcl::PointCloud<pcl::PointXYZ>::Ptr & cloud_in, const lanelet::ConstPolygons3d & polygons,
+sensor_msgs::msg::PointCloud2 removePointsWithinPolygons(
+  const sensor_msgs::msg::PointCloud2 & cloud_in, const lanelet::ConstPolygons3d & polygons,
   const std::optional<float> & z_threshold_)
 {
   std::vector<PolygonCgal> cgal_polys;
@@ -55,9 +59,9 @@ pcl::PointCloud<pcl::PointXYZ> removePointsWithinPolygons(
     cgal_polys.emplace_back(cgal_poly);
   }
 
-  pcl::PointCloud<pcl::PointXYZ> filtered_cloud;
+  sensor_msgs::msg::PointCloud2 filtered_cloud;
   autoware::pointcloud_preprocessor::utils::remove_polygon_cgal_from_cloud(
-    *cloud_in, cgal_polys, filtered_cloud, z_threshold_);
+    cloud_in, cgal_polys, filtered_cloud, z_threshold_);
 
   return filtered_cloud;
 }
@@ -100,12 +104,8 @@ void VectorMapInsideAreaFilterComponent::filter(
     return;
   }
 
-  // convert to PCL message
-  pcl::PointCloud<pcl::PointXYZ>::Ptr pc_input = pcl::make_shared<pcl::PointCloud<pcl::PointXYZ>>();
-  pcl::fromROSMsg(*input, *pc_input);
-
   // calculate bounding box of points
-  const auto bounding_box = calcBoundingBox(pc_input);
+  const auto bounding_box = calcBoundingBox(*input);
 
   // use only intersected lanelets to reduce calculation cost
   const auto intersected_lanelets = calcIntersectedPolygons(bounding_box, polygon_lanelets_);
@@ -127,12 +127,8 @@ void VectorMapInsideAreaFilterComponent::filter(
       }
     }
   }
-  const auto filtered_pc =
-    removePointsWithinPolygons(pc_input, intersected_lanelets, z_threshold_in_base_link);
-
-  // convert to ROS message
-  pcl::toROSMsg(filtered_pc, output);
-  output.header = input->header;
+  // the output keeps all the fields of the input
+  output = removePointsWithinPolygons(*input, intersected_lanelets, z_threshold_in_base_link);
 }
 
 void VectorMapInsideAreaFilterComponent::mapCallback(

@@ -51,6 +51,8 @@
 
 #include "autoware/pointcloud_preprocessor/downsample_filter/approximate_downsample_filter_node.hpp"
 
+#include "autoware/pointcloud_preprocessor/utility/point_cloud.hpp"
+
 #include <pcl/kdtree/kdtree_flann.h>
 #include <pcl/search/kdtree.h>
 #include <pcl/segmentation/segment_differences.h>
@@ -81,17 +83,35 @@ void ApproximateDownsampleFilterComponent::filter(
   if (indices) {
     RCLCPP_WARN(get_logger(), "Indices are not supported and will be ignored");
   }
-  pcl::PointCloud<pcl::PointXYZ>::Ptr pcl_input(new pcl::PointCloud<pcl::PointXYZ>);
-  pcl::PointCloud<pcl::PointXYZ>::Ptr pcl_output(new pcl::PointCloud<pcl::PointXYZ>);
-  pcl::fromROSMsg(*input, *pcl_input);
-  pcl_output->points.reserve(pcl_input->points.size());
-  pcl::VoxelGridNearestCentroid<pcl::PointXYZ> filter;
+  pcl::PointCloud<pcl::PointXYZ> xyz_input;
+  pcl::fromROSMsg(*input, xyz_input);
+
+  // The filter outputs input points, not their indices, so each point carries its index in the
+  // label. The label is not used to choose the point.
+  pcl::PointCloud<pcl::PointXYZL>::Ptr pcl_input(new pcl::PointCloud<pcl::PointXYZL>);
+  pcl_input->points.resize(xyz_input.points.size());
+  for (size_t i = 0; i < xyz_input.points.size(); ++i) {
+    const auto & p = xyz_input.points[i];
+    pcl_input->points[i].x = p.x;
+    pcl_input->points[i].y = p.y;
+    pcl_input->points[i].z = p.z;
+    pcl_input->points[i].label = static_cast<std::uint32_t>(i);
+  }
+  pcl_input->width = static_cast<std::uint32_t>(pcl_input->points.size());
+  pcl_input->height = 1;
+
+  pcl::PointCloud<pcl::PointXYZL> pcl_output;
+  pcl::VoxelGridNearestCentroid<pcl::PointXYZL> filter;
   filter.setInputCloud(pcl_input);
   filter.setLeafSize(voxel_size_x_, voxel_size_y_, voxel_size_z_);
-  filter.filter(*pcl_output);
+  filter.filter(pcl_output);
 
-  pcl::toROSMsg(*pcl_output, output);
-  output.header = input->header;
+  pcl::Indices kept_indices;
+  kept_indices.reserve(pcl_output.points.size());
+  for (const auto & p : pcl_output.points) {
+    kept_indices.push_back(static_cast<pcl::index_t>(p.label));
+  }
+  utils::copy_points(*input, kept_indices, output);
 }
 
 rcl_interfaces::msg::SetParametersResult ApproximateDownsampleFilterComponent::param_callback(
