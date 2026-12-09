@@ -17,6 +17,7 @@
 
   <build_depend>ament_cmake_gtest</build_depend>
   <build_depend>autoware_cmake</build_depend>
+  <build_depend>libboost-filesystem-dev</build_depend>
 
   <depend>ament_index_cpp</depend>
   <depend>autoware_cuda_dependency_meta</depend>
@@ -27,12 +28,14 @@
   <depend>autoware_utils</depend>
   <depend>cv_bridge</depend>
   <depend>image_transport</depend>
-  <depend>libboost-filesystem-dev</depend>
   <depend>message_filters</depend>
   <depend>rclcpp</depend>
   <depend>rclcpp_components</depend>
   <depend>sensor_msgs</depend>
   <depend>tier4_perception_msgs</depend>
+  <exec_depend>libboost-filesystem</exec_depend>
+  <build_export_depend>libboost-filesystem-dev</build_export_depend>
+
   <test_depend>ament_cmake_ros</test_depend>
 
   <export>

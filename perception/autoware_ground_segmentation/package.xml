@@ -19,12 +19,14 @@
   <buildtool_depend>ament_cmake_auto</buildtool_depend>
   <buildtool_depend>autoware_cmake</buildtool_depend>
 
+  <build_depend>libopencv-dev</build_depend>
+  <build_depend>yaml-cpp</build_depend>
+
   <depend>ament_index_cpp</depend>
   <depend>autoware_agnocast_wrapper</depend>
   <depend>autoware_pointcloud_preprocessor</depend>
   <depend>autoware_utils</depend>
   <depend>autoware_vehicle_info_utils</depend>
-  <depend>libopencv-dev</depend>
   <depend>managed_transform_buffer</depend>
   <depend>pcl_conversions</depend>
   <depend>pcl_ros</depend>
@@ -36,7 +38,6 @@
   <depend>tf2_eigen</depend>
   <depend>tf2_ros</depend>
   <depend>tf2_sensor_msgs</depend>
-  <depend>yaml-cpp</depend>
 
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>autoware_lint_common</test_depend>

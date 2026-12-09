@@ -12,6 +12,8 @@
   <buildtool_depend>ament_cmake_auto</buildtool_depend>
   <buildtool_depend>autoware_cmake</buildtool_depend>
 
+  <build_depend>qt-base-dev</build_depend>
+
   <depend>autoware_lanelet2_extension</depend>
   <depend>autoware_lanelet2_utils</depend>
   <depend>autoware_map_msgs</depend>
@@ -19,7 +21,6 @@
   <depend>libqtcore</depend>
   <depend>libqtgui</depend>
   <depend>libqtwidgets</depend>
-  <depend>qt-base-dev</depend>
   <depend>rclcpp</depend>
   <depend>rviz_common</depend>
 

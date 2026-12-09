@@ -18,12 +18,14 @@
   <buildtool_export_depend>tensorrt_cmake_module</buildtool_export_depend>
 
   <build_depend>autoware_cmake</build_depend>
+  <build_depend>libopencv-dev</build_depend>
 
   <depend>autoware_cuda_dependency_meta</depend>
   <depend>autoware_cuda_utils</depend>
   <depend>autoware_tensorrt_common</depend>
-  <depend>libopencv-dev</depend>
   <depend>rclcpp</depend>
+
+  <build_export_depend>libopencv-dev</build_export_depend>
 
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>autoware_lint_common</test_depend>

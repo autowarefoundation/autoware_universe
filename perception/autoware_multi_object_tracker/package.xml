@@ -14,13 +14,14 @@
   <buildtool_depend>autoware_cmake</buildtool_depend>
   <buildtool_depend>eigen3_cmake_module</buildtool_depend>
 
+  <build_depend>eigen</build_depend>
+
   <depend>autoware_agnocast_wrapper</depend>
   <depend>autoware_perception_msgs</depend>
   <depend>autoware_utils_debug</depend>
   <depend>autoware_utils_geometry</depend>
   <depend>autoware_utils_math</depend>
   <depend>diagnostic_updater</depend>
-  <depend>eigen</depend>
   <depend>mussp</depend>
   <depend>nav_msgs</depend>
   <depend>rclcpp</depend>
@@ -31,6 +32,8 @@
   <depend>tf2_ros</depend>
   <depend>unique_identifier_msgs</depend>
   <depend>visualization_msgs</depend>
+
+  <build_export_depend>eigen</build_export_depend>
 
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>autoware_lint_common</test_depend>

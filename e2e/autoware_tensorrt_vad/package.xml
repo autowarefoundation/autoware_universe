@@ -11,6 +11,10 @@
 
   <buildtool_depend>ament_cmake</buildtool_depend>
   <buildtool_depend>autoware_cmake</buildtool_depend>
+
+  <build_depend>eigen</build_depend>
+  <build_depend>libopencv-dev</build_depend>
+  <build_depend>nlohmann-json-dev</build_depend>
   <!-- ROS 2 core dependencies -->
   <depend>autoware_adapi_v1_msgs</depend>
   <depend>autoware_internal_planning_msgs</depend>
@@ -21,13 +25,10 @@
   <depend>autoware_utils</depend>
   <depend>autoware_utils_uuid</depend>
   <depend>cv_bridge</depend>
-  <depend>eigen</depend>
   <depend>eigen3_cmake_module</depend>
   <depend>geometry_msgs</depend>
   <depend>image_transport</depend>
-  <depend>libopencv-dev</depend>
   <depend>nav_msgs</depend>
-  <depend>nlohmann-json-dev</depend>
   <depend>rclcpp</depend>
   <depend>rclcpp_components</depend>
   <depend>rosbag2_cpp</depend>

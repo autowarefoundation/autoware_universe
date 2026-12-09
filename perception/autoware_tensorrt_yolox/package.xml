@@ -18,6 +18,9 @@
 
   <buildtool_export_depend>tensorrt_cmake_module</buildtool_export_depend>
 
+  <build_depend>libexpected-dev</build_depend>
+  <build_depend>libopencv-dev</build_depend>
+
   <depend>autoware_cuda_dependency_meta</depend>
   <depend>autoware_cuda_utils</depend>
   <depend>autoware_internal_debug_msgs</depend>
@@ -27,8 +30,6 @@
   <depend>autoware_utils</depend>
   <depend>cv_bridge</depend>
   <depend>image_transport</depend>
-  <depend>libexpected-dev</depend>
-  <depend>libopencv-dev</depend>
   <depend>perception_utils</depend>
   <depend>rclcpp</depend>
   <depend>rclcpp_components</depend>
@@ -36,6 +37,9 @@
   <depend>tier4_perception_msgs</depend>
 
   <exec_depend>autoware_image_transport_decompressor</exec_depend>
+
+  <build_export_depend>libexpected-dev</build_export_depend>
+  <build_export_depend>libopencv-dev</build_export_depend>
 
   <test_depend>ament_index_cpp</test_depend>
   <test_depend>ament_lint_auto</test_depend>

@@ -15,6 +15,11 @@
 
   <buildtool_export_depend>tensorrt_cmake_module</buildtool_export_depend>
 
+  <build_depend>eigen</build_depend>
+  <build_depend>libboost-system-dev</build_depend>
+  <build_depend>libopencv-dev</build_depend>
+  <build_depend>yaml-cpp</build_depend>
+
   <depend>ament_index_cpp</depend>
   <depend>autoware_cuda_dependency_meta</depend>
   <depend>autoware_cuda_utils</depend>
@@ -22,15 +27,17 @@
   <depend>autoware_perception_msgs</depend>
   <depend>autoware_tensorrt_common</depend>
   <depend>cv_bridge</depend>
-  <depend>eigen</depend>
   <depend>image_transport</depend>
-  <depend>libboost-system-dev</depend>
-  <depend>libopencv-dev</depend>
   <depend>rclcpp</depend>
   <depend>rclcpp_components</depend>
   <depend>sensor_msgs</depend>
   <depend>tier4_perception_msgs</depend>
-  <depend>yaml-cpp</depend>
+  <exec_depend>libboost-system</exec_depend>
+
+  <build_export_depend>eigen</build_export_depend>
+  <build_export_depend>libboost-system-dev</build_export_depend>
+  <build_export_depend>libopencv-dev</build_export_depend>
+  <build_export_depend>yaml-cpp</build_export_depend>
 
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>autoware_lint_common</test_depend>

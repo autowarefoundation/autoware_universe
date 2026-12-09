@@ -17,14 +17,15 @@
   <buildtool_depend>autoware_cmake</buildtool_depend>
   <buildtool_depend>eigen3_cmake_module</buildtool_depend>
 
+  <build_depend>eigen</build_depend>
+  <build_depend>libopencv-dev</build_depend>
+
   <depend>ament_index_cpp</depend>
   <depend>autoware_cuda_dependency_meta</depend>
   <depend>autoware_localization_msgs</depend>
   <depend>autoware_perception_msgs</depend>
   <depend>cv_bridge</depend>
-  <depend>eigen</depend>
   <depend>geometry_msgs</depend>
-  <depend>libopencv-dev</depend>
   <depend>message_filters</depend>
   <depend>rclcpp</depend>
   <depend>rclcpp_components</depend>

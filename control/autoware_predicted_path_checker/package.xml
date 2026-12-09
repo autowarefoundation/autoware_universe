@@ -12,6 +12,9 @@
   <buildtool_depend>ament_cmake</buildtool_depend>
   <buildtool_depend>autoware_cmake</buildtool_depend>
 
+  <build_depend>boost</build_depend>
+  <build_depend>eigen</build_depend>
+
   <depend>autoware_component_interface_specs_universe</depend>
   <depend>autoware_component_interface_utils</depend>
   <depend>autoware_motion_utils</depend>
@@ -19,9 +22,7 @@
   <depend>autoware_planning_msgs</depend>
   <depend>autoware_utils</depend>
   <depend>autoware_vehicle_info_utils</depend>
-  <depend>boost</depend>
   <depend>diagnostic_updater</depend>
-  <depend>eigen</depend>
   <depend>geometry_msgs</depend>
   <depend>nav_msgs</depend>
   <depend>rclcpp</depend>
@@ -35,6 +36,9 @@
   <depend>tier4_control_msgs</depend>
   <depend>tier4_external_api_msgs</depend>
   <depend>tier4_planning_msgs</depend>
+
+  <build_export_depend>boost</build_export_depend>
+  <build_export_depend>eigen</build_export_depend>
 
   <test_depend>ament_cmake_ros</test_depend>
   <test_depend>ament_lint_auto</test_depend>

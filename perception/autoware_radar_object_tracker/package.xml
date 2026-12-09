@@ -13,6 +13,10 @@
   <buildtool_depend>autoware_cmake</buildtool_depend>
   <buildtool_depend>eigen3_cmake_module</buildtool_depend>
 
+  <build_depend>eigen</build_depend>
+  <build_depend>nlohmann-json-dev</build_depend>
+  <build_depend>yaml-cpp</build_depend>
+
   <depend>ament_index_cpp</depend>
   <depend>autoware_kalman_filter</depend>
   <depend>autoware_lanelet2_utils</depend>
@@ -20,15 +24,16 @@
   <depend>autoware_perception_msgs</depend>
   <depend>autoware_utils_geometry</depend>
   <depend>diagnostic_updater</depend>
-  <depend>eigen</depend>
   <depend>mussp</depend>
-  <depend>nlohmann-json-dev</depend>
   <depend>rclcpp</depend>
   <depend>rclcpp_components</depend>
   <depend>tf2</depend>
   <depend>tf2_ros</depend>
   <depend>unique_identifier_msgs</depend>
-  <depend>yaml-cpp</depend>
+
+  <build_export_depend>eigen</build_export_depend>
+  <build_export_depend>nlohmann-json-dev</build_export_depend>
+  <build_export_depend>yaml-cpp</build_export_depend>
 
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>autoware_lint_common</test_depend>

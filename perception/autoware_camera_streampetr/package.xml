@@ -10,6 +10,9 @@
 
   <buildtool_depend>ament_cmake_auto</buildtool_depend>
 
+  <build_depend>eigen</build_depend>
+  <build_depend>yaml-cpp</build_depend>
+
   <depend>autoware_cuda_dependency_meta</depend>
   <depend>autoware_cuda_utils</depend>
   <depend>autoware_object_recognition_utils</depend>
@@ -19,7 +22,6 @@
   <depend>cv_bridge</depend>
   <depend>diagnostic_msgs</depend>
   <depend>diagnostic_updater</depend>
-  <depend>eigen</depend>
   <depend>geometry_msgs</depend>
   <depend>image_transport</depend>
   <depend>nav_msgs</depend>
@@ -30,7 +32,9 @@
   <depend>tf2_geometry_msgs</depend>
   <depend>tf2_msgs</depend>
   <depend>tf2_ros</depend>
-  <depend>yaml-cpp</depend>
+
+  <build_export_depend>eigen</build_export_depend>
+  <build_export_depend>yaml-cpp</build_export_depend>
 
   <test_depend>ament_clang_format</test_depend>
   <test_depend>ament_lint_auto</test_depend>
