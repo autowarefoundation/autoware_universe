@@ -29,6 +29,7 @@
 #include <pcl_conversions/pcl_conversions.h>
 #include <rcutils/filesystem.h>  // To be replaced by std::filesystem in C++17
 
+#include <cstring>
 #include <string>
 
 namespace autoware::compare_map_segmentation
@@ -76,24 +77,38 @@ void CompareElevationMapFilterComponent::filter(
   }
 
   pcl::PointCloud<pcl::PointXYZ>::Ptr pcl_input(new pcl::PointCloud<pcl::PointXYZ>);
-  pcl::PointCloud<pcl::PointXYZ>::Ptr pcl_output(new pcl::PointCloud<pcl::PointXYZ>);
 
   elevation_map_.setTimestamp(input->header.stamp.nanosec);
   pcl::fromROSMsg(*input, *pcl_input);
-  pcl_output->points.reserve(pcl_input->points.size());
-  for (const auto & point : pcl_input->points) {
+
+  // Copy the kept points from the input, so that the output keeps all the fields of the input.
+  const size_t point_step = input->point_step;
+  output.data.resize(pcl_input->points.size() * point_step);
+  size_t output_size = 0;
+  for (size_t i = 0; i < pcl_input->points.size(); ++i) {
+    const auto & point = pcl_input->points[i];
     if (elevation_map_.isInside(grid_map::Position(point.x, point.y))) {
       float elevation_value = elevation_map_.atPosition(
         layer_name_, grid_map::Position(point.x, point.y),
         grid_map::InterpolationMethods::INTER_LINEAR);
       const float height_diff = point.z - elevation_value;
       if (height_diff > height_diff_thresh_) {
-        pcl_output->points.push_back(point);
+        // An organized input can pad its rows, so the point is found by its row and column.
+        const size_t offset =
+          (i / input->width) * input->row_step + (i % input->width) * point_step;
+        std::memcpy(&output.data[output_size], &input->data[offset], point_step);
+        output_size += point_step;
       }
     }
   }
-
-  pcl::toROSMsg(*pcl_output, output);
+  output.data.resize(output_size);
+  output.fields = input->fields;
+  output.is_bigendian = input->is_bigendian;
+  output.point_step = input->point_step;
+  output.height = 1;
+  output.width = static_cast<uint32_t>(output_size / point_step);
+  output.row_step = static_cast<uint32_t>(output_size);
+  output.is_dense = input->is_dense;
   output.header.stamp = input->header.stamp;
   output.header.frame_id = elevation_map_.getFrameId();
 }
