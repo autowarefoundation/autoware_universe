@@ -23147,12 +23147,6 @@ This feature breaks the generality of the graph and may be changed to a plugin o
 <td><code>tier4_system_msgs/msg/DiagGraphStatus</code></td>
 <td>Diagnostic graph (dynamic part).</td>
 </tr>
-<tr>
-<td>publisher</td>
-<td><code>/system/operation_mode/availability</code></td>
-<td><code>tier4_system_msgs/msg/OperationModeAvailability</code></td>
-<td>Operation mode availability.</td>
-</tr>
 </tbody>
 </table>
 <h2 id="parameters">Parameters<a class="headerlink" href="#parameters" title="Permanent link">#</a></h2>
@@ -23206,7 +23200,7 @@ This feature breaks the generality of the graph and may be changed to a plugin o
 </ul>
 <div class="highlight"><pre><span></span><code>ros2<span class="w"> </span>launch<span class="w"> </span>autoware_diagnostic_graph_aggregator<span class="w"> </span>example-main.launch.xml
 </code></pre></div>
-<p>If you want to share the same settings with a configuration that is missing some diagnostics due to differences in variations, we recommend that you unify the diagnostics by using <a href="../autoware_dummy_diag_publisher/README.md">dummy_diag_publisher</a>, etc.</p>
+<p>If you want to share the same settings with a configuration that is missing some diagnostics due to differences in variations, we recommend that you unify the diagnostics by using <a href="../../simulator/autoware_dummy_diag_publisher/">dummy_diag_publisher</a>, etc.</p>
 <h2 id="debug-tools">Debug tools<a class="headerlink" href="#debug-tools" title="Permanent link">#</a></h2>
 <ul>
 <li><a href="doc/tool/tree/">tree</a></li>
