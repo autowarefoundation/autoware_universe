@@ -92,6 +92,16 @@ public:
       cub_lambda(temp_storage_.get(), temp_storage_bytes, std::forward<Args>(args)...));
   }
 
+  /**
+   * \brief Frees the temporary storage. Call it while the stream and memory pool used for the
+   * allocation still exist.
+   */
+  void release_temp_storage()
+  {
+    temp_storage_.reset();
+    current_temp_storage_bytes_ = 0;
+  }
+
 private:
   size_t current_temp_storage_bytes_{0};
   CudaPooledUniquePtr<uint8_t> temp_storage_;
