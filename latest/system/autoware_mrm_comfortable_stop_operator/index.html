@@ -23093,14 +23093,19 @@
 </thead>
 <tbody>
 <tr>
-<td><code>~/input/mrm/comfortable_stop/operate</code></td>
-<td><code>tier4_system_msgs::srv::OperateMrm</code></td>
-<td>MRM execution order</td>
-</tr>
-<tr>
 <td><code>~/input/current_velocity_limit</code></td>
 <td><code>autoware_internal_planning_msgs::msg::VelocityLimit</code></td>
 <td>Currently applied velocity limit</td>
+</tr>
+<tr>
+<td><code>~/input/driving_mode_request</code></td>
+<td><code>tier4_system_msgs::msg::DrivingModeRequest</code></td>
+<td>Requested driving mode. The MRM operates while the requested mode matches its own mode ID.</td>
+</tr>
+<tr>
+<td><code>~/input/driving_mode_info</code></td>
+<td><code>tier4_system_msgs::msg::DrivingModeInfo</code></td>
+<td>Driving mode list. Used to look up the mode ID of <code>comfortable_stop</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -23115,11 +23120,6 @@
 </thead>
 <tbody>
 <tr>
-<td><code>~/output/mrm/comfortable_stop/status</code></td>
-<td><code>tier4_system_msgs::msg::MrmBehaviorStatus</code></td>
-<td>MRM execution status</td>
-</tr>
-<tr>
 <td><code>~/output/velocity_limit</code></td>
 <td><code>autoware_internal_planning_msgs::msg::VelocityLimit</code></td>
 <td>Velocity limit command</td>
@@ -23128,6 +23128,16 @@
 <td><code>~/output/velocity_limit/clear</code></td>
 <td><code>autoware_internal_planning_msgs::msg::VelocityLimitClearCommand</code></td>
 <td>Velocity limit clear command</td>
+</tr>
+<tr>
+<td><code>~/output/driving_mode_active</code></td>
+<td><code>tier4_system_msgs::msg::DrivingModeFlag</code></td>
+<td>Whether the MRM is operating</td>
+</tr>
+<tr>
+<td><code>~/output/mrm_state</code></td>
+<td><code>tier4_system_msgs::msg::DrivingModeMrmState</code></td>
+<td>MRM state (<code>NORMAL</code> or <code>OPERATING</code>)</td>
 </tr>
 </tbody>
 </table>
