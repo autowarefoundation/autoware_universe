@@ -24,6 +24,9 @@ publishers:
   - name: marker_detected
     message_type: geometry_msgs/msg/PoseArray
     remap_target: ~/debug/marker_detected
+  - name: marker_detected_on_base_link
+    message_type: geometry_msgs/msg/PoseArray
+    remap_target: ~/debug/marker_detected_on_base_link
   - name: debug_pose_with_covariance
     message_type: geometry_msgs/msg/PoseWithCovarianceStamped
     remap_target: ~/debug/pose_with_covariance
