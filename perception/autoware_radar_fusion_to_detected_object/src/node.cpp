@@ -19,6 +19,7 @@
 
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 using namespace std::literals;
@@ -45,14 +46,19 @@ bool update_param(
   return true;
 }
 
-// message_filters on ROS 2 Lyrical and later takes rclcpp::QoS, and removed subscriber.h.
-auto to_message_filters_qos(const rclcpp::QoS & qos)
+// message_filters::Subscriber::subscribe() takes only rmw_qos_profile_t on Humble and Jazzy, and
+// only rclcpp::QoS on Lyrical.
+template <typename SubscriberT>
+void subscribe_with_qos(
+  SubscriberT & subscriber, rclcpp::Node * node, const std::string & topic, const rclcpp::QoS & qos)
 {
-#if __has_include(<message_filters/subscriber.h>)
-  return qos.get_rmw_qos_profile();
-#else
-  return qos;
-#endif
+  // Cppcheck 2.13 cannot parse a bare decltype as the return type, and it wants const for auto &.
+  auto accepts_qos = [](auto && s) -> std::void_t<decltype(s.subscribe(node, topic, qos))> {};
+  if constexpr (std::is_invocable_v<decltype(accepts_qos), SubscriberT &>) {
+    subscriber.subscribe(node, topic, qos);
+  } else {
+    subscriber.subscribe(node, topic, qos.get_rmw_qos_profile());
+  }
 }
 }  // namespace
 
@@ -99,8 +105,8 @@ RadarObjectFusionToDetectedObjectNode::RadarObjectFusionToDetectedObjectNode(
   radar_fusion_to_detected_object_->setParam(core_param_);
 
   // Subscriber
-  sub_object_.subscribe(this, "~/input/objects", to_message_filters_qos(rclcpp::QoS{1}));
-  sub_radar_.subscribe(this, "~/input/radars", to_message_filters_qos(rclcpp::QoS{1}));
+  subscribe_with_qos(sub_object_, this, "~/input/objects", rclcpp::QoS{1});
+  subscribe_with_qos(sub_radar_, this, "~/input/radars", rclcpp::QoS{1});
 
   sync_ptr_ = std::make_shared<Sync>(SyncPolicy(20), sub_object_, sub_radar_);
   sync_ptr_->registerCallback(

@@ -22,6 +22,7 @@
 
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 namespace
@@ -75,14 +76,19 @@ geometry_msgs::msg::Vector3 compensateEgoVehicleTwist(
     .z(v_r.z + v_e.z);
 }
 
-// message_filters on ROS 2 Lyrical and later takes rclcpp::QoS, and removed subscriber.h.
-auto to_message_filters_qos(const rclcpp::QoS & qos)
+// message_filters::Subscriber::subscribe() takes only rmw_qos_profile_t on Humble and Jazzy, and
+// only rclcpp::QoS on Lyrical.
+template <typename SubscriberT>
+void subscribe_with_qos(
+  SubscriberT & subscriber, rclcpp::Node * node, const std::string & topic, const rclcpp::QoS & qos)
 {
-#if __has_include(<message_filters/subscriber.h>)
-  return qos.get_rmw_qos_profile();
-#else
-  return qos;
-#endif
+  // Cppcheck 2.13 cannot parse a bare decltype as the return type, and it wants const for auto &.
+  auto accepts_qos = [](auto && s) -> std::void_t<decltype(s.subscribe(node, topic, qos))> {};
+  if constexpr (std::is_invocable_v<decltype(accepts_qos), SubscriberT &>) {
+    subscriber.subscribe(node, topic, qos);
+  } else {
+    subscriber.subscribe(node, topic, qos.get_rmw_qos_profile());
+  }
 }
 }  // namespace
 
@@ -110,12 +116,12 @@ RadarStaticPointcloudFilterNode::RadarStaticPointcloudFilterNode(
   // Subscriber
   transform_listener_ = std::make_shared<autoware_utils::TransformListener>(this);
 
-  sub_radar_.subscribe(
-    this, "~/input/radar",
-    to_message_filters_qos(rclcpp::SensorDataQoS().keep_last(node_param_.max_queue_size)));
-  sub_odometry_.subscribe(
-    this, "~/input/odometry",
-    to_message_filters_qos(rclcpp::SensorDataQoS().keep_last(node_param_.max_queue_size)));
+  subscribe_with_qos(
+    sub_radar_, this, "~/input/radar",
+    rclcpp::SensorDataQoS().keep_last(node_param_.max_queue_size));
+  subscribe_with_qos(
+    sub_odometry_, this, "~/input/odometry",
+    rclcpp::SensorDataQoS().keep_last(node_param_.max_queue_size));
 
   sync_ptr_ = std::make_shared<Sync>(SyncPolicy(10), sub_radar_, sub_odometry_);
   sync_ptr_->registerCallback(std::bind(&RadarStaticPointcloudFilterNode::onData, this, _1, _2));
