@@ -11,15 +11,19 @@
   <buildtool_depend>ament_cmake_auto</buildtool_depend>
   <buildtool_depend>autoware_cmake</buildtool_depend>
 
-  <depend>crypto++</depend>
+  <build_depend>crypto++</build_depend>
+  <build_depend>fmt</build_depend>
+  <build_depend>libboost-dev</build_depend>
+  <build_depend>libcpprest-dev</build_depend>
+
   <depend>diagnostic_msgs</depend>
   <depend>diagnostic_updater</depend>
-  <depend>fmt</depend>
-  <depend>libboost-dev</depend>
-  <depend>libcpprest-dev</depend>
   <depend>rclcpp</depend>
   <depend>rclcpp_components</depend>
   <depend>std_msgs</depend>
+  <exec_depend>libcpprest</exec_depend> <!-- waiting for https://github.com/ros/rosdistro/pull/56061 -->
+
+  <build_export_depend>libcpprest-dev</build_export_depend>
 
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>autoware_lint_common</test_depend>

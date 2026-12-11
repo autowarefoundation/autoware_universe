@@ -11,6 +11,7 @@
 
   <buildtool_depend>ament_cmake_auto</buildtool_depend>
   <build_depend>autoware_cmake</build_depend>
+  <build_depend>libexpected-dev</build_depend>
 
   <!-- Composed core logics, plus the ROS interfaces this Node speaks -->
   <depend>autoware_map_msgs</depend>
@@ -21,7 +22,6 @@
   <depend>autoware_traffic_light_map_based_detector</depend>
   <depend>autoware_traffic_light_selector</depend>
   <depend>diagnostic_msgs</depend>
-  <depend>libexpected-dev</depend>
   <depend>message_filters</depend>
   <depend>rclcpp</depend>
   <depend>rclcpp_components</depend>

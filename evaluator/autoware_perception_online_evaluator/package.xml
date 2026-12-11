@@ -16,6 +16,9 @@
   <buildtool_depend>ament_cmake_auto</buildtool_depend>
   <buildtool_depend>autoware_cmake</buildtool_depend>
 
+  <build_depend>eigen</build_depend>
+  <build_depend>libboost-dev</build_depend>
+
   <depend>autoware_agnocast_wrapper</depend>
   <depend>autoware_internal_debug_msgs</depend>
   <depend>autoware_motion_utils</depend>
@@ -23,10 +26,8 @@
   <depend>autoware_perception_msgs</depend>
   <depend>autoware_utils</depend>
   <depend>autoware_vehicle_info_utils</depend>
-  <depend>eigen</depend>
   <depend>geometry_msgs</depend>
   <depend>lanelet2_core</depend>
-  <depend>libboost-dev</depend>
   <depend>nav_msgs</depend>
   <depend>pluginlib</depend>
   <depend>rcl_interfaces</depend>

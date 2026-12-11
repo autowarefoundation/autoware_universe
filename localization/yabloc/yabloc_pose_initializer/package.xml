@@ -14,21 +14,27 @@
   <buildtool_depend>autoware_cmake</buildtool_depend>
   <buildtool_depend>rosidl_default_generators</buildtool_depend>
 
+  <build_depend>libopencv-dev</build_depend>
+
   <depend>autoware_internal_localization_msgs</depend>
   <depend>autoware_lanelet2_utils</depend>
   <depend>autoware_map_msgs</depend>
   <depend>cv_bridge</depend>
   <depend>geometry_msgs</depend>
-  <depend>libopencv-dev</depend>
   <depend>rclcpp</depend>
   <depend>rclcpp_components</depend>
   <depend>sensor_msgs</depend>
   <depend>visualization_msgs</depend>
   <depend>yabloc_common</depend>
 
+  <build_export_depend>libopencv-dev</build_export_depend>
+
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>autoware_lint_common</test_depend>
 
+  <exec_depend>libopencv-core</exec_depend>
+  <exec_depend>libopencv-dnn</exec_depend> <!-- waiting for https://github.com/ros/rosdistro/pull/56061 -->
+  <exec_depend>libopencv-imgproc</exec_depend>
   <exec_depend>rosidl_default_runtime</exec_depend>
   <member_of_group>rosidl_interface_packages</member_of_group>
 

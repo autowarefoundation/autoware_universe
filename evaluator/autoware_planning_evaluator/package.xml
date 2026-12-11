@@ -14,6 +14,10 @@
   <buildtool_depend>ament_cmake_auto</buildtool_depend>
   <buildtool_depend>autoware_cmake</buildtool_depend>
 
+  <build_depend>eigen</build_depend>
+  <build_depend>libboost-dev</build_depend>
+  <build_depend>nlohmann-json-dev</build_depend>
+
   <depend>autoware_agnocast_wrapper</depend>
   <depend>autoware_internal_debug_msgs</depend>
   <depend>autoware_internal_planning_msgs</depend>
@@ -29,12 +33,9 @@
   <depend>autoware_vehicle_info_utils</depend>
   <depend>autoware_vehicle_msgs</depend>
   <depend>diagnostic_msgs</depend>
-  <depend>eigen</depend>
   <depend>geometry_msgs</depend>
   <depend>lanelet2_core</depend>
-  <depend>libboost-dev</depend>
   <depend>nav_msgs</depend>
-  <depend>nlohmann-json-dev</depend>
   <depend>pluginlib</depend>
   <depend>rclcpp</depend>
   <depend>rclcpp_components</depend>
@@ -43,6 +44,9 @@
   <depend>tf2_ros</depend>
   <depend>tier4_metric_msgs</depend>
   <depend>unique_identifier_msgs</depend>
+
+  <build_export_depend>libboost-dev</build_export_depend>
+  <build_export_depend>nlohmann-json-dev</build_export_depend>
 
   <test_depend>ament_cmake_ros</test_depend>
   <test_depend>ament_index_cpp</test_depend>
