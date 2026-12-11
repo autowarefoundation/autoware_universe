@@ -132,6 +132,11 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_voxel_distance_based_compare_map_filter ${PROJECT_NAME})
 
+  ament_auto_add_gtest(test_compare_elevation_map_filter
+    test/test_compare_elevation_map_filter.cpp
+  )
+  target_link_libraries(test_compare_elevation_map_filter ${PROJECT_NAME})
+
 endif()
 autoware_ament_auto_package(
   INSTALL_TO_SHARE
