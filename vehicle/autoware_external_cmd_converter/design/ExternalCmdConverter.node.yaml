@@ -26,9 +26,6 @@ subscribers:
   - name: heartbeat
     message_type: autoware_adapi_v1_msgs/msg/ManualOperatorHeartbeat
     remap_target: in/heartbeat
-  - name: current_gate_mode
-    message_type: tier4_control_msgs/msg/GateMode
-    remap_target: in/current_gate_mode
   - name: odometry
     message_type: nav_msgs/msg/Odometry
     remap_target: in/odometry
@@ -71,6 +68,5 @@ processes:
           - on_input: steering_cmd
           - on_input: odometry
           - on_input: gear_cmd
-          - on_input: current_gate_mode
     outcomes:
       - to_output: control_cmd
