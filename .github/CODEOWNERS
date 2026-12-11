@@ -184,7 +184,7 @@ sensing/autoware_cuda_pointcloud_preprocessor/** amadeusz.szymko.2@tier4.jp davi
 sensing/autoware_image_transport_decompressor/** kenzo.lobos@tier4.jp yukihiro.saito@tier4.jp
 sensing/autoware_imu_corrector/** manato.hirabayashi@tier4.jp sergioreyes.sanchez@tier4.jp taiki.yamada@tier4.jp yamato.ando@tier4.jp yoshi.ri@tier4.jp
 sensing/autoware_pcl_extensions/** amadeusz.szymko.2@tier4.jp david.wong@tier4.jp
-sensing/autoware_pointcloud_preprocessor/** abrahammonrroy@yahoo.com dai.nguyen@tier4.jp david.wong@tier4.jp junya.sasaki@tier4.jp kaan.colak.dev@gmail.com kenzo.lobos@tier4.jp kyoichi.sugahara@tier4.jp max.schmeller@tier4.jp melike@leodrive.ai yihsiang.fang@tier4.jp yoshi.ri@tier4.jp yukihiro.saito@tier4.jp
+sensing/autoware_pointcloud_preprocessor/** abrahammonrroy@yahoo.com dai.nguyen@tier4.jp david.wong@tier4.jp junya.sasaki@tier4.jp kaan.colak.dev@gmail.com kenzo.lobos@tier4.jp kyoichi.sugahara@tier4.jp manato.hirabayashi@tier4.jp max.schmeller@tier4.jp melike@leodrive.ai yihsiang.fang@tier4.jp yoshi.ri@tier4.jp yukihiro.saito@tier4.jp
 sensing/autoware_radar_objects_adapter/** taekjin.lee@tier4.jp yoshi.ri@tier4.jp
 sensing/autoware_radar_scan_to_pointcloud2/** taekjin.lee@tier4.jp yoshi.ri@tier4.jp
 sensing/autoware_radar_static_pointcloud_filter/** taekjin.lee@tier4.jp yoshi.ri@tier4.jp
@@ -208,7 +208,6 @@ system/autoware_generic_service_divider/** makoto.kurihara@tier4.jp tetsuhiro.ka
 system/autoware_hazard_status_converter/** isamu.takagi@tier4.jp junya.sasaki@tier4.jp
 system/autoware_mrm_comfortable_stop_operator/** junya.sasaki@tier4.jp makoto.kurihara@tier4.jp tomohito.ando@tier4.jp
 system/autoware_mrm_emergency_stop_operator/** junya.sasaki@tier4.jp makoto.kurihara@tier4.jp tomohito.ando@tier4.jp
-system/autoware_mrm_handler/** junya.sasaki@tier4.jp makoto.kurihara@tier4.jp tetsuhiro.kawaguchi@tier4.jp
 system/autoware_mrm_in_lane_stop_operator/** makoto.kurihara@tier4.jp tetsuhiro.kawaguchi@tier4.jp
 system/autoware_mrm_reset_manager/** makoto.kurihara@tier4.jp tetsuhiro.kawaguchi@tier4.jp
 system/autoware_mrm_steering_hold_stop_operator/** makoto.kurihara@tier4.jp
