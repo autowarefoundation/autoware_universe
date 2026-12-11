@@ -28,9 +28,6 @@ subscribers:
     remap_target: ~/input/current_velocity_limit
 
 publishers:
-  - name: status
-    message_type: tier4_system_msgs/msg/MrmBehaviorStatus
-    remap_target: ~/output/mrm/comfortable_stop/status
   - name: velocity_limit
     message_type: autoware_internal_planning_msgs/msg/VelocityLimit
     remap_target: ~/output/velocity_limit
@@ -43,11 +40,6 @@ publishers:
   - name: driving_mode_active
     message_type: tier4_system_msgs/msg/DrivingModeFlag
     remap_target: ~/output/driving_mode_active
-
-servers:
-  - name: operate
-    message_type: tier4_system_msgs/srv/OperateMrm
-    remap_target: ~/input/mrm/comfortable_stop/operate
 
 # parameters
 param_files:
@@ -62,7 +54,6 @@ processes:
     trigger_conditions:
       - on_input: driving_mode_request
     outcomes:
-      - to_output: status
       - to_output: velocity_limit
       - to_output: mrm_state
       - to_output: driving_mode_active

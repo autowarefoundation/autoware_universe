@@ -72,7 +72,14 @@ protected:
     m_marker_common.load(config);
   }
   void onPropertyChanged(const rviz_common::properties::Property * property);
+#ifdef RVIZ_COMMON_CHRONO_UPDATE
+  void update(std::chrono::nanoseconds wall_dt, std::chrono::nanoseconds ros_dt) override
+  {
+    m_marker_common.update(wall_dt, ros_dt);
+  }
+#else
   void update(float wall_dt, float ros_dt) override { m_marker_common.update(wall_dt, ros_dt); }
+#endif
   double get_point_size() { return m_point_size_property.getFloat(); }
   QColor get_point_color() { return m_point_color_property.getColor(); }
   // Member variable to store the colorbar image
