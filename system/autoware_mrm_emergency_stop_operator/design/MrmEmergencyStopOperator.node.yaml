@@ -28,9 +28,6 @@ subscribers:
       durability: transient_local
 
 publishers:
-  - name: status
-    message_type: tier4_system_msgs/msg/MrmBehaviorStatus
-    remap_target: ~/output/mrm/emergency_stop/status
   - name: control_cmd
     message_type: autoware_control_msgs/msg/Control
     remap_target: ~/output/mrm/emergency_stop/control_cmd
@@ -40,11 +37,6 @@ publishers:
   - name: driving_mode_active
     message_type: tier4_system_msgs/msg/DrivingModeFlag
     remap_target: ~/output/driving_mode_active
-
-servers:
-  - name: operate
-    message_type: tier4_system_msgs/srv/OperateMrm
-    remap_target: ~/input/mrm/emergency_stop/operate
 
 # parameters
 param_files:
@@ -59,7 +51,6 @@ processes:
     trigger_conditions:
       - on_input: control_cmd
     outcomes:
-      - to_output: status
       - to_output: control_cmd
       - to_output: mrm_state
       - to_output: driving_mode_active
