@@ -23,22 +23,25 @@ ros2 launch autoware_joy_controller joy_controller.launch.xml config_file:=/path
 
 ### Input topics
 
-| Name               | Type                    | Description                       |
-| ------------------ | ----------------------- | --------------------------------- |
-| `~/input/joy`      | sensor_msgs::msg::Joy   | joy controller command            |
-| `~/input/odometry` | nav_msgs::msg::Odometry | ego vehicle odometry to get twist |
+| Name                           | Type                                                 | Description                       |
+| ------------------------------ | ---------------------------------------------------- | --------------------------------- |
+| `~/input/joy`                  | sensor_msgs::msg::Joy                                | joy controller command            |
+| `~/input/odometry`             | nav_msgs::msg::Odometry                              | ego vehicle odometry to get twist |
+| `~/input/operation_mode_state` | autoware_adapi_v1_msgs::msg::OperationModeState      | current operation mode            |
+| `~/input/control_mode_status`  | autoware_adapi_v1_msgs::msg::ManualControlModeStatus | current manual control mode       |
 
 ### Output topics
 
-| Name                                | Type                                                | Description                              |
-| ----------------------------------- | --------------------------------------------------- | ---------------------------------------- |
-| `~/output/control_command`          | autoware_control_msgs::msg::Control                 | lateral and longitudinal control command |
-| `~/output/external_control_command` | tier4_external_api_msgs::msg::ControlCommandStamped | lateral and longitudinal control command |
-| `~/output/shift`                    | tier4_external_api_msgs::msg::GearShiftStamped      | gear command                             |
-| `~/output/turn_signal`              | tier4_external_api_msgs::msg::TurnSignalStamped     | turn signal command                      |
-| `~/output/gate_mode`                | tier4_control_msgs::msg::GateMode                   | gate mode (Auto or External)             |
-| `~/output/heartbeat`                | tier4_external_api_msgs::msg::Heartbeat             | heartbeat                                |
-| `~/output/vehicle_engage`           | autoware_vehicle_msgs::msg::Engage                  | vehicle engage                           |
+| Name                       | Type                                                 | Description             |
+| -------------------------- | ---------------------------------------------------- | ----------------------- |
+| `~/output/pedals`          | autoware_adapi_v1_msgs::msg::PedalsCommand           | pedals command          |
+| `~/output/steering`        | autoware_adapi_v1_msgs::msg::SteeringCommand         | steering command        |
+| `~/output/acceleration`    | autoware_adapi_v1_msgs::msg::AccelerationCommand     | acceleration command    |
+| `~/output/velocity`        | autoware_adapi_v1_msgs::msg::VelocityCommand         | velocity command        |
+| `~/output/gear`            | autoware_adapi_v1_msgs::msg::GearCommand             | gear command            |
+| `~/output/turn_indicators` | autoware_adapi_v1_msgs::msg::TurnIndicatorsCommand   | turn indicators command |
+| `~/output/hazard_lights`   | autoware_adapi_v1_msgs::msg::HazardLightsCommand     | hazard lights command   |
+| `~/output/heartbeat`       | autoware_adapi_v1_msgs::msg::ManualOperatorHeartbeat | operator heartbeat      |
 
 ## Parameters
 
@@ -72,7 +75,7 @@ ros2 launch autoware_joy_controller joy_controller.launch.xml config_file:=/path
 | Turn Signal Left     | L1                    |
 | Turn Signal Right    | R1                    |
 | Clear Turn Signal    | A                     |
-| Gate Mode            | B                     |
+| Switch Autonomous    | B                     |
 | Emergency Stop       | Select                |
 | Clear Emergency Stop | Start                 |
 | Autoware Engage      | X                     |
@@ -94,7 +97,7 @@ ros2 launch autoware_joy_controller joy_controller.launch.xml config_file:=/path
 | Turn Signal Left     | L1                         |
 | Turn Signal Right    | R1                         |
 | Clear Turn Signal    | SHARE                      |
-| Gate Mode            | OPTIONS                    |
+| Switch Autonomous    | OPTIONS                    |
 | Emergency Stop       | PS                         |
 | Clear Emergency Stop | PS                         |
 | Autoware Engage      | ○                          |
@@ -116,7 +119,7 @@ ros2 launch autoware_joy_controller joy_controller.launch.xml config_file:=/path
 | Turn Signal Left     | LB                    |
 | Turn Signal Right    | RB                    |
 | Clear Turn Signal    | A                     |
-| Gate Mode            | B                     |
+| Switch Autonomous    | B                     |
 | Emergency Stop       | View                  |
 | Clear Emergency Stop | Menu                  |
 | Autoware Engage      | X                     |
