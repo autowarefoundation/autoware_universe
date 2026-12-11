@@ -18,11 +18,15 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdlib>
+#include <functional>
 #include <iostream>
+#include <limits>
 #include <memory>
 #include <string>
+#include <thread>
 #include <vector>
 
 #define ASSERT_LT_NEAR(x, y, alpha) ASSERT_LT(x, y * alpha)
@@ -495,3 +499,176 @@ INSTANTIATE_TEST_SUITE_P(TestParam4, TestFixture, ::testing::Values(p4));
 // velocity changes significantly, the current logic cannot adequately handle the situation.
 // CmdParams p5 = {/*steer*/ {10.0, 1.0, 0.5}, /*velocity*/ {10, 0.2, 0}, /*acc*/ {5, 0.1, 2}};
 // INSTANTIATE_TEST_SUITE_P(TestParam5, TestFixture, ::testing::Values(p5));
+
+// Non-finite values must never reach the output, whichever input they come from.
+class NonFiniteInputTest : public ::testing::TestWithParam<double>
+{
+protected:
+  void SetUp() override
+  {
+    vehicle_cmd_gate_node_ = generateNode();
+    // Wait until the topics are connected and the gate outputs commands.
+    for (size_t i = 0; i < 100 && pub_sub_node_.cmd_history_.size() < 5; ++i) {
+      publishAndSpin(createCommand(), [] {}, 1);
+    }
+    ASSERT_GE(pub_sub_node_.cmd_history_.size(), 5u);
+  }
+
+  static Control createCommand()
+  {
+    Control cmd;
+    cmd.longitudinal.velocity = 1.0;
+    cmd.longitudinal.acceleration = 0.5;
+    return cmd;
+  }
+
+  // Publishes the inputs every 30 ms until `done` holds after a cycle or `max_count` cycles pass,
+  // and returns whether `done` held. `override_topics` runs after the default topics, so that its
+  // messages are the latest ones.
+  bool publishAndSpinUntil(
+    const Control & cmd, const std::function<void()> & override_topics,
+    const std::function<bool()> & done, const size_t max_count)
+  {
+    for (size_t i = 0; i < max_count; ++i) {
+      const auto start_time = std::chrono::steady_clock::now();
+      pub_sub_node_.publishDefaultTopicsNoSpin();
+      // The gate outputs commands only while the heartbeat is ready.
+      Heartbeat heartbeat;
+      heartbeat.stamp = pub_sub_node_.now();
+      heartbeat.ready = true;
+      pub_sub_node_.pub_external_emergency_stop_heartbeat_->publish(heartbeat);
+      // Keep the vehicle moving: the stop checker would replace the measured values otherwise.
+      Odometry odom;
+      odom.header.stamp = pub_sub_node_.now();
+      odom.pose.pose.orientation.w = 1.0;
+      odom.twist.twist.linear.x = 1.0;
+      pub_sub_node_.pub_odom_->publish(odom);
+      override_topics();
+      pub_sub_node_.publishControlCommand(cmd);
+      for (int j = 0; j < 20; ++j) {
+        rclcpp::spin_some(pub_sub_node_.get_node_base_interface());
+        rclcpp::spin_some(vehicle_cmd_gate_node_->get_node_base_interface());
+      }
+      if (done()) {
+        return true;
+      }
+      std::this_thread::sleep_until(start_time + std::chrono::milliseconds{30});
+    }
+    return false;
+  }
+
+  void publishAndSpin(
+    const Control & cmd, const std::function<void()> & override_topics, const size_t count = 5)
+  {
+    publishAndSpinUntil(cmd, override_topics, [] { return false; }, count);
+  }
+
+  double lastAcceleration() const
+  {
+    return pub_sub_node_.cmd_history_.back()->longitudinal.acceleration;
+  }
+
+  void publishManualMode()
+  {
+    OperationModeState msg;
+    msg.stamp = pub_sub_node_.now();
+    msg.mode = OperationModeState::STOP;
+    msg.is_autoware_control_enabled = false;
+    pub_sub_node_.pub_operation_mode_->publish(msg);
+  }
+
+  void expectFiniteOutputs()
+  {
+    ASSERT_FALSE(pub_sub_node_.cmd_history_.empty());
+    for (const auto & cmd : pub_sub_node_.cmd_history_) {
+      EXPECT_TRUE(std::isfinite(cmd->longitudinal.velocity));
+      EXPECT_TRUE(std::isfinite(cmd->longitudinal.acceleration));
+      EXPECT_TRUE(std::isfinite(cmd->longitudinal.jerk));
+      EXPECT_TRUE(std::isfinite(cmd->lateral.steering_tire_angle));
+      EXPECT_TRUE(std::isfinite(cmd->lateral.steering_tire_rotation_rate));
+    }
+  }
+
+  // The output follows a finite command again once the non-finite input has ended.
+  void expectRecovery()
+  {
+    EXPECT_TRUE(publishAndSpinUntil(
+      createCommand(), [] {}, [this] { return std::abs(lastAcceleration() - 0.5) < 0.1; }, 100))
+      << "last acceleration: " << lastAcceleration();
+    expectFiniteOutputs();
+  }
+
+  PubSubNode pub_sub_node_;
+  std::shared_ptr<VehicleCmdGate> vehicle_cmd_gate_node_;
+};
+
+TEST_P(NonFiniteInputTest, MeasuredAcceleration)
+{
+  publishAndSpin(createCommand(), [this] {
+    publishManualMode();
+    AccelWithCovarianceStamped msg;
+    msg.header.stamp = pub_sub_node_.now();
+    msg.accel.accel.linear.x = GetParam();
+    pub_sub_node_.pub_acc_->publish(msg);
+  });
+  expectFiniteOutputs();
+  expectRecovery();
+}
+
+TEST_P(NonFiniteInputTest, MeasuredVelocity)
+{
+  publishAndSpin(createCommand(), [this] {
+    publishManualMode();
+    Odometry msg;
+    msg.header.stamp = pub_sub_node_.now();
+    msg.pose.pose.orientation.w = 1.0;
+    msg.twist.twist.linear.x = GetParam();
+    pub_sub_node_.pub_odom_->publish(msg);
+  });
+  expectFiniteOutputs();
+  expectRecovery();
+}
+
+TEST_P(NonFiniteInputTest, MeasuredSteering)
+{
+  publishAndSpin(createCommand(), [this] {
+    publishManualMode();
+    SteeringReport msg;
+    msg.stamp = pub_sub_node_.now();
+    msg.steering_tire_angle = static_cast<float>(GetParam());
+    pub_sub_node_.pub_steer_->publish(msg);
+  });
+  expectFiniteOutputs();
+  expectRecovery();
+}
+
+TEST_P(NonFiniteInputTest, Command)
+{
+  const auto value = static_cast<float>(GetParam());
+  std::vector<Control> commands(5, createCommand());
+  commands.at(0).longitudinal.velocity = value;
+  commands.at(1).longitudinal.acceleration = value;
+  commands.at(2).longitudinal.jerk = value;
+  commands.at(3).lateral.steering_tire_angle = value;
+  commands.at(4).lateral.steering_tire_rotation_rate = value;
+
+  for (const auto & cmd : commands) {
+    // Leave the stop of the previous command, so that the deceleration below comes from this one.
+    ASSERT_TRUE(publishAndSpinUntil(
+      createCommand(), [] {}, [this] { return lastAcceleration() > -1.0; }, 30));
+    // The command is replaced by a stop: the output decelerates, although the finite commands
+    // before it accelerate.
+    const double acceleration_before = lastAcceleration();
+    EXPECT_TRUE(publishAndSpinUntil(
+      cmd, [] {}, [&] { return lastAcceleration() < acceleration_before - 0.1; }, 20))
+      << "acceleration before: " << acceleration_before << ", after: " << lastAcceleration();
+    expectFiniteOutputs();
+  }
+  expectRecovery();
+}
+
+INSTANTIATE_TEST_SUITE_P(
+  NonFinite, NonFiniteInputTest,
+  ::testing::Values(
+    std::numeric_limits<double>::quiet_NaN(), std::numeric_limits<double>::infinity(),
+    -std::numeric_limits<double>::infinity()));
