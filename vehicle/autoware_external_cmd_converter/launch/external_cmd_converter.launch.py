@@ -95,10 +95,6 @@ def generate_launch_description():
             default_value="/external/selected/heartbeat",
         ),
         DeclareLaunchArgument(
-            "in/current_gate_mode",
-            default_value="/control/current_gate_mode",
-        ),
-        DeclareLaunchArgument(
             "in/odometry",
             default_value="/localization/kinematic_state",
         ),
@@ -126,7 +122,6 @@ def generate_launch_description():
         _create_mapping_tuple("in/steering_cmd"),
         _create_mapping_tuple("in/gear_cmd"),
         _create_mapping_tuple("in/heartbeat"),
-        _create_mapping_tuple("in/current_gate_mode"),
         _create_mapping_tuple("in/odometry"),
         _create_mapping_tuple("out/control_cmd"),
     ]
