@@ -39,33 +39,41 @@ OperationModeNode::OperationModeNode(const rclcpp::NodeOptions & options)
   adaptor.init_cli(cli_mode_, group_cli_);
   adaptor.init_cli(cli_control_, group_cli_);
 
-  const auto name = "/system/operation_mode/availability";
-  const auto qos = rclcpp::QoS(1);
-  const auto callback = [this](const OperationModeAvailability::ConstSharedPtr msg) {
-    mode_available_[OperationModeState::Message::STOP] = msg->stop;
-    mode_available_[OperationModeState::Message::AUTONOMOUS] = msg->autonomous;
-    mode_available_[OperationModeState::Message::LOCAL] = msg->local;
-    mode_available_[OperationModeState::Message::REMOTE] = msg->remote;
-  };
-  sub_availability_ = create_subscription<OperationModeAvailability>(name, qos, callback);
+  state_ = std::nullopt;
+}
 
-  timer_ = autoware::agnocast_wrapper::create_timer(
-    this, get_clock(), rclcpp::Rate(5.0).period(), std::bind(&OperationModeNode::on_timer, this));
+bool OperationModeNode::is_mode_available(const OperationModeState::Message::_mode_type mode)
+{
+  if (!state_) return false;
 
-  curr_state_.mode = OperationModeState::Message::UNKNOWN;
-  prev_state_.mode = OperationModeState::Message::UNKNOWN;
-  mode_available_[OperationModeState::Message::UNKNOWN] = false;
-  mode_available_[OperationModeState::Message::STOP] = true;
-  mode_available_[OperationModeState::Message::AUTONOMOUS] = false;
-  mode_available_[OperationModeState::Message::LOCAL] = false;
-  mode_available_[OperationModeState::Message::REMOTE] = false;
+  // clang-format off
+  switch (mode) {
+    case OperationModeState::Message::STOP:       return state_->is_stop_mode_available;
+    case OperationModeState::Message::AUTONOMOUS: return state_->is_autonomous_mode_available;
+    case OperationModeState::Message::LOCAL:      return state_->is_local_mode_available;
+    case OperationModeState::Message::REMOTE:     return state_->is_remote_mode_available;
+    default:                                      return false;
+  }
+  // clang-format on
 }
 
 template <class ResponseT>
 void OperationModeNode::change_mode(
   const ResponseT res, const OperationModeRequest::_mode_type mode)
 {
-  if (!mode_available_[mode]) {
+  const auto convert = [](const OperationModeRequest::_mode_type mode) {
+    // clang-format off
+    switch (mode) {
+      case OperationModeRequest::STOP:       return OperationModeState::Message::STOP;
+      case OperationModeRequest::AUTONOMOUS: return OperationModeState::Message::AUTONOMOUS;
+      case OperationModeRequest::LOCAL:      return OperationModeState::Message::LOCAL;
+      case OperationModeRequest::REMOTE:     return OperationModeState::Message::REMOTE;
+      default:                               return OperationModeState::Message::UNKNOWN;
+    }
+    // clang-format on
+  };
+
+  if (!is_mode_available(convert(mode))) {
     RCLCPP_WARN(
       get_logger(),
       "The target mode is not available. Please check the cause with "
@@ -111,9 +119,14 @@ void OperationModeNode::on_enable_autoware_control(
   const EnableAutowareControl::Service::Request::SharedPtr,
   const EnableAutowareControl::Service::Response::SharedPtr res)
 {
-  if (!mode_available_[curr_state_.mode]) {
+  if (!is_mode_available(state_ ? state_->mode : OperationModeState::Message::UNKNOWN)) {
+    RCLCPP_WARN(
+      get_logger(),
+      "The target mode is not available. Please check the cause with "
+      "rqt_diagnostics_graph_monitor");
     throw autoware::component_interface_utils::ServiceException(
-      ServiceResponse::ERROR_NOT_AVAILABLE, "The mode change is blocked by the system.");
+      ServiceResponse::ERROR_NOT_AVAILABLE,
+      "The target mode is not available. Please check the diagnostics.");
   }
   const auto req = std::make_shared<AutowareControlRequest>();
   req->autoware_control = true;
@@ -129,32 +142,12 @@ void OperationModeNode::on_disable_autoware_control(
   autoware::component_interface_utils::status::copy(cli_control_->call(req), res);  // NOLINT
 }
 
-void OperationModeNode::on_state(const OperationModeState::Message::ConstSharedPtr msg)
+void OperationModeNode::on_state(const OperationModeState::Message & msg)
 {
-  curr_state_ = *msg;
-  update_state();
-}
-
-void OperationModeNode::on_timer()
-{
-  update_state();
-}
-
-void OperationModeNode::update_state()
-{
-  // Clear stamp to compare other fields.
-  OperationModeState::Message state = curr_state_;
-  state.stamp = builtin_interfaces::msg::Time();
-  state.is_stop_mode_available &= mode_available_[OperationModeState::Message::STOP];
-  state.is_autonomous_mode_available &= mode_available_[OperationModeState::Message::AUTONOMOUS];
-  state.is_local_mode_available &= mode_available_[OperationModeState::Message::LOCAL];
-  state.is_remote_mode_available &= mode_available_[OperationModeState::Message::REMOTE];
-
-  if (prev_state_ != state) {
-    prev_state_ = state;
-    state.stamp = now();
-    pub_state_->publish(state);
-  }
+  // Update the timestamp first to compare everything except it.
+  if (state_) state_->stamp = msg.stamp;
+  if (state_ != msg) pub_state_->publish(msg);
+  state_ = msg;
 }
 
 }  // namespace autoware::default_adapi

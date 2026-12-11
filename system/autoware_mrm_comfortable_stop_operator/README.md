@@ -10,18 +10,20 @@ MRM comfortable stop operator is a node that generates comfortable stop commands
 
 ### Input
 
-| Name                                   | Type                                                  | Description                      |
-| -------------------------------------- | ----------------------------------------------------- | -------------------------------- |
-| `~/input/mrm/comfortable_stop/operate` | `tier4_system_msgs::srv::OperateMrm`                  | MRM execution order              |
-| `~/input/current_velocity_limit`       | `autoware_internal_planning_msgs::msg::VelocityLimit` | Currently applied velocity limit |
+| Name                             | Type                                                  | Description                                                                                |
+| -------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `~/input/current_velocity_limit` | `autoware_internal_planning_msgs::msg::VelocityLimit` | Currently applied velocity limit                                                           |
+| `~/input/driving_mode_request`   | `tier4_system_msgs::msg::DrivingModeRequest`          | Requested driving mode. The MRM operates while the requested mode matches its own mode ID. |
+| `~/input/driving_mode_info`      | `tier4_system_msgs::msg::DrivingModeInfo`             | Driving mode list. Used to look up the mode ID of `comfortable_stop`.                      |
 
 ### Output
 
-| Name                                   | Type                                                              | Description                  |
-| -------------------------------------- | ----------------------------------------------------------------- | ---------------------------- |
-| `~/output/mrm/comfortable_stop/status` | `tier4_system_msgs::msg::MrmBehaviorStatus`                       | MRM execution status         |
-| `~/output/velocity_limit`              | `autoware_internal_planning_msgs::msg::VelocityLimit`             | Velocity limit command       |
-| `~/output/velocity_limit/clear`        | `autoware_internal_planning_msgs::msg::VelocityLimitClearCommand` | Velocity limit clear command |
+| Name                            | Type                                                              | Description                         |
+| ------------------------------- | ----------------------------------------------------------------- | ----------------------------------- |
+| `~/output/velocity_limit`       | `autoware_internal_planning_msgs::msg::VelocityLimit`             | Velocity limit command              |
+| `~/output/velocity_limit/clear` | `autoware_internal_planning_msgs::msg::VelocityLimitClearCommand` | Velocity limit clear command        |
+| `~/output/driving_mode_active`  | `tier4_system_msgs::msg::DrivingModeFlag`                         | Whether the MRM is operating        |
+| `~/output/mrm_state`            | `tier4_system_msgs::msg::DrivingModeMrmState`                     | MRM state (`NORMAL` or `OPERATING`) |
 
 ## Parameters
 
