@@ -21,6 +21,7 @@
 
 #include <cuda_runtime.h>
 
+#include <cstdint>
 #include <utility>
 
 namespace autoware::cuda_pointcloud_preprocessor

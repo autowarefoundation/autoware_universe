@@ -44,6 +44,16 @@ bool update_param(
   value = itr->template get_value<T>();
   return true;
 }
+
+// message_filters on ROS 2 Lyrical and later takes rclcpp::QoS, and removed subscriber.h.
+auto to_message_filters_qos(const rclcpp::QoS & qos)
+{
+#if __has_include(<message_filters/subscriber.h>)
+  return qos.get_rmw_qos_profile();
+#else
+  return qos;
+#endif
+}
 }  // namespace
 
 namespace autoware::radar_fusion_to_detected_object
@@ -89,8 +99,8 @@ RadarObjectFusionToDetectedObjectNode::RadarObjectFusionToDetectedObjectNode(
   radar_fusion_to_detected_object_->setParam(core_param_);
 
   // Subscriber
-  sub_object_.subscribe(this, "~/input/objects", rclcpp::QoS{1}.get_rmw_qos_profile());
-  sub_radar_.subscribe(this, "~/input/radars", rclcpp::QoS{1}.get_rmw_qos_profile());
+  sub_object_.subscribe(this, "~/input/objects", to_message_filters_qos(rclcpp::QoS{1}));
+  sub_radar_.subscribe(this, "~/input/radars", to_message_filters_qos(rclcpp::QoS{1}));
 
   sync_ptr_ = std::make_shared<Sync>(SyncPolicy(20), sub_object_, sub_radar_);
   sync_ptr_->registerCallback(

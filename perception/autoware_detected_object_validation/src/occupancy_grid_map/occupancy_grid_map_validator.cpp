@@ -27,6 +27,19 @@
 
 #include <boost/optional.hpp>
 
+namespace
+{
+// message_filters on ROS 2 Lyrical and later takes rclcpp::QoS, and removed subscriber.h.
+auto to_message_filters_qos(const rclcpp::QoS & qos)
+{
+#if __has_include(<message_filters/subscriber.h>)
+  return qos.get_rmw_qos_profile();
+#else
+  return qos;
+#endif
+}
+}  // namespace
+
 namespace autoware::detected_object_validation
 {
 namespace occupancy_grid_map
@@ -36,8 +49,8 @@ using Polygon2d = autoware_utils::Polygon2d;
 
 OccupancyGridBasedValidator::OccupancyGridBasedValidator(const rclcpp::NodeOptions & node_options)
 : rclcpp::Node("occupancy_grid_based_validator", node_options),
-  objects_sub_(this, "~/input/detected_objects", rclcpp::QoS{1}.get_rmw_qos_profile()),
-  occ_grid_sub_(this, "~/input/occupancy_grid_map", rclcpp::QoS{1}.get_rmw_qos_profile()),
+  objects_sub_(this, "~/input/detected_objects", to_message_filters_qos(rclcpp::QoS{1})),
+  occ_grid_sub_(this, "~/input/occupancy_grid_map", to_message_filters_qos(rclcpp::QoS{1})),
   tf_buffer_(get_clock()),
   tf_listener_(tf_buffer_),
   sync_(SyncPolicy(10), objects_sub_, occ_grid_sub_)

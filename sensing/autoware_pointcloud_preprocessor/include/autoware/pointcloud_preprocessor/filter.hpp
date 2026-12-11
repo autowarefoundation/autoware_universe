@@ -55,12 +55,13 @@
 #include "autoware/pointcloud_preprocessor/transform_info.hpp"
 #include "autoware/pointcloud_preprocessor/utility/memory.hpp"
 
+#include <message_filters/subscriber.hpp>
+#include <message_filters/sync_policies/approximate_time.hpp>
+#include <message_filters/sync_policies/exact_time.hpp>
+#include <message_filters/synchronizer.hpp>
+
 #include <boost/thread/mutex.hpp>
 
-#include <message_filters/subscriber.h>
-#include <message_filters/sync_policies/approximate_time.h>
-#include <message_filters/sync_policies/exact_time.h>
-#include <message_filters/synchronizer.h>
 #include <pcl/filters/filter.h>
 #include <pcl/pcl_base.h>
 #include <pcl/point_types.h>
@@ -140,10 +141,18 @@ public:
   static constexpr bool kIsAgnocastNode =
     !std::is_same_v<PublisherPtr, typename rclcpp::Publisher<PointCloud2>::SharedPtr>;
 
+  // message_filters on ROS 2 Lyrical and later dropped the NodeType parameter and subscriber.h.
+#if __has_include(<message_filters/subscriber.h>)
+  template <typename MessageT>
+  using RclcppMessageFiltersSubscriber = message_filters::Subscriber<MessageT, NodeT>;
+#else
+  template <typename MessageT>
+  using RclcppMessageFiltersSubscriber = message_filters::Subscriber<MessageT>;
+#endif
+
   template <typename MessageT>
   using MessageFiltersSubscriber = std::conditional_t<
-    kIsAgnocastNode, agnocast_mf::Subscriber<MessageT>,
-    message_filters::Subscriber<MessageT, NodeT>>;
+    kIsAgnocastNode, agnocast_mf::Subscriber<MessageT>, RclcppMessageFiltersSubscriber<MessageT>>;
 
   template <template <typename...> class Policy, template <typename...> class AgnocastPolicy>
   using SyncPolicy = std::conditional_t<

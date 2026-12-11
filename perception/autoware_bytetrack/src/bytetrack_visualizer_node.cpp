@@ -30,6 +30,19 @@
 #include <chrono>
 #include <string>
 
+namespace
+{
+// message_filters on ROS 2 Lyrical and later takes rclcpp::QoS, and removed subscriber.h.
+auto to_message_filters_qos(const rclcpp::QoS & qos)
+{
+#if __has_include(<message_filters/subscriber.h>)
+  return qos.get_rmw_qos_profile();
+#else
+  return qos;
+#endif
+}
+}  // namespace
+
 namespace autoware::bytetrack
 {
 
@@ -96,8 +109,8 @@ void ByteTrackVisualizerNode::on_timer()
     // All queries are succeeded. Stop the timer and start subscribing
     std::string conversion_type = use_raw_ ? "raw" : "compressed";
     image_sub_.subscribe(this, image_topic, conversion_type, image_qos.get_rmw_qos_profile());
-    rect_sub_.subscribe(this, rect_topic, rect_qos.get_rmw_qos_profile());
-    uuid_sub_.subscribe(this, uuid_topic, uuid_qos.get_rmw_qos_profile());
+    rect_sub_.subscribe(this, rect_topic, to_message_filters_qos(rect_qos));
+    uuid_sub_.subscribe(this, uuid_topic, to_message_filters_qos(uuid_qos));
     // Since rect and uuid topics inherit the header information from the source image,
     // ExactTime sync policy suits the purpose
     sync_ptr_ =

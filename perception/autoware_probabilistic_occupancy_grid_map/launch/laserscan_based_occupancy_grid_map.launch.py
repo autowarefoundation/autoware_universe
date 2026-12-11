@@ -37,11 +37,15 @@ def launch_setup(context, *args, **kwargs):
     with open(updater_param_file, "r") as f:
         occupancy_grid_map_updater_params = yaml.safe_load(f)["/**"]["ros__parameters"]
 
+    virtual_scan_param_file = LaunchConfiguration("virtual_scan_param_file").perform(context)
+    with open(virtual_scan_param_file, "r") as f:
+        virtual_scan_node_params = yaml.safe_load(f)["/**"]["ros__parameters"]
+
     composable_nodes = [
         ComposableNode(
-            package="pointcloud_to_laserscan",
-            plugin="pointcloud_to_laserscan::PointCloudToLaserScanNode",
-            name="pointcloud_to_laserscan_node",
+            package="autoware_probabilistic_occupancy_grid_map",
+            plugin="autoware::occupancy_grid_map::VirtualScanNode",
+            name="virtual_scan_node",
             remappings=[
                 (
                     "~/input/pointcloud",
@@ -51,36 +55,15 @@ def launch_setup(context, *args, **kwargs):
                     "~/output/laserscan",
                     LaunchConfiguration("output/laserscan"),
                 ),
-                (
-                    "~/output/pointcloud",
-                    LaunchConfiguration("output/pointcloud"),
-                ),
-                ("~/output/ray", LaunchConfiguration("output/ray")),
-                ("~/output/stixel", LaunchConfiguration("output/stixel")),
             ],
             parameters=[
+                virtual_scan_node_params,
                 {
+                    # The scan must be in the frame from which the map node traces the rays.
                     "target_frame": laserscan_based_occupancy_grid_map_node_params[
                         "scan_origin_frame"
-                    ],  # Leave disabled to output scan in pointcloud frame
-                    "transform_tolerance": 0.01,
-                    "min_height": 0.0,
-                    "max_height": 2.0,
-                    "angle_min": -3.141592,  # -M_PI
-                    "angle_max": 3.141592,  # M_PI
-                    "angle_increment": 0.00349065850,  # 0.20*M_PI/180.0
-                    "scan_time": 0.0,
-                    "range_min": 1.0,
-                    "range_max": 200.0,
-                    "use_inf": True,
-                    "inf_epsilon": 1.0,
-                    # Concurrency level, affects number of pointclouds queued for processing
-                    # and number of threads used
-                    # 0 : Detect number of cores
-                    # 1 : Single threaded
-                    # 2->inf : Parallelism level
-                    "concurrency_level": 1,
-                }
+                    ],
+                },
             ],
             extra_arguments=[{"use_intra_process_comms": LaunchConfiguration("use_intra_process")}],
         ),
@@ -158,9 +141,6 @@ def generate_launch_description():
             add_launch_arg("input/raw_pointcloud", "concatenated/pointcloud"),
             add_launch_arg("output", "occupancy_grid"),
             add_launch_arg("output/laserscan", "virtual_scan/laserscan"),
-            add_launch_arg("output/pointcloud", "virtual_scan/pointcloud"),
-            add_launch_arg("output/ray", "virtual_scan/ray"),
-            add_launch_arg("output/stixel", "virtual_scan/stixel"),
             add_launch_arg(
                 "param_file",
                 PathJoinSubstitution(
@@ -168,6 +148,16 @@ def generate_launch_description():
                         FindPackageShare("autoware_probabilistic_occupancy_grid_map"),
                         "config",
                         "laserscan_based_occupancy_grid_map.param.yaml",
+                    ]
+                ),
+            ),
+            add_launch_arg(
+                "virtual_scan_param_file",
+                PathJoinSubstitution(
+                    [
+                        FindPackageShare("autoware_probabilistic_occupancy_grid_map"),
+                        "config",
+                        "virtual_scan.param.yaml",
                     ]
                 ),
             ),

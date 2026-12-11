@@ -24,9 +24,8 @@
 #include <autoware/tensorrt_common/tensorrt_common.hpp>
 #include <autoware_utils/transform/transforms.hpp>
 #include <tf2_eigen/tf2_eigen.hpp>
-
-#include <tf2_ros/buffer_interface.h>
-#include <tf2_ros/transform_listener.h>
+#include <tf2_ros/buffer_interface.hpp>
+#include <tf2_ros/transform_listener.hpp>
 
 #include <memory>
 #include <string>

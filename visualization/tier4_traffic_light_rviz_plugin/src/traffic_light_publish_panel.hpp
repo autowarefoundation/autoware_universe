@@ -18,10 +18,10 @@
 #define TRAFFIC_LIGHT_PUBLISH_PANEL_HPP_
 
 #ifndef Q_MOC_RUN
-#include <qt5/QtWidgets/QComboBox>
-#include <qt5/QtWidgets/QPushButton>
-#include <qt5/QtWidgets/QSpinBox>
-#include <qt5/QtWidgets/QTableWidget>
+#include <QComboBox>
+#include <QPushButton>
+#include <QSpinBox>
+#include <QTableWidget>
 #include <rclcpp/rclcpp.hpp>
 #include <rclcpp/timer.hpp>
 #include <rviz_common/panel.hpp>
