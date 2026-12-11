@@ -57,6 +57,7 @@ void PointcloudAccumulatorComponent::filter(
     }
     output.data.insert(output.data.end(), cloud.data.begin(), cloud.data.end());
     output.width += cloud.width * cloud.height;
+    output.is_dense = output.is_dense && cloud.is_dense;
   }
   output.row_step = output.width * output.point_step;
 }

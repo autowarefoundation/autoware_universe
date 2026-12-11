@@ -204,6 +204,27 @@ TEST(KeepInputFieldsTest, PointcloudAccumulator)
   expect_input_points(output, both);
 }
 
+TEST(KeepInputFieldsTest, PointcloudAccumulatorKeepsNonDenseFlag)
+{
+  Public<pp::PointcloudAccumulatorComponent> node(
+    rclcpp::NodeOptions()
+      .append_parameter_override("accumulation_time_sec", 1.0)
+      .append_parameter_override("pointcloud_buffer_size", 5));
+  auto first = make_cloud({{0, 0, 0}});
+  first.is_dense = false;
+  auto second = make_cloud({{1, 0, 0}}, 100);
+  second.header.stamp.nanosec = 100000000;
+  second.is_dense = true;
+
+  PointCloud2 output;
+  node.filter(std::make_shared<PointCloud2>(first), nullptr, output);
+  node.filter(std::make_shared<PointCloud2>(second), nullptr, output);
+
+  // a non-dense cloud in the buffer makes the output non-dense, even if the newest cloud is dense
+  EXPECT_EQ(output.width, 2u);
+  EXPECT_FALSE(output.is_dense);
+}
+
 int main(int argc, char ** argv)
 {
   testing::InitGoogleTest(&argc, argv);
