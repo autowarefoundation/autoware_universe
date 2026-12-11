@@ -23093,19 +23093,19 @@
 </thead>
 <tbody>
 <tr>
-<td><code>~/input/mrm/emergency_stop/operate</code></td>
-<td><code>tier4_system_msgs::srv::OperateMrm</code></td>
-<td>MRM execution order</td>
-</tr>
-<tr>
 <td><code>~/input/control/control_cmd</code></td>
 <td><code>autoware_control_msgs::msg::Control</code></td>
 <td>Control command output from the last node of the control component. Used for the initial value of the emergency stop command.</td>
 </tr>
 <tr>
-<td></td>
-<td></td>
-<td></td>
+<td><code>~/input/driving_mode_request</code></td>
+<td><code>tier4_system_msgs::msg::DrivingModeRequest</code></td>
+<td>Requested driving mode. The MRM operates while the requested mode matches its own mode ID.</td>
+</tr>
+<tr>
+<td><code>~/input/driving_mode_info</code></td>
+<td><code>tier4_system_msgs::msg::DrivingModeInfo</code></td>
+<td>Driving mode list. Used to look up the mode ID of <code>emergency_stop</code>.</td>
 </tr>
 </tbody>
 </table>
@@ -23120,14 +23120,19 @@
 </thead>
 <tbody>
 <tr>
-<td><code>~/output/mrm/emergency_stop/status</code></td>
-<td><code>tier4_system_msgs::msg::MrmBehaviorStatus</code></td>
-<td>MRM execution status</td>
-</tr>
-<tr>
 <td><code>~/output/mrm/emergency_stop/control_cmd</code></td>
 <td><code>autoware_control_msgs::msg::Control</code></td>
 <td>Emergency stop command</td>
+</tr>
+<tr>
+<td><code>~/output/driving_mode_active</code></td>
+<td><code>tier4_system_msgs::msg::DrivingModeFlag</code></td>
+<td>Whether the MRM is operating</td>
+</tr>
+<tr>
+<td><code>~/output/mrm_state</code></td>
+<td><code>tier4_system_msgs::msg::DrivingModeMrmState</code></td>
+<td>MRM state (<code>NORMAL</code> or <code>OPERATING</code>)</td>
 </tr>
 </tbody>
 </table>
