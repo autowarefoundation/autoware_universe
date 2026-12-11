@@ -48,6 +48,8 @@
 
 #include "autoware/pointcloud_preprocessor/downsample_filter/random_downsample_filter_node.hpp"
 
+#include "autoware/pointcloud_preprocessor/utility/point_cloud.hpp"
+
 #include <vector>
 
 namespace autoware::pointcloud_preprocessor
@@ -74,17 +76,14 @@ void RandomDownsampleFilterComponent::filter(
     RCLCPP_WARN(get_logger(), "Indices are not supported and will be ignored");
   }
   pcl::PointCloud<pcl::PointXYZ>::Ptr pcl_input(new pcl::PointCloud<pcl::PointXYZ>);
-  pcl::PointCloud<pcl::PointXYZ>::Ptr pcl_output(new pcl::PointCloud<pcl::PointXYZ>);
   pcl::fromROSMsg(*input, *pcl_input);
-  pcl_output->points.reserve(pcl_input->points.size());
   pcl::RandomSample<pcl::PointXYZ> filter;
   filter.setInputCloud(pcl_input);
-  // filter.setSaveLeafLayout(true);
   filter.setSample(sample_num_);
-  filter.filter(*pcl_output);
+  pcl::Indices kept_indices;
+  filter.filter(kept_indices);
 
-  pcl::toROSMsg(*pcl_output, output);
-  output.header = input->header;
+  utils::copy_points(*input, kept_indices, output);
 }
 
 rcl_interfaces::msg::SetParametersResult RandomDownsampleFilterComponent::param_callback(

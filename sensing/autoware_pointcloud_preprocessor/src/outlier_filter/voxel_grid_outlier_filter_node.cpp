@@ -14,6 +14,8 @@
 
 #include "autoware/pointcloud_preprocessor/outlier_filter/voxel_grid_outlier_filter_node.hpp"
 
+#include "autoware/pointcloud_preprocessor/utility/point_cloud.hpp"
+
 #include <pcl/kdtree/kdtree_flann.h>
 #include <pcl/search/kdtree.h>
 #include <pcl/segmentation/segment_differences.h>
@@ -47,7 +49,6 @@ void VoxelGridOutlierFilterComponent::filter(
   }
   pcl::PointCloud<pcl::PointXYZ>::Ptr pcl_input(new pcl::PointCloud<pcl::PointXYZ>);
   pcl::PointCloud<pcl::PointXYZ>::Ptr pcl_voxelized_input(new pcl::PointCloud<pcl::PointXYZ>);
-  pcl::PointCloud<pcl::PointXYZ>::Ptr pcl_output(new pcl::PointCloud<pcl::PointXYZ>);
   pcl::fromROSMsg(*input, *pcl_input);
   pcl_voxelized_input->points.reserve(pcl_input->points.size());
   voxel_filter.setInputCloud(pcl_input);
@@ -56,17 +57,25 @@ void VoxelGridOutlierFilterComponent::filter(
   voxel_filter.setMinimumPointsNumberPerVoxel(voxel_points_threshold_);
   voxel_filter.filter(*pcl_voxelized_input);
 
-  pcl_output->points.reserve(pcl_input->points.size());
+  pcl::Indices kept_indices;
+  kept_indices.reserve(pcl_input->points.size());
+  // cSpell:ignore Warray
+  // With -O3, GCC reports a false -Warray-bounds when getCentroidIndexAt() loads the 12-byte
+  // Vector3i from getGridCoordinates() into a 16-byte SIMD register. Silence it here instead of
+  // defining EIGEN_DONT_VECTORIZE, which changes the layout of pcl::VoxelGrid and so breaks the
+  // calls into the precompiled PCL library.
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Warray-bounds"
   for (size_t i = 0; i < pcl_input->points.size(); ++i) {
     const int index = voxel_filter.getCentroidIndexAt(voxel_filter.getGridCoordinates(
       pcl_input->points.at(i).x, pcl_input->points.at(i).y, pcl_input->points.at(i).z));
     if (index != -1) {  // not empty voxel
-      pcl_output->points.push_back(pcl_input->points.at(i));
+      kept_indices.push_back(static_cast<pcl::index_t>(i));
     }
   }
+#pragma GCC diagnostic pop
 
-  pcl::toROSMsg(*pcl_output, output);
-  output.header = input->header;
+  utils::copy_points(*input, kept_indices, output);
 }
 
 rcl_interfaces::msg::SetParametersResult VoxelGridOutlierFilterComponent::param_callback(

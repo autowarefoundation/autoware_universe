@@ -51,6 +51,9 @@
 
 #include "autoware/pointcloud_preprocessor/downsample_filter/approximate_downsample_filter_node.hpp"
 
+#include "autoware/pointcloud_preprocessor/utility/point_cloud.hpp"
+
+#include <pcl/common/io.h>
 #include <pcl/kdtree/kdtree_flann.h>
 #include <pcl/search/kdtree.h>
 #include <pcl/segmentation/segment_differences.h>
@@ -81,17 +84,27 @@ void ApproximateDownsampleFilterComponent::filter(
   if (indices) {
     RCLCPP_WARN(get_logger(), "Indices are not supported and will be ignored");
   }
-  pcl::PointCloud<pcl::PointXYZ>::Ptr pcl_input(new pcl::PointCloud<pcl::PointXYZ>);
-  pcl::PointCloud<pcl::PointXYZ>::Ptr pcl_output(new pcl::PointCloud<pcl::PointXYZ>);
-  pcl::fromROSMsg(*input, *pcl_input);
-  pcl_output->points.reserve(pcl_input->points.size());
-  pcl::VoxelGridNearestCentroid<pcl::PointXYZ> filter;
+  pcl::PointCloud<pcl::PointXYZ> xyz_input;
+  pcl::fromROSMsg(*input, xyz_input);
+
+  // The filter outputs points, not indices, so each point carries its index in its label.
+  pcl::PointCloud<pcl::PointXYZL>::Ptr pcl_input(new pcl::PointCloud<pcl::PointXYZL>);
+  pcl::copyPointCloud(xyz_input, *pcl_input);
+  for (size_t i = 0; i < pcl_input->points.size(); ++i) {
+    pcl_input->points[i].label = static_cast<std::uint32_t>(i);
+  }
+
+  pcl::PointCloud<pcl::PointXYZL> pcl_output;
+  pcl::VoxelGridNearestCentroid<pcl::PointXYZL> filter;
   filter.setInputCloud(pcl_input);
   filter.setLeafSize(voxel_size_x_, voxel_size_y_, voxel_size_z_);
-  filter.filter(*pcl_output);
+  filter.filter(pcl_output);
 
-  pcl::toROSMsg(*pcl_output, output);
-  output.header = input->header;
+  pcl::Indices kept_indices;
+  for (const auto & p : pcl_output.points) {
+    kept_indices.push_back(static_cast<pcl::index_t>(p.label));
+  }
+  utils::copy_points(*input, kept_indices, output);
 }
 
 rcl_interfaces::msg::SetParametersResult ApproximateDownsampleFilterComponent::param_callback(

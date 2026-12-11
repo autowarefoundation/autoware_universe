@@ -14,6 +14,8 @@
 
 #include "autoware/pointcloud_preprocessor/utility/geometry.hpp"
 
+#include "autoware/pointcloud_preprocessor/utility/point_cloud.hpp"
+
 #include <vector>
 
 namespace autoware::pointcloud_preprocessor::utils
@@ -48,27 +50,22 @@ void remove_polygon_cgal_from_cloud(
   const sensor_msgs::msg::PointCloud2 & cloud_in, const PolygonCgal & polyline_polygon,
   sensor_msgs::msg::PointCloud2 & cloud_out, const std::optional<float> & max_z)
 {
-  pcl::PointCloud<pcl::PointXYZ> pcl_output;
-
+  pcl::Indices kept_indices;
+  pcl::index_t index = 0;
   for (sensor_msgs::PointCloud2ConstIterator<float> iter_x(cloud_in, "x"), iter_y(cloud_in, "y"),
        iter_z(cloud_in, "z");
-       iter_x != iter_x.end(); ++iter_x, ++iter_y, ++iter_z) {
+       iter_x != iter_x.end(); ++iter_x, ++iter_y, ++iter_z, ++index) {
     const bool within_max_z = max_z ? *iter_z <= *max_z : true;
     const bool within_polygon = CGAL::bounded_side_2(
                                   polyline_polygon.begin(), polyline_polygon.end(),
                                   PointCgal(*iter_x, *iter_y), K()) == CGAL::ON_BOUNDED_SIDE;
     // remove points within the polygon and max_z
     if (!(within_max_z && within_polygon)) {
-      pcl::PointXYZ p;
-      p.x = *iter_x;
-      p.y = *iter_y;
-      p.z = *iter_z;
-      pcl_output.emplace_back(p);
+      kept_indices.push_back(index);
     }
   }
 
-  pcl::toROSMsg(pcl_output, cloud_out);
-  cloud_out.header = cloud_in.header;
+  copy_points(cloud_in, kept_indices, cloud_out);
 }
 
 void remove_polygon_cgal_from_cloud(
@@ -100,10 +97,11 @@ void remove_polygon_cgal_from_cloud(
     return;
   }
 
-  pcl::PointCloud<pcl::PointXYZ> filtered_cloud;
+  pcl::Indices kept_indices;
+  pcl::index_t index = 0;
   for (sensor_msgs::PointCloud2ConstIterator<float> iter_x(cloud_in, "x"), iter_y(cloud_in, "y"),
        iter_z(cloud_in, "z");
-       iter_x != iter_x.end(); ++iter_x, ++iter_y, ++iter_z) {
+       iter_x != iter_x.end(); ++iter_x, ++iter_y, ++iter_z, ++index) {
     const bool within_max_z = max_z ? *iter_z <= *max_z : true;
     const pcl::PointXYZ p(*iter_x, *iter_y, *iter_z);
     const bool within_polygon = point_within_cgal_polys(p, polyline_polygons);
@@ -111,11 +109,10 @@ void remove_polygon_cgal_from_cloud(
     if (within_max_z && within_polygon) {
       continue;
     }
-    filtered_cloud.emplace_back(p);
+    kept_indices.push_back(index);
   }
 
-  pcl::toROSMsg(filtered_cloud, cloud_out);
-  cloud_out.header = cloud_in.header;
+  copy_points(cloud_in, kept_indices, cloud_out);
 }
 
 void remove_polygon_cgal_from_cloud(

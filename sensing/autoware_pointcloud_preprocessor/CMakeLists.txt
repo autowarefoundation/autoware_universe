@@ -190,6 +190,7 @@ ament_auto_add_library(pointcloud_preprocessor_filter SHARED
   src/polygon_remover/polygon_remover.cpp
   src/vector_map_filter/vector_map_inside_area_filter_node.cpp
   src/utility/geometry.cpp
+  src/utility/point_cloud.cpp
   src/pointcloud_densifier/pointcloud_densifier_node.cpp
   src/pointcloud_densifier/occupancy_grid.cpp
 )
@@ -514,6 +515,11 @@ if(BUILD_TESTING)
       test/blockage_diag/test_blockage_diag_node.cpp
     )
     target_link_libraries(test_blockage_diag_node pointcloud_preprocessor_filter)
+
+    ament_add_gtest(test_keep_input_fields
+      test/test_keep_input_fields.cpp
+    )
+    target_link_libraries(test_keep_input_fields pointcloud_preprocessor_filter)
   endif()
 
   ament_add_gtest(test_pointcloud2_to_depth_image
