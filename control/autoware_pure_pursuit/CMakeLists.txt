@@ -40,6 +40,6 @@ if(BUILD_TESTING)
   ament_target_dependencies(${TEST_LATERAL_CONTROLLER_EXE} ament_index_cpp)
 endif()
 
-ament_auto_package(INSTALL_TO_SHARE
+autoware_ament_auto_package(EXPORT_LIBRARY_TARGETS INSTALL_TO_SHARE
   config
 )

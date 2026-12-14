@@ -105,7 +105,7 @@ if(TRT_AVAIL AND CUDA_AVAIL)
 
   target_include_directories(${PROJECT_NAME}_gpu_preprocess PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include/${PROJECT_NAME}>
+    $<INSTALL_INTERFACE:include>
   )
 
   target_link_libraries(${PROJECT_NAME}
@@ -113,10 +113,7 @@ if(TRT_AVAIL AND CUDA_AVAIL)
     ${PROJECT_NAME}_gpu_preprocess
   )
 
-  install(
-    TARGETS ${PROJECT_NAME}_gpu_preprocess
-    LIBRARY DESTINATION lib
-  )
+  list(APPEND ${PROJECT_NAME}_TARGETS ${PROJECT_NAME}_gpu_preprocess)
 else()
   target_link_libraries(${PROJECT_NAME}
     ${autoware_tensorrt_common_LIBRARIES}
@@ -207,7 +204,7 @@ if(BUILD_TESTING)
   endif()
 endif()
 
-autoware_ament_auto_package(INSTALL_TO_SHARE
+autoware_ament_auto_package(EXPORT_LIBRARY_TARGETS INSTALL_TO_SHARE
   launch
   config
 )

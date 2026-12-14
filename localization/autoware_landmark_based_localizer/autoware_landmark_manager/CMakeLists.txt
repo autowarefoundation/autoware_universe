@@ -16,6 +16,7 @@ ament_auto_add_library(landmark_manager SHARED
   src/landmark_manager.cpp
 )
 
-ament_auto_package(
+autoware_ament_auto_package(
+  EXPORT_LIBRARY_TARGETS
   INSTALL_TO_SHARE
 )

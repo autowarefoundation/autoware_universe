@@ -73,7 +73,7 @@ if(BUILD_TESTING AND NOT "$ENV{ENABLE_AGNOCAST}" STREQUAL "1")
   set_tests_properties(test_autoware_planning_validator PROPERTIES TIMEOUT 120)
 endif()
 
-ament_auto_package(INSTALL_TO_SHARE
+autoware_ament_auto_package(EXPORT_LIBRARY_TARGETS INSTALL_TO_SHARE
   config
   launch
 )

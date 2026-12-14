@@ -14,4 +14,4 @@ if(BUILD_TESTING)
   target_link_libraries(test_fake_test_node ${PROJECT_NAME})
 endif()
 
-ament_auto_package()
+autoware_ament_auto_package(EXPORT_LIBRARY_TARGETS)

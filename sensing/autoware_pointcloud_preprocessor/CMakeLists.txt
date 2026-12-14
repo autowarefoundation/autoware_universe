@@ -426,7 +426,7 @@ install(TARGETS _concatenate_pointclouds_pybind _distortion_corrector_pybind
 )
 ament_python_install_package(${PROJECT_NAME} PACKAGE_DIR python/${PROJECT_NAME})
 
-ament_auto_package(INSTALL_TO_SHARE
+autoware_ament_auto_package(EXPORT_LIBRARY_TARGETS INSTALL_TO_SHARE
   launch
   config
 )

@@ -45,4 +45,4 @@ if(BUILD_TESTING)
   target_include_directories(test_diag_logic PRIVATE src)
 endif()
 
-ament_auto_package(INSTALL_TO_SHARE launch config schema)
+autoware_ament_auto_package(EXPORT_LIBRARY_TARGETS INSTALL_TO_SHARE launch config schema)

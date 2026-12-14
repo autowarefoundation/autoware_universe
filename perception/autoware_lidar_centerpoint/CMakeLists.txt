@@ -130,15 +130,12 @@ if(TRT_AVAIL AND CUDA_AVAIL)
 
   ament_export_dependencies(ament_cmake_python)
 
-  ament_auto_package(
+  list(APPEND ${PROJECT_NAME}_TARGETS ${PROJECT_NAME}_cuda_lib)
+  autoware_ament_auto_package(
+    EXPORT_LIBRARY_TARGETS
     INSTALL_TO_SHARE
       launch
       config
-  )
-
-  install(
-    TARGETS ${PROJECT_NAME}_cuda_lib
-    DESTINATION lib
   )
 
   if(BUILD_TESTING)
