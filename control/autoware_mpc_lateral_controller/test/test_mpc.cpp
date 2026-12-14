@@ -171,6 +171,16 @@ protected:
     mpc.setReferenceTrajectory(dummy_straight_trajectory, trajectory_param, current_kinematics);
   }
 
+  void initializeRightTurnMPC(MPC & mpc)
+  {
+    mpc.setVehicleModel(
+      std::make_shared<KinematicsBicycleModel>(wheelbase, steer_limit, steer_tau));
+    mpc.setQPSolver(std::make_shared<QPSolverEigenLeastSquareLLT>());
+    initializeMPC(mpc);
+    const auto odom = makeOdometry(dummy_right_turn_trajectory.points.front().pose, 0.0);
+    mpc.setReferenceTrajectory(dummy_right_turn_trajectory, trajectory_param, odom);
+  }
+
   void SetUp() override
   {
     rclcpp::init(0, nullptr);
@@ -215,8 +225,12 @@ TEST_F(MPCTest, RejectsInvalidDelayAndPeriodBeforeUpdatingHistory)
   param.input_delay = 3 * ctrl_period;
   mpc.setParameters(param);
 
-  param.input_delay = -ctrl_period;
-  EXPECT_THROW(mpc.setParameters(param), std::invalid_argument);
+  for (const double delay :
+       {-ctrl_period, std::numeric_limits<double>::quiet_NaN(),
+        std::numeric_limits<double>::max()}) {
+    param.input_delay = delay;
+    EXPECT_THROW(mpc.setParameters(param), std::invalid_argument);
+  }
   param.input_delay = 0.0;
   mpc.m_ctrl_period = std::numeric_limits<double>::infinity();
   EXPECT_THROW(mpc.setParameters(param), std::invalid_argument);
@@ -260,20 +274,9 @@ TEST_F(MPCTest, InitializeAndCalculateRightTurn)
   EXPECT_FALSE(mpc->hasVehicleModel());
   EXPECT_FALSE(mpc->hasQPSolver());
 
-  std::shared_ptr<VehicleModelInterface> vehicle_model_ptr =
-    std::make_shared<KinematicsBicycleModel>(wheelbase, steer_limit, steer_tau);
-  mpc->setVehicleModel(vehicle_model_ptr);
+  initializeRightTurnMPC(*mpc);
   ASSERT_TRUE(mpc->hasVehicleModel());
-
-  std::shared_ptr<QPSolverInterface> qpsolver_ptr = std::make_shared<QPSolverEigenLeastSquareLLT>();
-  mpc->setQPSolver(qpsolver_ptr);
   ASSERT_TRUE(mpc->hasQPSolver());
-
-  // Init parameters and reference trajectory
-  initializeMPC(*mpc);
-  const auto current_kinematics =
-    makeOdometry(dummy_right_turn_trajectory.points.front().pose, 0.0);
-  mpc->setReferenceTrajectory(dummy_right_turn_trajectory, trajectory_param, current_kinematics);
 
   // Calculate MPC
   const auto odom = makeOdometry(pose_zero, default_velocity);
@@ -284,12 +287,21 @@ TEST_F(MPCTest, InitializeAndCalculateRightTurn)
   EXPECT_EQ(mpc_result.ctrl_cmd_horizon.controls.size(), param.prediction_horizon);
   EXPECT_LT(mpc_result.ctrl_cmd_horizon.controls.front().steering_tire_angle, 0.0f);
   EXPECT_LT(mpc_result.ctrl_cmd_horizon.controls.front().steering_tire_rotation_rate, 0.0f);
+}
 
-  // The zero-delay buffer is empty, but the last issued command is still available.
-  ASSERT_TRUE(mpc->m_input_buffer.empty());
+TEST_F(MPCTest, EnablingDelayUsesTheLatestCommandFromZeroDelayOperation)
+{
+  MPC mpc{};
+  initializeRightTurnMPC(mpc);
+  const auto odom = makeOdometry(pose_zero, default_velocity);
+  const auto result = mpc.calculateMPC(neutral_steer, odom, odom.header.stamp);
+  ASSERT_TRUE(result.result);
+  ASSERT_LT(result.ctrl_cmd.steering_tire_angle, 0.0f);
+  ASSERT_TRUE(mpc.m_input_buffer.empty());
+
   param.input_delay = 2 * ctrl_period;
-  mpc->setParameters(param);
-  EXPECT_EQ(mpc->m_input_buffer, std::deque<double>(2, mpc_result.ctrl_cmd.steering_tire_angle));
+  mpc.setParameters(param);
+  EXPECT_EQ(mpc.m_input_buffer, std::deque<double>(2, result.ctrl_cmd.steering_tire_angle));
 }
 
 TEST_F(MPCTest, OsqpCalculate)

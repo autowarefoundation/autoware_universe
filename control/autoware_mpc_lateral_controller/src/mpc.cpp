@@ -25,6 +25,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <deque>
 #include <iostream>
 #include <limits>
 #include <stdexcept>
@@ -150,39 +151,47 @@ void setHeader(
   }
 }
 
+size_t delaySampleCount(const double delay, const double period, const size_t max_size)
+{
+  if (!std::isfinite(period) || period <= 0.0) {
+    throw std::invalid_argument("MPC control period must be positive and finite");
+  }
+  if (!std::isfinite(delay) || delay < 0.0) {
+    throw std::invalid_argument("Invalid MPC input delay");
+  }
+
+  const double steps = std::round(delay / period);
+  if (steps >= static_cast<double>(max_size)) {
+    throw std::invalid_argument("MPC input delay exceeds the buffer capacity");
+  }
+  return static_cast<size_t>(steps);
+}
+
+void resizeInputBuffer(std::deque<double> & buffer, const size_t count, const double last_command)
+{
+  while (buffer.size() > count) {
+    buffer.pop_front();
+  }
+  if (buffer.size() < count) {
+    // Hold the oldest command over missing cycles. At zero delay only the last command is known.
+    const double oldest = buffer.empty() ? last_command : buffer.front();
+    buffer.insert(buffer.begin(), count - buffer.size(), oldest);
+  }
+}
+
 }  // namespace
 
 void MPC::setParameters(const MPCParam & param)
 {
-  if (!std::isfinite(m_ctrl_period) || m_ctrl_period <= 0.0) {
-    throw std::invalid_argument("MPC control period must be positive and finite");
-  }
-  const double steps = std::round(param.input_delay / m_ctrl_period);
-  if (
-    param.input_delay < 0.0 || !std::isfinite(steps) ||
-    steps >= static_cast<double>(m_input_buffer.max_size())) {
-    throw std::invalid_argument("Invalid MPC input delay");
-  }
-
-  const auto count = static_cast<size_t>(steps);
+  const auto count = delaySampleCount(param.input_delay, m_ctrl_period, m_input_buffer.max_size());
   m_param = param;
-  m_param.input_delay = steps * m_ctrl_period;
+  m_param.input_delay = static_cast<double>(count) * m_ctrl_period;
   if (m_steering_predictor) {
     m_steering_predictor->updateModel(m_param.steer_tau, m_param.input_delay);
   } else {
     initializeSteeringPredictor();
   }
-
-  // Keep the newest commands. Approximate missing earlier cycles by holding the
-  // oldest available command, or the last one issued when coming from zero delay.
-  while (m_input_buffer.size() > count) {
-    m_input_buffer.pop_front();
-  }
-  if (m_input_buffer.size() < count) {
-    const double oldest =
-      m_input_buffer.empty() ? m_steering_predictor->lastSteerCmd() : m_input_buffer.front();
-    m_input_buffer.insert(m_input_buffer.begin(), count - m_input_buffer.size(), oldest);
-  }
+  resizeInputBuffer(m_input_buffer, count, m_steering_predictor->lastSteerCmd());
 }
 
 MpcResult MPC::calculateMPC(
