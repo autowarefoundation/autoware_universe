@@ -20,6 +20,6 @@ ament_auto_add_library(autoware_pcl_extensions SHARED
   src/voxel_grid_nearest_centroid.cpp
 )
 
-target_link_libraries(autoware_pcl_extensions ${PCL_LIBRARIES})
+target_link_libraries(autoware_pcl_extensions pcl_common pcl_kdtree)
 
-autoware_ament_auto_package(EXPORT_LIBRARY_TARGETS)
+autoware_ament_auto_package(EXPORT_LIBRARY_TARGETS CONFIG_EXTRAS cmake/find_pcl.cmake)

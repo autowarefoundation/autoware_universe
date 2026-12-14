@@ -191,8 +191,6 @@ if(BUILD_TESTING)
   endif()
 endif()
 
-autoware_ament_auto_package(EXPORT_LIBRARY_TARGETS INSTALL_TO_SHARE
-  launch
-  config
-  test/test_data
-)
+install(DIRECTORY test/test_data DESTINATION share/${PROJECT_NAME})
+
+autoware_ament_auto_package(EXPORT_LIBRARY_TARGETS INSTALL_TO_SHARE launch config)

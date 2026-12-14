@@ -11,6 +11,7 @@ ament_auto_add_library(${PROJECT_NAME} SHARED
 )
 
 find_package(OpenCV REQUIRED)
+target_include_directories(${PROJECT_NAME} SYSTEM PUBLIC ${OpenCV_INCLUDE_DIRS})
 target_link_libraries(${PROJECT_NAME}
   ${OpenCV_LIBS}
 )
