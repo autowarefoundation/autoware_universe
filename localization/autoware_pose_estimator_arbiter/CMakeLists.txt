@@ -36,8 +36,13 @@ if(BUILD_TESTING)
     string(REGEX REPLACE ".cpp" "" test_name ${filename})
     ament_add_gmock(${test_name} ${filepath})
     target_include_directories(${test_name} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
-    target_link_libraries(${test_name} fmt)
-    ament_target_dependencies(${test_name} ${${PROJECT_NAME}_FOUND_BUILD_DEPENDS})
+    target_link_libraries(${test_name}
+      fmt
+      ${autoware_adapi_v1_msgs_TARGETS}
+      ${autoware_map_msgs_TARGETS}
+      ${geometry_msgs_TARGETS}
+      ${sensor_msgs_TARGETS}
+    )
   endfunction()
 
   add_testcase(test/test_shared_data.cpp)

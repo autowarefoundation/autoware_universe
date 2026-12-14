@@ -18,7 +18,6 @@ function(add_testcase filepath)
   ament_add_gtest(${test_name} ${filepath})
   target_link_libraries("${test_name}" autoware_pose_estimator_arbiter example_rule)
   target_include_directories(${test_name} PUBLIC src)
-  ament_target_dependencies(${test_name} ${${PROJECT_NAME}_FOUND_BUILD_DEPENDS})
 endfunction()
 
 # ==============================

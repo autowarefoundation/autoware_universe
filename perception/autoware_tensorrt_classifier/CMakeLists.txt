@@ -11,7 +11,7 @@ add_compile_options(-Wno-deprecated-declarations)
 
 find_package(CUDA)
 find_package(TENSORRT)
-find_package(OpenCV REQUIRED)
+find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs)
 
 if(NOT (${CUDA_FOUND} AND ${TENSORRT_FOUND}))
   message(WARNING "cuda, tensorrt libraries are not found")
@@ -22,10 +22,8 @@ ament_auto_add_library(${PROJECT_NAME} SHARED
   src/tensorrt_classifier.cpp
 )
 
-ament_target_dependencies(${PROJECT_NAME}
-  rclcpp
-  OpenCV
-)
+target_include_directories(${PROJECT_NAME} SYSTEM PUBLIC ${OpenCV_INCLUDE_DIRS})
+target_link_libraries(${PROJECT_NAME} opencv_core opencv_imgproc opencv_imgcodecs)
 
   list(APPEND CUDA_NVCC_FLAGS "-gencode arch=compute_75,code=sm_75")
   list(APPEND CUDA_NVCC_FLAGS "-gencode arch=compute_86,code=sm_86")

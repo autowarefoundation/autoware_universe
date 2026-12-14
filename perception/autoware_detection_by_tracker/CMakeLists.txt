@@ -33,10 +33,6 @@ target_include_directories(${PROJECT_NAME} PRIVATE
   ${autoware_agnocast_wrapper_INCLUDE_DIRS}
 )
 
-ament_target_dependencies(${PROJECT_NAME}
-  autoware_agnocast_wrapper
-)
-
 target_link_libraries(${PROJECT_NAME}
   Eigen3::Eigen
   ${PCL_LIBRARIES}

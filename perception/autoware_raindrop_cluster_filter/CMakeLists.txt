@@ -19,10 +19,6 @@ target_include_directories(low_intensity_cluster_filter PRIVATE
   ${autoware_agnocast_wrapper_INCLUDE_DIRS}
 )
 
-ament_target_dependencies(low_intensity_cluster_filter
-  autoware_agnocast_wrapper
-)
-
 autoware_agnocast_wrapper_setup(low_intensity_cluster_filter)
 
 autoware_agnocast_wrapper_register_node(low_intensity_cluster_filter

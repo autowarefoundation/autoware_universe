@@ -172,23 +172,12 @@ rclcpp_components_register_node(cuda_pointcloud_preprocessor
 # Tests (registered here, after the library target exists)
 if(BUILD_TESTING)
   find_package(ament_cmake_gtest REQUIRED)
-  ament_add_gtest(test_cuda_combine_cloud_handler
+  ament_auto_add_gtest(test_cuda_combine_cloud_handler
     test/cuda_concatenate_data/test_cuda_combine_cloud_handler.cpp)
-  ament_target_dependencies(test_cuda_combine_cloud_handler
-    autoware_cuda_utils
-    autoware_pointcloud_preprocessor
-    autoware_point_types
-    autoware_sensing_msgs
-    autoware_utils
-    builtin_interfaces
-    cuda_blackboard
-    geometry_msgs
-    nav_msgs
-    rclcpp
-    sensor_msgs
-    tf2
-  )
   target_link_libraries(test_cuda_combine_cloud_handler
+    ${builtin_interfaces_TARGETS}
+    ${geometry_msgs_TARGETS}
+    ${nav_msgs_TARGETS}
     cuda_pointcloud_preprocessor_lib
     ${CUDA_LIBRARIES}
   )
