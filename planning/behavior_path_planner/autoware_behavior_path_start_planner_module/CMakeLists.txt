@@ -39,7 +39,7 @@ if(BUILD_TESTING)
   # Check if EXPORT_TEST_PLOT_FIGURE is set
   option(EXPORT_TEST_PLOT_FIGURE "Enable plotting in tests" OFF)
 
-  ament_target_dependencies(start_planner_test_helper autoware_pyplot)
+  target_link_libraries(start_planner_test_helper ${autoware_pyplot_TARGETS})
 
   file(GLOB_RECURSE TEST_SOURCES test/*.cpp)
   ament_add_ros_isolated_gtest(test_${PROJECT_NAME}

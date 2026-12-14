@@ -36,9 +36,7 @@ if(BUILD_TESTING)
     )
     target_link_libraries(test_trajectory_concatenator_wrapper
       ${PROJECT_NAME}
-    )
-    ament_target_dependencies(test_trajectory_concatenator_wrapper
-      autoware_agnocast_wrapper
+      ${autoware_agnocast_wrapper_TARGETS}
     )
   endif()
 endif()

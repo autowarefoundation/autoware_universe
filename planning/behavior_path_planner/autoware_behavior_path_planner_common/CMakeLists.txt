@@ -39,11 +39,8 @@ if(BUILD_TESTING)
   )
 
   target_link_libraries(test_${PROJECT_NAME}_utilities
-  ${PROJECT_NAME}
-  )
-
-  ament_target_dependencies(test_${PROJECT_NAME}_utilities
-    autoware_test_utils
+    ${PROJECT_NAME}
+    ${autoware_test_utils_TARGETS}
   )
 
   ament_add_ros_isolated_gmock(test_${PROJECT_NAME}_drivable_area_expansion
@@ -54,10 +51,7 @@ if(BUILD_TESTING)
 
   target_link_libraries(test_${PROJECT_NAME}_drivable_area_expansion
     ${PROJECT_NAME}
-  )
-
-  ament_target_dependencies(test_${PROJECT_NAME}_drivable_area_expansion
-    autoware_test_utils
+    ${autoware_test_utils_TARGETS}
   )
 
   ament_add_ros_isolated_gmock(test_${PROJECT_NAME}_occupancy_grid_based_collision_detector
@@ -66,10 +60,7 @@ if(BUILD_TESTING)
 
   target_link_libraries(test_${PROJECT_NAME}_occupancy_grid_based_collision_detector
     ${PROJECT_NAME}
-  )
-
-  ament_target_dependencies(test_${PROJECT_NAME}_occupancy_grid_based_collision_detector
-    autoware_test_utils
+    ${autoware_test_utils_TARGETS}
   )
 
   ament_add_ros_isolated_gmock(test_${PROJECT_NAME}_safety_check
@@ -79,10 +70,7 @@ if(BUILD_TESTING)
 
   target_link_libraries(test_${PROJECT_NAME}_safety_check
     ${PROJECT_NAME}
-  )
-
-  ament_target_dependencies(test_${PROJECT_NAME}_safety_check
-    autoware_test_utils
+    ${autoware_test_utils_TARGETS}
   )
 
   ament_add_ros_isolated_gmock(test_${PROJECT_NAME}_parking_departure
@@ -91,10 +79,7 @@ if(BUILD_TESTING)
 
   target_link_libraries(test_${PROJECT_NAME}_parking_departure
     ${PROJECT_NAME}
-  )
-
-  ament_target_dependencies(test_${PROJECT_NAME}_parking_departure
-    autoware_test_utils
+    ${autoware_test_utils_TARGETS}
   )
 
   ament_add_ros_isolated_gmock(test_${PROJECT_NAME}_path_shifter
@@ -103,10 +88,7 @@ if(BUILD_TESTING)
 
   target_link_libraries(test_${PROJECT_NAME}_path_shifter
     ${PROJECT_NAME}
-  )
-
-  ament_target_dependencies(test_${PROJECT_NAME}_path_shifter
-    autoware_test_utils
+    ${autoware_test_utils_TARGETS}
   )
 
   ament_add_ros_isolated_gmock(test_${PROJECT_NAME}_turn_signal

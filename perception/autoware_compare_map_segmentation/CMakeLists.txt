@@ -40,28 +40,53 @@ target_link_libraries(${PROJECT_NAME}
   ${PCL_LIBRARIES}
 )
 
-ament_target_dependencies(${PROJECT_NAME}
-  autoware_qos_utils
-  grid_map_pcl
-  grid_map_ros
-  pcl_conversions
-  rclcpp
-  rclcpp_components
-  sensor_msgs
-  autoware_utils
-  autoware_internal_debug_msgs
-  autoware_map_msgs
-  autoware_lanelet2_utils
-  geometry_msgs
-  lanelet2_core
-  lanelet2_projection
-  lanelet2_routing
-  nav_msgs
-  std_msgs
-  tf2
-  tf2_ros
-  tf2_sensor_msgs
-  visualization_msgs
+if(pcl_conversions_TARGETS)
+  set(pcl_conversions_deps ${pcl_conversions_TARGETS})
+else()
+  ament_libraries_deduplicate(pcl_conversions_deps ${pcl_conversions_LIBRARIES})
+endif()
+if(tf2_sensor_msgs_TARGETS)
+  set(tf2_sensor_msgs_deps ${tf2_sensor_msgs_TARGETS})
+else()
+  ament_libraries_deduplicate(tf2_sensor_msgs_deps ${tf2_sensor_msgs_LIBRARIES})
+endif()
+
+ament_libraries_deduplicate(map_libraries
+  ${autoware_qos_utils_LIBRARIES}
+  ${grid_map_pcl_LIBRARIES}
+  ${grid_map_ros_LIBRARIES}
+  ${autoware_utils_LIBRARIES}
+  ${lanelet2_core_LIBRARIES}
+  ${lanelet2_projection_LIBRARIES}
+  ${lanelet2_routing_LIBRARIES}
+)
+target_include_directories(${PROJECT_NAME} PUBLIC
+  ${autoware_qos_utils_INCLUDE_DIRS}
+  ${grid_map_pcl_INCLUDE_DIRS}
+  ${grid_map_ros_INCLUDE_DIRS}
+  ${autoware_utils_INCLUDE_DIRS}
+  ${lanelet2_core_INCLUDE_DIRS}
+  ${lanelet2_projection_INCLUDE_DIRS}
+  ${lanelet2_routing_INCLUDE_DIRS}
+  ${pcl_conversions_INCLUDE_DIRS}
+  ${tf2_sensor_msgs_INCLUDE_DIRS}
+)
+target_link_libraries(${PROJECT_NAME}
+  ${rclcpp_TARGETS}
+  ${rclcpp_components_TARGETS}
+  ${sensor_msgs_TARGETS}
+  ${autoware_internal_debug_msgs_TARGETS}
+  ${autoware_map_msgs_TARGETS}
+  ${autoware_lanelet2_utils_TARGETS}
+  ${geometry_msgs_TARGETS}
+  ${nav_msgs_TARGETS}
+  ${std_msgs_TARGETS}
+  ${tf2_TARGETS}
+  ${tf2_ros_TARGETS}
+  ${visualization_msgs_TARGETS}
+  ${pcl_conversions_deps}
+  ${tf2_sensor_msgs_deps}
+  ${map_libraries}
 )
 
 if(OPENMP_FOUND)

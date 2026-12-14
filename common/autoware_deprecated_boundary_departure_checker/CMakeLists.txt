@@ -55,7 +55,7 @@ if(BUILD_TESTING)
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/src>
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/test>
   )
-  ament_target_dependencies(test_${PROJECT_NAME} autoware_pyplot)
+  target_link_libraries(test_${PROJECT_NAME} ${autoware_pyplot_TARGETS})
   target_compile_definitions(test_${PROJECT_NAME} PRIVATE
     TEST_PACKAGE_NAME="${PROJECT_NAME}"
   )

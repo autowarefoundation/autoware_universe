@@ -42,12 +42,10 @@ if(BUILD_TESTING)
     test/src/test_vehicle_cmd_filter.cpp
     test/src/test_filter_in_vehicle_cmd_gate_node.cpp
   )
-  ament_target_dependencies(test_vehicle_cmd_gate
-    rclcpp
-    tier4_control_msgs
-    ament_index_cpp
-  )
   target_link_libraries(test_vehicle_cmd_gate
+    ${rclcpp_TARGETS}
+    ${tier4_control_msgs_TARGETS}
+    ${ament_index_cpp_TARGETS}
     vehicle_cmd_gate_node
   )
 endif()

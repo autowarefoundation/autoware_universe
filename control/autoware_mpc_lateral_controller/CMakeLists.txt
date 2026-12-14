@@ -39,8 +39,10 @@ if(BUILD_TESTING)
   # A coverage build makes one cycle about 27 times slower, from 6 ms to 160 ms, so the whole
   # executable runs for around 75 seconds and passes the sixty second default.
   ament_add_ros_isolated_gtest(${TEST_LATERAL_CONTROLLER_EXE} ${TEST_LAT_SOURCES} TIMEOUT 300)
-  target_link_libraries(${TEST_LATERAL_CONTROLLER_EXE} ${MPC_LAT_CON_LIB})
-  ament_target_dependencies(${TEST_LATERAL_CONTROLLER_EXE} ament_index_cpp)
+  target_link_libraries(${TEST_LATERAL_CONTROLLER_EXE}
+    ${MPC_LAT_CON_LIB}
+    ${ament_index_cpp_TARGETS}
+  )
 endif()
 
 autoware_ament_auto_package(EXPORT_LIBRARY_TARGETS INSTALL_TO_SHARE

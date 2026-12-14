@@ -52,11 +52,9 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_roi_visualizer_node
     traffic_light_roi_visualizer
-  )
-  ament_target_dependencies(test_roi_visualizer_node
-    rclcpp
-    sensor_msgs
-    tier4_perception_msgs
+    ${rclcpp_TARGETS}
+    ${sensor_msgs_TARGETS}
+    ${tier4_perception_msgs_TARGETS}
   )
 
   # Unit tests for the drawing separated out of the node. No ROS runtime: the logic is called
@@ -69,12 +67,10 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_roi_visualizer
     traffic_light_roi_visualizer
-  )
-  ament_target_dependencies(test_roi_visualizer
-    ament_index_cpp
-    cv_bridge
-    sensor_msgs
-    tier4_perception_msgs
+    ${ament_index_cpp_TARGETS}
+    ${cv_bridge_TARGETS}
+    ${sensor_msgs_TARGETS}
+    ${tier4_perception_msgs_TARGETS}
   )
 
   ament_add_gtest(test_traffic_light_map_visualizer
@@ -85,12 +81,10 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_traffic_light_map_visualizer
     traffic_light_map_visualizer
-  )
-  ament_target_dependencies(test_traffic_light_map_visualizer
-    autoware_lanelet2_extension
-    autoware_perception_msgs
-    geometry_msgs
-    visualization_msgs
+    ${autoware_lanelet2_extension_TARGETS}
+    ${autoware_perception_msgs_TARGETS}
+    ${geometry_msgs_TARGETS}
+    ${visualization_msgs_TARGETS}
   )
 
   ament_add_gtest(test_extract_bulbs
@@ -101,10 +95,8 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_extract_bulbs
     traffic_light_map_visualizer
-  )
-  ament_target_dependencies(test_extract_bulbs
-    autoware_lanelet2_extension
-    autoware_perception_msgs
+    ${autoware_lanelet2_extension_TARGETS}
+    ${autoware_perception_msgs_TARGETS}
   )
 
   if(NOT "$ENV{ENABLE_AGNOCAST}" STREQUAL "1")
@@ -116,15 +108,13 @@ if(BUILD_TESTING)
     )
     target_link_libraries(test_traffic_light_map_visualizer_node
       traffic_light_map_visualizer
-    )
-    ament_target_dependencies(test_traffic_light_map_visualizer_node
-      autoware_agnocast_wrapper
-      autoware_lanelet2_extension
-      autoware_lanelet2_utils
-      autoware_map_msgs
-      autoware_perception_msgs
-      rclcpp
-      visualization_msgs
+      ${autoware_agnocast_wrapper_TARGETS}
+      ${autoware_lanelet2_extension_TARGETS}
+      ${autoware_lanelet2_utils_TARGETS}
+      ${autoware_map_msgs_TARGETS}
+      ${autoware_perception_msgs_TARGETS}
+      ${rclcpp_TARGETS}
+      ${visualization_msgs_TARGETS}
     )
   endif()
 endif()

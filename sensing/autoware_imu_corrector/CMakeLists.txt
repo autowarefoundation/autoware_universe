@@ -36,7 +36,6 @@ function(add_testcase filepath)
   string(REGEX REPLACE ".cpp" "" test_name ${filename})
   ament_add_gmock(${test_name} ${filepath})
   target_link_libraries("${test_name}" gyro_bias_estimator)
-  ament_target_dependencies(${test_name} ${${PROJECT_NAME}_FOUND_BUILD_DEPENDS})
 endfunction()
 
 if(BUILD_TESTING)
@@ -50,9 +49,6 @@ if(BUILD_TESTING)
       test/test_gyro_bias_scale_estimation_module.cpp
     )
     target_link_libraries(test_gyro_bias_scale_estimation_module gyro_bias_estimator)
-    ament_target_dependencies(test_gyro_bias_scale_estimation_module
-      ${${PROJECT_NAME}_FOUND_BUILD_DEPENDS}
-    )
     target_include_directories(test_gyro_bias_scale_estimation_module
       PUBLIC include
     )

@@ -36,8 +36,10 @@ if(BUILD_TESTING)
     test/test_pure_pursuit_lateral_controller.cpp
     test/test_pure_pursuit_lateral_controller_node.cpp
   )
-  target_link_libraries(${TEST_LATERAL_CONTROLLER_EXE} ${PROJECT_NAME}_lateral_controller)
-  ament_target_dependencies(${TEST_LATERAL_CONTROLLER_EXE} ament_index_cpp)
+  target_link_libraries(${TEST_LATERAL_CONTROLLER_EXE}
+    ${PROJECT_NAME}_lateral_controller
+    ${ament_index_cpp_TARGETS}
+  )
 endif()
 
 autoware_ament_auto_package(EXPORT_LIBRARY_TARGETS INSTALL_TO_SHARE

@@ -52,18 +52,31 @@ target_include_directories(pointcloud_preprocessor_filter_base PUBLIC
   ${autoware_point_types_INCLUDE_DIRS}
 )
 
-ament_target_dependencies(pointcloud_preprocessor_filter_base
-  SYSTEM
-  message_filters
-  pcl_conversions
-  rclcpp
-  sensor_msgs
-  tf2_ros
-  autoware_utils
-  pcl_ros
-  autoware_point_types
-  managed_transform_buffer
-  autoware_agnocast_wrapper
+if(pcl_conversions_TARGETS)
+  set(pcl_conversions_deps ${pcl_conversions_TARGETS})
+else()
+  ament_libraries_deduplicate(pcl_conversions_deps ${pcl_conversions_LIBRARIES})
+endif()
+
+ament_libraries_deduplicate(pointcloud_libraries
+  ${autoware_utils_LIBRARIES}
+  ${autoware_point_types_LIBRARIES}
+)
+target_include_directories(pointcloud_preprocessor_filter_base SYSTEM PUBLIC
+  ${autoware_utils_INCLUDE_DIRS}
+  ${autoware_point_types_INCLUDE_DIRS}
+  ${pcl_conversions_INCLUDE_DIRS}
+)
+target_link_libraries(pointcloud_preprocessor_filter_base
+  ${message_filters_TARGETS}
+  ${rclcpp_TARGETS}
+  ${sensor_msgs_TARGETS}
+  ${tf2_ros_TARGETS}
+  ${pcl_ros_TARGETS}
+  ${managed_transform_buffer_TARGETS}
+  ${autoware_agnocast_wrapper_TARGETS}
+  ${pcl_conversions_deps}
+  ${pointcloud_libraries}
 )
 
 autoware_agnocast_wrapper_setup(pointcloud_preprocessor_filter_base)
@@ -77,11 +90,13 @@ target_include_directories(faster_voxel_grid_downsample_filter PUBLIC
   "$<INSTALL_INTERFACE:include/${PROJECT_NAME}>"
 )
 
-ament_target_dependencies(faster_voxel_grid_downsample_filter
-  SYSTEM
-  pcl_conversions
-  rclcpp
-  sensor_msgs
+target_include_directories(faster_voxel_grid_downsample_filter SYSTEM PUBLIC
+  ${pcl_conversions_INCLUDE_DIRS}
+)
+target_link_libraries(faster_voxel_grid_downsample_filter
+  ${rclcpp_TARGETS}
+  ${sensor_msgs_TARGETS}
+  ${pcl_conversions_deps}
 )
 
 # ROS-runtime-free core (no rclcpp/tf/pcl_ros). Links message targets directly to keep it that way.
@@ -125,18 +140,21 @@ target_include_directories(concatenate_data PUBLIC
 # concatenate_data uses utils::is_data_layout_compatible_* from filter_base
 target_link_libraries(concatenate_data pointcloud_preprocessor_filter_base)
 
-ament_target_dependencies(concatenate_data
-  SYSTEM
-  autoware_point_types
-  autoware_sensing_msgs
-  autoware_utils
-  autoware_vehicle_msgs
-  managed_transform_buffer
-  pcl_conversions
-  pcl_ros
-  rclcpp
-  sensor_msgs
-  tf2_ros
+target_include_directories(concatenate_data SYSTEM PUBLIC
+  ${autoware_point_types_INCLUDE_DIRS}
+  ${autoware_utils_INCLUDE_DIRS}
+  ${pcl_conversions_INCLUDE_DIRS}
+)
+target_link_libraries(concatenate_data
+  ${autoware_sensing_msgs_TARGETS}
+  ${autoware_vehicle_msgs_TARGETS}
+  ${managed_transform_buffer_TARGETS}
+  ${pcl_ros_TARGETS}
+  ${rclcpp_TARGETS}
+  ${sensor_msgs_TARGETS}
+  ${tf2_ros_TARGETS}
+  ${pcl_conversions_deps}
+  ${pointcloud_libraries}
 )
 
 # Distortion corrector core, without rclcpp or tf.
@@ -213,9 +231,6 @@ target_link_libraries(pointcloud_preprocessor_filter
 target_include_directories(pointcloud_preprocessor_filter PRIVATE
   ${agnocastlib_INCLUDE_DIRS}
   ${autoware_agnocast_wrapper_INCLUDE_DIRS}
-)
-ament_target_dependencies(pointcloud_preprocessor_filter
-  autoware_agnocast_wrapper
 )
 
 # ========== Time synchronizer ==========
@@ -543,8 +558,11 @@ if(BUILD_TESTING)
 
   target_link_libraries(test_utilities pointcloud_preprocessor_filter)
   target_link_libraries(test_distortion_corrector_node pointcloud_preprocessor_filter)
-  target_link_libraries(test_distortion_corrector_node_characterization pointcloud_preprocessor_filter)
-  ament_target_dependencies(test_distortion_corrector_node_characterization rclcpp_components tf2_ros)
+  target_link_libraries(test_distortion_corrector_node_characterization
+    pointcloud_preprocessor_filter
+    ${rclcpp_components_TARGETS}
+    ${tf2_ros_TARGETS}
+  )
   target_link_libraries(test_concatenate_node_unit pointcloud_preprocessor_filter)
   target_link_libraries(test_pickup_based_voxel_grid_downsample_filter_node pointcloud_preprocessor_filter)
   target_link_libraries(test_concatenation_info concatenate_data)
@@ -570,9 +588,12 @@ if(BUILD_TESTING)
     TIMEOUT 180
   )
   find_package(rosgraph_msgs REQUIRED)
-  target_link_libraries(test_concatenate_node_characterization pointcloud_preprocessor_filter)
-  ament_target_dependencies(
-    test_concatenate_node_characterization rclcpp_components rosgraph_msgs tf2_ros)
+  target_link_libraries(test_concatenate_node_characterization
+    pointcloud_preprocessor_filter
+    ${rclcpp_components_TARGETS}
+    ${rosgraph_msgs_TARGETS}
+    ${tf2_ros_TARGETS}
+  )
 
   find_package(ament_cmake_pytest REQUIRED)
   ament_add_pytest_test(test_concatenate_pointclouds_py

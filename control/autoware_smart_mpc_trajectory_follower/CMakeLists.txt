@@ -14,7 +14,7 @@ set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -Wno-ignored-optimization-argument")
 pybind11_add_module(proxima_calc SHARED
   ${PROJECT_NAME}/src/proxima_calc.cpp
 )
-ament_target_dependencies(proxima_calc Eigen3)
+target_link_libraries(proxima_calc PRIVATE Eigen3::Eigen)
 ament_get_python_install_dir(PYTHON_INSTALL_DIR)
 install(TARGETS proxima_calc
   LIBRARY DESTINATION ${PYTHON_INSTALL_DIR}/${PROJECT_NAME}
