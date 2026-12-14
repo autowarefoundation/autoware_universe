@@ -40,9 +40,11 @@ if(BUILD_TESTING)
   ament_add_ros_isolated_gtest(${TRAJECTORY_FOLLOWER_NODES_TEST}
     test/test_controller_node.cpp
   )
-  ament_target_dependencies(${TRAJECTORY_FOLLOWER_NODES_TEST} autoware_fake_test_node ament_index_cpp)
-  target_link_libraries(
-    ${TRAJECTORY_FOLLOWER_NODES_TEST} ${CONTROLLER_NODE})
+  ament_target_dependencies(${TRAJECTORY_FOLLOWER_NODES_TEST} autoware_fake_test_node)
+  target_link_libraries(${TRAJECTORY_FOLLOWER_NODES_TEST}
+    ${CONTROLLER_NODE}
+    ${autoware_utils_system_TARGETS}
+  )
 
   ament_add_gtest(test_trajectory_follower
     test/test_trajectory_follower.cpp

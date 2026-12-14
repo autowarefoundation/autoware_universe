@@ -14,9 +14,9 @@
 
 #include "autoware/costmap_generator/costmap_generator.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <autoware/lanelet2_utils/conversion.hpp>
 #include <autoware_test_utils/autoware_test_utils.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 #include <rclcpp/rclcpp.hpp>
 
 #include <gtest/gtest.h>
@@ -42,7 +42,7 @@ public:
   {
     auto node_options = rclcpp::NodeOptions{};
     const auto costmap_generator_dir =
-      ament_index_cpp::get_package_share_directory("autoware_costmap_generator");
+      autoware_utils_system::get_package_share_path("autoware_costmap_generator").string();
     node_options.arguments(
       {"--ros-args", "--params-file",
        costmap_generator_dir + "/config/costmap_generator.param.yaml"});

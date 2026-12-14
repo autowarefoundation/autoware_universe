@@ -42,9 +42,9 @@
   <depend>tf2_ros</depend>
 
   <test_depend>ament_cmake_ros</test_depend>
-  <test_depend>ament_index_cpp</test_depend>
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>autoware_lint_common</test_depend>
+  <test_depend>autoware_utils_system</test_depend>
   <test_depend>eigen</test_depend>
 
   <export>

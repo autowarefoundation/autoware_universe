@@ -162,7 +162,7 @@ if(TRT_AVAIL AND CUDA_AVAIL)
       ${PROJECT_NAME}_lib
       gtest
       gtest_main
-      ament_index_cpp::ament_index_cpp
+      ${autoware_utils_system_TARGETS}
     )
     ament_target_dependencies(test_preprocessing
       OpenCV
@@ -183,7 +183,7 @@ if(TRT_AVAIL AND CUDA_AVAIL)
       ${PROJECT_NAME}_lib
       gtest
       gtest_main
-      ament_index_cpp::ament_index_cpp
+      ${autoware_utils_system_TARGETS}
     )
     ament_target_dependencies(test_model_inference
       OpenCV
@@ -204,7 +204,7 @@ if(TRT_AVAIL AND CUDA_AVAIL)
       ${PROJECT_NAME}_lib
       gtest
       gtest_main
-      ament_index_cpp::ament_index_cpp
+      ${autoware_utils_system_TARGETS}
     )
     ament_target_dependencies(test_calibration_status_classifier
       OpenCV

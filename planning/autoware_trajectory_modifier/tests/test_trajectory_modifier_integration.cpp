@@ -14,7 +14,7 @@
 
 #include "autoware/trajectory_modifier/trajectory_modifier.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 #include <rclcpp/rclcpp.hpp>
 
 #include <autoware_internal_planning_msgs/msg/candidate_trajectories.hpp>
@@ -133,10 +133,11 @@ protected:
     test_options.append_parameter_override("use_sim_time", true);
 
     const auto processor_dir =
-      ament_index_cpp::get_package_share_directory("autoware_trajectory_modifier");
+      autoware_utils_system::get_package_share_path("autoware_trajectory_modifier").string();
     const auto core_planning_dir =
-      ament_index_cpp::get_package_share_directory("autoware_core_planning");
-    const auto test_utils_dir = ament_index_cpp::get_package_share_directory("autoware_test_utils");
+      autoware_utils_system::get_package_share_path("autoware_core_planning").string();
+    const auto test_utils_dir =
+      autoware_utils_system::get_package_share_path("autoware_test_utils").string();
     processor_options.append_parameter_override(
       "trajectory_velocity_optimizer.smooth_velocities", true);
 

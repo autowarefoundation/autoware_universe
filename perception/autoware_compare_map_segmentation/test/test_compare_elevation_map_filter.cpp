@@ -14,8 +14,8 @@
 
 #include "../src/compare_elevation_map_filter/node.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <autoware/point_types/types.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 #include <grid_map_ros/GridMapRosConverter.hpp>
 #include <point_cloud_msg_wrapper/point_cloud_msg_wrapper.hpp>
 
@@ -84,7 +84,7 @@ std::optional<PointCloud2> filter_through_topics(const PointCloud2 & input)
   rclcpp::NodeOptions options;
   options.arguments(
     {"--ros-args", "--params-file",
-     ament_index_cpp::get_package_share_directory("autoware_compare_map_segmentation") +
+     autoware_utils_system::get_package_share_path("autoware_compare_map_segmentation").string() +
        "/config/compare_elevation_map_filter.param.yaml",
      "-r", "__ns:=" + ns});
   auto node = std::make_shared<CompareElevationMapFilterComponent>(options);

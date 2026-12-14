@@ -15,7 +15,7 @@
 #include "steering_angle.hpp"
 
 #include <QPainter>
-#include <ament_index_cpp/get_package_share_directory.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 #include <rviz_common/uniform_string_stream.hpp>
 
 #include <X11/Xlib.h>
@@ -30,7 +30,7 @@ namespace rviz_plugins
 SteeringAngleDisplay::SteeringAngleDisplay()
 : handle_image_(
     std::string(
-      ament_index_cpp::get_package_share_directory("tier4_vehicle_rviz_plugin") +
+      autoware_utils_system::get_package_share_path("tier4_vehicle_rviz_plugin").string() +
       "/images/handle.png")
       .c_str())
 {

@@ -14,9 +14,9 @@
 
 #include "../src/node.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <autoware/planning_test_manager/autoware_planning_test_manager.hpp>
 #include <autoware_test_utils/autoware_test_utils.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 #include <autoware_utils_uuid/uuid_helper.hpp>
 #include <rclcpp/executors/single_threaded_executor.hpp>
 #include <tf2_ros/static_transform_broadcaster.hpp>
@@ -87,14 +87,15 @@ public:
   {
     auto node_options = rclcpp::NodeOptions{};
     const auto autoware_test_utils_dir =
-      ament_index_cpp::get_package_share_directory("autoware_test_utils");
+      autoware_utils_system::get_package_share_path("autoware_test_utils").string();
 
     autoware::test_utils::updateNodeOptions(
       node_options,
       {autoware_test_utils_dir + "/config/test_common.param.yaml",
        autoware_test_utils_dir + "/config/test_nearest_search.param.yaml",
        autoware_test_utils_dir + "/config/test_vehicle_info.param.yaml",
-       ament_index_cpp::get_package_share_directory("autoware_surround_obstacle_checker") +
+       autoware_utils_system::get_package_share_path("autoware_surround_obstacle_checker")
+           .string() +
          "/config/surround_obstacle_checker.param.yaml"});
 
     return std::make_shared<SurroundObstacleCheckerNode>(node_options);

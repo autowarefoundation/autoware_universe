@@ -71,7 +71,6 @@ if(BUILD_TESTING)
     traffic_light_roi_visualizer
   )
   ament_target_dependencies(test_roi_visualizer
-    ament_index_cpp
     cv_bridge
     sensor_msgs
     tier4_perception_msgs

@@ -12,10 +12,10 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include "ament_index_cpp/get_package_share_directory.hpp"
 #include "shape_estimation_node.hpp"
 
 #include <autoware_test_utils/autoware_test_utils.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 #include <rclcpp/executors.hpp>
 
 #include "tier4_perception_msgs/msg/detail/detected_objects_with_feature__struct.hpp"
@@ -55,7 +55,7 @@ std::shared_ptr<ShapeEstimationNode> generate_node(
   const std::string & input_topic, const std::string & output_topic)
 {
   const auto package_dir =
-    ament_index_cpp::get_package_share_directory("autoware_shape_estimation");
+    autoware_utils_system::get_package_share_path("autoware_shape_estimation").string();
 
   auto node_options = rclcpp::NodeOptions();
   node_options.arguments(

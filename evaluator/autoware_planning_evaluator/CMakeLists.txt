@@ -29,6 +29,7 @@ if(BUILD_TESTING)
     )
     target_link_libraries(test_planning_evaluator
       planning_evaluator_node
+      ${autoware_utils_system_TARGETS}
     )
   endif()
 endif()

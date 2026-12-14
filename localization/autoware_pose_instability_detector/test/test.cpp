@@ -15,7 +15,7 @@
 #include "autoware/pose_instability_detector/pose_instability_detector.hpp"
 #include "test_message_helper_node.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 #include <rclcpp/rclcpp.hpp>
 
 #include <gtest/gtest.h>
@@ -37,7 +37,7 @@ protected:
   void SetUp() override
   {
     const std::string yaml_path =
-      ament_index_cpp::get_package_share_directory("autoware_pose_instability_detector") +
+      autoware_utils_system::get_package_share_path("autoware_pose_instability_detector").string() +
       "/config/pose_instability_detector.param.yaml";
 
     rcl_params_t * params_st = rcl_yaml_node_struct_init(rcl_get_default_allocator());
