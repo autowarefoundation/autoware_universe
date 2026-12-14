@@ -21,18 +21,23 @@
 #include <memory>
 #include <mutex>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 namespace
 {
-// message_filters on ROS 2 Lyrical and later takes rclcpp::QoS, and removed subscriber.h.
+// The constructor of message_filters::Subscriber takes only rmw_qos_profile_t on Humble and Jazzy,
+// and only rclcpp::QoS on Lyrical.
+template <typename SubscriberT>
 auto to_message_filters_qos(const rclcpp::QoS & qos)
 {
-#if __has_include(<message_filters/subscriber.h>)
-  return qos.get_rmw_qos_profile();
-#else
-  return qos;
-#endif
+  if constexpr (
+    std::is_constructible_v<
+      SubscriberT, rclcpp::Node *, const std::string &, const rclcpp::QoS &>) {
+    return qos;
+  } else {
+    return qos.get_rmw_qos_profile();
+  }
 }
 }  // namespace
 
@@ -40,8 +45,11 @@ namespace autoware::localization_diagnostics
 {
 LocalizationEvaluatorNode::LocalizationEvaluatorNode(const rclcpp::NodeOptions & node_options)
 : Node("localization_evaluator", node_options),
-  odom_sub_(this, "~/input/localization", to_message_filters_qos(rclcpp::QoS{1})),
-  pose_gt_sub_(this, "~/input/localization/ref", to_message_filters_qos(rclcpp::QoS{1})),
+  odom_sub_(
+    this, "~/input/localization", to_message_filters_qos<decltype(odom_sub_)>(rclcpp::QoS{1})),
+  pose_gt_sub_(
+    this, "~/input/localization/ref",
+    to_message_filters_qos<decltype(pose_gt_sub_)>(rclcpp::QoS{1})),
   sync_(SyncPolicy(100), odom_sub_, pose_gt_sub_)
 {
   tf_buffer_ptr_ = std::make_unique<tf2_ros::Buffer>(this->get_clock());

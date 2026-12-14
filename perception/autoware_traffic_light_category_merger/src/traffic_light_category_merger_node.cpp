@@ -15,17 +15,23 @@
 #include "traffic_light_category_merger_node.hpp"
 
 #include <memory>
+#include <string>
+#include <type_traits>
 
 namespace
 {
-// message_filters on ROS 2 Lyrical and later takes rclcpp::QoS, and removed subscriber.h.
+// The constructor of message_filters::Subscriber takes only rmw_qos_profile_t on Humble and Jazzy,
+// and only rclcpp::QoS on Lyrical.
+template <typename SubscriberT>
 auto to_message_filters_qos(const rclcpp::QoS & qos)
 {
-#if __has_include(<message_filters/subscriber.h>)
-  return qos.get_rmw_qos_profile();
-#else
-  return qos;
-#endif
+  if constexpr (
+    std::is_constructible_v<
+      SubscriberT, rclcpp::Node *, const std::string &, const rclcpp::QoS &>) {
+    return qos;
+  } else {
+    return qos.get_rmw_qos_profile();
+  }
 }
 }  // namespace
 
@@ -35,8 +41,11 @@ namespace autoware::traffic_light
 TrafficLightCategoryMergerNode::TrafficLightCategoryMergerNode(
   const rclcpp::NodeOptions & node_options)
 : rclcpp::Node("traffic_light_category_merger_node", node_options),
-  car_signal_sub_(this, "input/car_signals", to_message_filters_qos(rclcpp::QoS{1})),
-  pedestrian_signal_sub_(this, "input/pedestrian_signals", to_message_filters_qos(rclcpp::QoS{1})),
+  car_signal_sub_(
+    this, "input/car_signals", to_message_filters_qos<decltype(car_signal_sub_)>(rclcpp::QoS{1})),
+  pedestrian_signal_sub_(
+    this, "input/pedestrian_signals",
+    to_message_filters_qos<decltype(pedestrian_signal_sub_)>(rclcpp::QoS{1})),
   sync_(SyncPolicy(10), car_signal_sub_, pedestrian_signal_sub_)
 {
   using std::placeholders::_1;
