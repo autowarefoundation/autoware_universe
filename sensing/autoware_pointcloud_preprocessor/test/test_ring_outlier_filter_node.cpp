@@ -16,6 +16,7 @@
 #include "autoware/pointcloud_preprocessor/outlier_filter/ring_outlier_filter_node.hpp"
 
 #include <autoware/point_types/types.hpp>
+#include <rclcpp/executors/single_threaded_executor.hpp>
 #include <rclcpp/rclcpp.hpp>
 
 #include <diagnostic_msgs/msg/diagnostic_array.hpp>
@@ -151,12 +152,13 @@ std::optional<diagnostic_msgs::msg::DiagnosticStatus> filter_and_get_diagnostics
       }
     });
 
+  rclcpp::executors::SingleThreadedExecutor executor;
   const auto input = to_msg(cloud);
   for (int attempt = 0; attempt < 100 && !result.has_value(); ++attempt) {  // about 2 s
     sensor_msgs::msg::PointCloud2 output;
     node.faster_filter(input, nullptr, output, TransformInfo{});
     std::this_thread::sleep_for(std::chrono::milliseconds(20));
-    rclcpp::spin_some(listener);
+    executor.spin_node_some(listener);
   }
   return result;
 }

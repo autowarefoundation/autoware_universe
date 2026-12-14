@@ -18,6 +18,7 @@
 #include <autoware/planning_test_manager/autoware_planning_test_manager.hpp>
 #include <autoware_test_utils/autoware_test_utils.hpp>
 #include <autoware_utils_uuid/uuid_helper.hpp>
+#include <rclcpp/executors/single_threaded_executor.hpp>
 #include <tf2_ros/static_transform_broadcaster.hpp>
 
 #include <gtest/gtest.h>
@@ -39,6 +40,7 @@ public:
   void SetUp() override
   {
     rclcpp::init(0, nullptr);
+    executor_ = std::make_unique<rclcpp::executors::SingleThreadedExecutor>();
 
     test_node_ = std::make_shared<rclcpp::Node>("planning_interface_test_node");
     test_target_node_ = generateTestTargetNode();
@@ -222,16 +224,21 @@ public:
       EXPECT_EQ(safety_factor.object_id, validate_object_id);
     }
   }
-  void TearDown() override { rclcpp::shutdown(); }
+  void TearDown() override
+  {
+    executor_.reset();
+    rclcpp::shutdown();
+  }
 
   void spinSome()
   {
-    rclcpp::spin_some(test_target_node_);
-    rclcpp::spin_some(test_node_);
+    executor_->spin_node_some(test_target_node_);
+    executor_->spin_node_some(test_node_);
   }
 
 private:
   rclcpp::Node::SharedPtr test_node_;
+  std::unique_ptr<rclcpp::executors::SingleThreadedExecutor> executor_;
   rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr pub_odometry_;
   rclcpp::Publisher<nav_msgs::msg::Odometry>::SharedPtr pub_kinematic_state_;
   rclcpp::Publisher<autoware_perception_msgs::msg::PredictedObjects>::SharedPtr

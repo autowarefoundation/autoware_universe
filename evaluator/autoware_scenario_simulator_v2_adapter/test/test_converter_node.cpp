@@ -14,6 +14,7 @@
 
 #include "autoware/scenario_simulator_v2_adapter/converter_node.hpp"
 
+#include <rclcpp/executors/single_threaded_executor.hpp>
 #include <rclcpp/rclcpp.hpp>
 
 #include "tier4_simulation_msgs/msg/user_defined_value.hpp"
@@ -36,9 +37,14 @@ using tier4_simulation_msgs::msg::UserDefinedValue;
 void waitForMsg(
   bool & flag, const rclcpp::Node::SharedPtr node1, const rclcpp::Node::SharedPtr node2)
 {
+  rclcpp::ExecutorOptions options;
+  options.context = node1->get_node_base_interface()->get_context();
+  rclcpp::executors::SingleThreadedExecutor executor1(options);
+  options.context = node2->get_node_base_interface()->get_context();
+  rclcpp::executors::SingleThreadedExecutor executor2(options);
   while (!flag) {
-    rclcpp::spin_some(node1);
-    rclcpp::spin_some(node2);
+    executor1.spin_node_some(node1);
+    executor2.spin_node_some(node2);
     rclcpp::sleep_for(std::chrono::milliseconds(100));
   }
   flag = false;

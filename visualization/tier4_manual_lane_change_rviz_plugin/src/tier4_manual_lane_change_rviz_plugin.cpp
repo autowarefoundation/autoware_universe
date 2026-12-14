@@ -47,7 +47,7 @@ ManualLaneSelection::ManualLaneSelection(QWidget * parent) : rviz_common::Panel(
 
   // Optional: Timer to spin the node (needed for service responses)
   timer_ = new QTimer(this);
-  connect(timer_, &QTimer::timeout, this, [this]() { rclcpp::spin_some(node_); });
+  connect(timer_, &QTimer::timeout, this, [this]() { executor_.spin_node_some(node_); });
   timer_->start(100);  // ms
 }
 

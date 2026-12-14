@@ -15,6 +15,7 @@
 #include "system_monitor/boost_process.hpp"
 #include "system_monitor/cpu_monitor/raspi_cpu_monitor.hpp"
 
+#include <rclcpp/executors/single_threaded_executor.hpp>
 #include <rclcpp/rclcpp.hpp>
 
 #include <boost/algorithm/string.hpp>
@@ -200,7 +201,8 @@ protected:
 
     // Give time to publish
     rclcpp::WallRate(2).sleep();
-    rclcpp::spin_some(monitor_->get_node_base_interface());
+    rclcpp::executors::SingleThreadedExecutor executor;
+    executor.spin_node_some(monitor_->get_node_base_interface());
   }
 };
 
@@ -509,7 +511,8 @@ TEST_F(CPUMonitorTestSuite, DISABLED_throttlingTest)
 
   // Give time to publish
   rclcpp::WallRate(2).sleep();
-  rclcpp::spin_some(monitor_->get_node_base_interface());
+  rclcpp::executors::SingleThreadedExecutor executor;
+  executor.spin_node_some(monitor_->get_node_base_interface());
 
   // Verify
   DiagStatus status;

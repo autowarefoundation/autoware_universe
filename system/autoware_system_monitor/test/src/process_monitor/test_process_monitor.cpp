@@ -15,6 +15,7 @@
 #include "system_monitor/boost_process.hpp"
 #include "system_monitor/process_monitor/process_monitor.hpp"
 
+#include <rclcpp/executors/single_threaded_executor.hpp>
 #include <rclcpp/rclcpp.hpp>
 
 #include <boost/algorithm/string.hpp>
@@ -298,7 +299,8 @@ TEST_F(ProcessMonitorTestSuite, tasksSummaryTest)
 
   // Give time to publish
   rclcpp::WallRate(2).sleep();
-  rclcpp::spin_some(monitor_->get_node_base_interface());
+  rclcpp::executors::SingleThreadedExecutor executor;
+  executor.spin_node_some(monitor_->get_node_base_interface());
 
   // Verify
   DiagStatus status;
@@ -314,7 +316,8 @@ TEST_F(ProcessMonitorTestSuite, highLoadProcTest)
 
   // Give time to publish
   rclcpp::WallRate(2).sleep();
-  rclcpp::spin_some(monitor_->get_node_base_interface());
+  rclcpp::executors::SingleThreadedExecutor executor;
+  executor.spin_node_some(monitor_->get_node_base_interface());
 
   // Verify
   DiagStatus status;
@@ -334,7 +337,8 @@ TEST_F(ProcessMonitorTestSuite, highMemProcTest)
 
   // Give time to publish
   rclcpp::WallRate(2).sleep();
-  rclcpp::spin_some(monitor_->get_node_base_interface());
+  rclcpp::executors::SingleThreadedExecutor executor;
+  executor.spin_node_some(monitor_->get_node_base_interface());
 
   // Verify
   DiagStatus status;
@@ -370,7 +374,8 @@ TEST_P(ProcessMonitorTestSuiteWithDummyProc, dummyProcTest)
 
   // Give time to publish
   rclcpp::WallRate(2).sleep();
-  rclcpp::spin_some(monitor_->get_node_base_interface());
+  rclcpp::executors::SingleThreadedExecutor executor;
+  executor.spin_node_some(monitor_->get_node_base_interface());
 
   const std::string resultFilePath = test_data_dir + "/result";
   const std::string expectedFilePath = test_data_dir + "/expected";
@@ -415,7 +420,8 @@ TEST_P(ProcessMonitorTestSuiteWithDummyProcPair, dummyProcPairTest)
 
   // Give time to publish
   rclcpp::WallRate(2).sleep();
-  rclcpp::spin_some(monitor_->get_node_base_interface());
+  rclcpp::executors::SingleThreadedExecutor executor;
+  executor.spin_node_some(monitor_->get_node_base_interface());
 
   const std::string resultFilePath = test_data_dir + "/result";
   const std::string expectedFilePath = test_data_dir + "/expected";
