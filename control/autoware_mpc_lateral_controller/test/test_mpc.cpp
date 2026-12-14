@@ -30,7 +30,10 @@
 #include "geometry_msgs/msg/pose.hpp"
 #include "tf2_geometry_msgs/tf2_geometry_msgs.hpp"
 
+#include <deque>
+#include <limits>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -177,6 +180,50 @@ protected:
   void TearDown() override { rclcpp::shutdown(); }
 };  // class MPCTest
 
+TEST_F(MPCTest, InputDelayHistoryFollowsTheRoundedSampleCount)
+{
+  MPC mpc;
+  mpc.m_ctrl_period = ctrl_period;
+  param.input_delay = 0.17;
+  mpc.setParameters(param);
+  ASSERT_EQ(mpc.m_input_buffer.size(), 6u);
+  EXPECT_DOUBLE_EQ(mpc.m_param.input_delay, 6 * ctrl_period);
+
+  const std::deque<double> history{0.01, 0.02, 0.03, 0.04, 0.05, 0.06};
+  mpc.m_input_buffer = history;
+  param.input_delay = 0.175;
+  mpc.setParameters(param);
+  EXPECT_EQ(mpc.m_input_buffer, history);
+
+  param.input_delay = 3 * ctrl_period;
+  mpc.setParameters(param);
+  EXPECT_EQ(mpc.m_input_buffer, std::deque<double>({0.04, 0.05, 0.06}));
+
+  param.input_delay = 5 * ctrl_period;
+  mpc.setParameters(param);
+  EXPECT_EQ(mpc.m_input_buffer, std::deque<double>({0.04, 0.04, 0.04, 0.05, 0.06}));
+
+  param.input_delay = 0.0;
+  mpc.setParameters(param);
+  EXPECT_TRUE(mpc.m_input_buffer.empty());
+}
+
+TEST_F(MPCTest, RejectsInvalidDelayAndPeriodBeforeUpdatingHistory)
+{
+  MPC mpc;
+  mpc.m_ctrl_period = ctrl_period;
+  param.input_delay = 3 * ctrl_period;
+  mpc.setParameters(param);
+
+  param.input_delay = -ctrl_period;
+  EXPECT_THROW(mpc.setParameters(param), std::invalid_argument);
+  param.input_delay = 0.0;
+  mpc.m_ctrl_period = std::numeric_limits<double>::infinity();
+  EXPECT_THROW(mpc.setParameters(param), std::invalid_argument);
+  EXPECT_DOUBLE_EQ(mpc.m_param.input_delay, 3 * ctrl_period);
+  EXPECT_EQ(mpc.m_input_buffer.size(), 3u);
+}
+
 /* cppcheck-suppress syntaxError */
 TEST_F(MPCTest, InitializeAndCalculate)
 {
@@ -237,6 +284,12 @@ TEST_F(MPCTest, InitializeAndCalculateRightTurn)
   EXPECT_EQ(mpc_result.ctrl_cmd_horizon.controls.size(), param.prediction_horizon);
   EXPECT_LT(mpc_result.ctrl_cmd_horizon.controls.front().steering_tire_angle, 0.0f);
   EXPECT_LT(mpc_result.ctrl_cmd_horizon.controls.front().steering_tire_rotation_rate, 0.0f);
+
+  // The zero-delay buffer is empty, but the last issued command is still available.
+  ASSERT_TRUE(mpc->m_input_buffer.empty());
+  param.input_delay = 2 * ctrl_period;
+  mpc->setParameters(param);
+  EXPECT_EQ(mpc->m_input_buffer, std::deque<double>(2, mpc_result.ctrl_cmd.steering_tire_angle));
 }
 
 TEST_F(MPCTest, OsqpCalculate)
