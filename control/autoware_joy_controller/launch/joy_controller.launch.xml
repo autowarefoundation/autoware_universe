@@ -1,7 +1,6 @@
 <launch>
   <arg name="input_joy" default="/joy"/>
   <arg name="input_odometry" default="/localization/kinematic_state"/>
-  <arg name="input_operation_mode_state" default="/api/operation_mode/state"/>
   <arg name="input_control_mode_status" default="/api/manual/local/control_mode/status"/>
 
   <arg name="output_pedals" default="/api/manual/local/command/pedals"/>
@@ -18,7 +17,6 @@
   <node pkg="autoware_joy_controller" exec="autoware_joy_controller" name="joy_controller" output="screen">
     <remap from="input/joy" to="$(var input_joy)"/>
     <remap from="input/odometry" to="$(var input_odometry)"/>
-    <remap from="input/operation_mode_state" to="$(var input_operation_mode_state)"/>
     <remap from="input/control_mode_status" to="$(var input_control_mode_status)"/>
 
     <remap from="output/pedals" to="$(var output_pedals)"/>

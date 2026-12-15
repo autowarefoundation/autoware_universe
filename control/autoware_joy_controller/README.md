@@ -23,12 +23,11 @@ ros2 launch autoware_joy_controller joy_controller.launch.xml config_file:=/path
 
 ### Input topics
 
-| Name                           | Type                                                 | Description                       |
-| ------------------------------ | ---------------------------------------------------- | --------------------------------- |
-| `~/input/joy`                  | sensor_msgs::msg::Joy                                | joy controller command            |
-| `~/input/odometry`             | nav_msgs::msg::Odometry                              | ego vehicle odometry to get twist |
-| `~/input/operation_mode_state` | autoware_adapi_v1_msgs::msg::OperationModeState      | current operation mode            |
-| `~/input/control_mode_status`  | autoware_adapi_v1_msgs::msg::ManualControlModeStatus | current manual control mode       |
+| Name                          | Type                                                 | Description                       |
+| ----------------------------- | ---------------------------------------------------- | --------------------------------- |
+| `~/input/joy`                 | sensor_msgs::msg::Joy                                | joy controller command            |
+| `~/input/odometry`            | nav_msgs::msg::Odometry                              | ego vehicle odometry to get twist |
+| `~/input/control_mode_status` | autoware_adapi_v1_msgs::msg::ManualControlModeStatus | current manual control mode       |
 
 ### Output topics
 
@@ -75,11 +74,11 @@ ros2 launch autoware_joy_controller joy_controller.launch.xml config_file:=/path
 | Turn Signal Left     | L1                    |
 | Turn Signal Right    | R1                    |
 | Clear Turn Signal    | A                     |
-| Switch Autonomous    | B                     |
+| Autonomous Mode      | B                     |
 | Emergency Stop       | Select                |
 | Clear Emergency Stop | Start                 |
-| Autoware Engage      | X                     |
-| Autoware Disengage   | Y                     |
+| Joy Controller Mode  | X                     |
+| Stop Mode            | Y                     |
 | Vehicle Engage       | PS                    |
 | Vehicle Disengage    | Right Trigger         |
 
@@ -97,11 +96,11 @@ ros2 launch autoware_joy_controller joy_controller.launch.xml config_file:=/path
 | Turn Signal Left     | L1                         |
 | Turn Signal Right    | R1                         |
 | Clear Turn Signal    | SHARE                      |
-| Switch Autonomous    | OPTIONS                    |
+| Autonomous Mode      | OPTIONS                    |
 | Emergency Stop       | PS                         |
 | Clear Emergency Stop | PS                         |
-| Autoware Engage      | ○                          |
-| Autoware Disengage   | ○                          |
+| Joy Controller Mode  | ○                          |
+| Stop Mode            | ○                          |
 | Vehicle Engage       | △                          |
 | Vehicle Disengage    | △                          |
 
@@ -119,10 +118,10 @@ ros2 launch autoware_joy_controller joy_controller.launch.xml config_file:=/path
 | Turn Signal Left     | LB                    |
 | Turn Signal Right    | RB                    |
 | Clear Turn Signal    | A                     |
-| Switch Autonomous    | B                     |
+| Autonomous Mode      | B                     |
 | Emergency Stop       | View                  |
 | Clear Emergency Stop | Menu                  |
-| Autoware Engage      | X                     |
-| Autoware Disengage   | Y                     |
+| Joy Controller Mode  | X                     |
+| Stop Mode            | Y                     |
 | Vehicle Engage       | Left Stick Button     |
 | Vehicle Disengage    | Right Stick Button    |

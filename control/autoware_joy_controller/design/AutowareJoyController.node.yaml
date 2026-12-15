@@ -15,9 +15,6 @@ subscribers:
   - name: odometry
     message_type: nav_msgs/msg/Odometry
     remap_target: input/odometry
-  - name: operation_mode_state
-    message_type: autoware_adapi_v1_msgs/msg/OperationModeState
-    remap_target: input/operation_mode_state
   - name: control_mode_status
     message_type: autoware_adapi_v1_msgs/msg/ManualControlModeStatus
     remap_target: input/control_mode_status

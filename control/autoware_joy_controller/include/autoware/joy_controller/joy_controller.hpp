@@ -25,7 +25,6 @@
 #include <autoware_adapi_v1_msgs/msg/hazard_lights_command.hpp>
 #include <autoware_adapi_v1_msgs/msg/manual_control_mode_status.hpp>
 #include <autoware_adapi_v1_msgs/msg/manual_operator_heartbeat.hpp>
-#include <autoware_adapi_v1_msgs/msg/operation_mode_state.hpp>
 #include <autoware_adapi_v1_msgs/msg/pedals_command.hpp>
 #include <autoware_adapi_v1_msgs/msg/steering_command.hpp>
 #include <autoware_adapi_v1_msgs/msg/turn_indicators_command.hpp>
@@ -44,7 +43,6 @@ namespace autoware::joy_controller
 {
 class AutowareJoyControllerNode : public rclcpp::Node
 {
-  using OperationModeState = autoware_adapi_v1_msgs::msg::OperationModeState;
   using ChangeOperationMode = autoware_adapi_v1_msgs::srv::ChangeOperationMode;
   using ManualControlMode = autoware_adapi_v1_msgs::msg::ManualControlMode;
   using ManualControlModeStatus = autoware_adapi_v1_msgs::msg::ManualControlModeStatus;
@@ -91,14 +89,11 @@ private:
   autoware_utils::InterProcessPollingSubscriber<sensor_msgs::msg::Joy> sub_joy_{this, "input/joy"};
   autoware_utils::InterProcessPollingSubscriber<nav_msgs::msg::Odometry> sub_odom_{
     this, "input/odometry"};
-  autoware_utils::InterProcessPollingSubscriber<OperationModeState> sub_operation_mode_{
-    this, "input/operation_mode_state", rclcpp::QoS{1}.transient_local()};
   autoware_utils::InterProcessPollingSubscriber<ManualControlModeStatus> sub_control_mode_{
     this, "input/control_mode_status", rclcpp::QoS{1}.transient_local()};
 
   rclcpp::Time last_joy_received_time_;
   std::shared_ptr<const JoyConverterBase> joy_;
-  std::shared_ptr<const JoyConverterBase> prev_joy_;
   geometry_msgs::msg::TwistStamped::ConstSharedPtr twist_;
 
   void onJoy();
@@ -120,7 +115,7 @@ private:
   void publishTurnSignal();
   void publishHeartbeat();
   void publishAutowareEngage();
-  void switchAutonomousMode();
+  void publishAutonomousMode();
   void publishVehicleEngage();
   void sendEmergencyRequest(bool emergency);
   void sendChangeOperationMode(const rclcpp::Client<ChangeOperationMode>::SharedPtr & client);

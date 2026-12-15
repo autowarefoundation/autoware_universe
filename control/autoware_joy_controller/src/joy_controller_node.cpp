@@ -147,7 +147,6 @@ void AutowareJoyControllerNode::onJoy()
   }
 
   last_joy_received_time_ = msg->header.stamp;
-  prev_joy_ = joy_;
   if (joy_type_ == "G29") {
     joy_ = std::make_shared<const G29JoyConverter>(*msg);
   } else if (joy_type_ == "DS4") {
@@ -158,41 +157,31 @@ void AutowareJoyControllerNode::onJoy()
     joy_ = std::make_shared<const P65JoyConverter>(*msg);
   }
 
-  // Trigger only when the button state changes from released to pressed.
-  const auto pressed = [this](bool (JoyConverterBase::*button)() const) {
-    return (*joy_.*button)() && !(prev_joy_ && (*prev_joy_.*button)());
-  };
-
-  if (
-    pressed(&JoyConverterBase::shift_up) || pressed(&JoyConverterBase::shift_down) ||
-    pressed(&JoyConverterBase::shift_drive) || pressed(&JoyConverterBase::shift_reverse)) {
+  if (joy_->shift_up() || joy_->shift_down() || joy_->shift_drive() || joy_->shift_reverse()) {
     publishShift();
   }
 
-  if (
-    pressed(&JoyConverterBase::turn_signal_left) || pressed(&JoyConverterBase::turn_signal_right) ||
-    pressed(&JoyConverterBase::clear_turn_signal)) {
+  if (joy_->turn_signal_left() || joy_->turn_signal_right() || joy_->clear_turn_signal()) {
     publishTurnSignal();
   }
 
-  if (
-    pressed(&JoyConverterBase::autoware_engage) || pressed(&JoyConverterBase::autoware_disengage)) {
+  if (joy_->autoware_engage() || joy_->autoware_disengage()) {
     publishAutowareEngage();
   }
 
-  if (pressed(&JoyConverterBase::gate_mode)) {
-    switchAutonomousMode();
+  if (joy_->gate_mode()) {
+    publishAutonomousMode();
   }
 
-  if (pressed(&JoyConverterBase::vehicle_engage) || pressed(&JoyConverterBase::vehicle_disengage)) {
+  if (joy_->vehicle_engage() || joy_->vehicle_disengage()) {
     publishVehicleEngage();
   }
 
-  if (pressed(&JoyConverterBase::emergency_stop)) {
+  if (joy_->emergency_stop()) {
     sendEmergencyRequest(true);
   }
 
-  if (pressed(&JoyConverterBase::clear_emergency_stop)) {
+  if (joy_->clear_emergency_stop()) {
     sendEmergencyRequest(false);
   }
 }
@@ -468,21 +457,10 @@ void AutowareJoyControllerNode::publishAutowareEngage()
   }
 }
 
-void AutowareJoyControllerNode::switchAutonomousMode()
+void AutowareJoyControllerNode::publishAutonomousMode()
 {
-  const auto state = sub_operation_mode_.take_data();
-  if (!state) {
-    RCLCPP_WARN(get_logger(), "operation mode state is not received");
-    return;
-  }
-
-  if (state->mode == OperationModeState::AUTONOMOUS) {
-    RCLCPP_INFO(get_logger(), "Switch to Local Mode");
-    sendChangeOperationMode(client_change_to_local_);
-  } else if (state->mode == OperationModeState::LOCAL) {
-    RCLCPP_INFO(get_logger(), "Switch to Autonomous Mode");
-    sendChangeOperationMode(client_change_to_autonomous_);
-  }
+  RCLCPP_INFO(get_logger(), "Autonomous Mode");
+  sendChangeOperationMode(client_change_to_autonomous_);
 }
 
 void AutowareJoyControllerNode::publishVehicleEngage()
