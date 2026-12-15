@@ -59,6 +59,7 @@ const std::vector<double> lat_acc_lim_for_steer_cmd = {2.0, 1.6, 1.2, 0.8};
 const std::vector<double> lat_jerk_lim_for_steer_cmd = {1.7, 1.3, 0.9, 0.6};
 const std::vector<double> steer_cmd_diff_lim_from_current_steer = {0.5, 0.4, 0.2, 0.1};
 const double wheelbase = 2.89;
+const uint16_t main_source_id = 12;  // Depends on parameter file.
 
 using autoware::control_command_gate::ControlCmdGate;
 
@@ -70,7 +71,7 @@ using autoware_vehicle_msgs::msg::SteeringReport;
 using autoware_vehicle_msgs::msg::TurnIndicatorsCommand;
 using geometry_msgs::msg::AccelWithCovarianceStamped;
 using nav_msgs::msg::Odometry;
-using tier4_system_msgs::srv::SelectCommandSource;
+using tier4_system_msgs::srv::ChangeCommandSource;
 
 class PubSubNode : public rclcpp::Node
 {
@@ -102,11 +103,11 @@ public:
       create_publisher<HazardLightsCommand>(input_prefix + "hazard_lights", qos);
     pub_auto_gear_cmd_ = create_publisher<GearCommand>(input_prefix + "gear", qos);
 
-    cli_select_source_ = create_client<SelectCommandSource>("/control_command_gate/source/select");
+    cli_change_source_ = create_client<ChangeCommandSource>("/control_command_gate/source/change");
   }
 
   rclcpp::Subscription<Control>::SharedPtr sub_cmd_;
-  rclcpp::Client<SelectCommandSource>::SharedPtr cli_select_source_;
+  rclcpp::Client<ChangeCommandSource>::SharedPtr cli_change_source_;
 
   rclcpp::Publisher<Odometry>::SharedPtr pub_odom_;
   rclcpp::Publisher<AccelWithCovarianceStamped>::SharedPtr pub_acc_;
@@ -405,7 +406,7 @@ protected:
   // becomes OK, so keep publishing the command until the request succeeds.
   bool selectMainSource()
   {
-    using SharedFuture = rclcpp::Client<SelectCommandSource>::SharedFuture;
+    using SharedFuture = rclcpp::Client<ChangeCommandSource>::SharedFuture;
     std::optional<SharedFuture> future;
 
     for (size_t i = 0; i < 100; ++i) {
@@ -422,11 +423,10 @@ protected:
         }
         future.reset();
       }
-      if (!future && pub_sub_node_.cli_select_source_->service_is_ready()) {
-        auto req = std::make_shared<SelectCommandSource::Request>();
-        req->source = autoware::command_mode_types::sources::main;
-        req->transition = false;
-        future = pub_sub_node_.cli_select_source_->async_send_request(req).future.share();
+      if (!future && pub_sub_node_.cli_change_source_->service_is_ready()) {
+        auto req = std::make_shared<ChangeCommandSource::Request>();
+        req->source = main_source_id;
+        future = pub_sub_node_.cli_change_source_->async_send_request(req).future.share();
       }
       std::this_thread::sleep_for(std::chrono::milliseconds(30));
     }
