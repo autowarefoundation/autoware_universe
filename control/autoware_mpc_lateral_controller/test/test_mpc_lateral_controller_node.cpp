@@ -225,6 +225,22 @@ TEST_F(MpcLateralControllerNodeTest, EachParameterIsCopiedIntoItsOwnField)
   }
 }
 
+TEST_F(MpcLateralControllerNodeTest, RejectsInvalidDelayAndAcceptsTheNextValidUpdate)
+{
+  auto & node = make_node();
+  MpcLateralControllerNode controller(node, std::make_shared<diagnostic_updater::Updater>(node_));
+  const double original = node.get_parameter("input_delay").as_double();
+
+  const auto rejected = node.set_parameter(rclcpp::Parameter("input_delay", -0.03));
+  EXPECT_FALSE(rejected.successful);
+  EXPECT_FALSE(rejected.reason.empty());
+  EXPECT_DOUBLE_EQ(node.get_parameter("input_delay").as_double(), original);
+
+  const auto accepted = node.set_parameter(rclcpp::Parameter("input_delay", 0.09));
+  ASSERT_TRUE(accepted.successful) << accepted.reason;
+  EXPECT_DOUBLE_EQ(node.get_parameter("input_delay").as_double(), 0.09);
+}
+
 /// Each limit is paired with the curvature at the same position in the other list, and is
 /// given in degrees per second but kept in radians per second.
 TEST_F(MpcLateralControllerNodeTest, SteerRateLimitsByCurvatureArePairedAndInRadians)

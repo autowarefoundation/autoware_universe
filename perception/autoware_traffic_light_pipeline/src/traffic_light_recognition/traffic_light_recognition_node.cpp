@@ -18,18 +18,24 @@
 #include <exception>
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 namespace
 {
-// message_filters on ROS 2 Lyrical and later takes rclcpp::QoS, and removed subscriber.h.
-auto to_message_filters_qos(const rclcpp::QoS & qos)
+// message_filters::Subscriber::subscribe() takes only rmw_qos_profile_t on Humble and Jazzy, and
+// only rclcpp::QoS on Lyrical.
+template <typename SubscriberT>
+void subscribe_with_qos(
+  SubscriberT & subscriber, rclcpp::Node * node, const std::string & topic, const rclcpp::QoS & qos)
 {
-#if __has_include(<message_filters/subscriber.h>)
-  return qos.get_rmw_qos_profile();
-#else
-  return qos;
-#endif
+  // Cppcheck 2.13 cannot parse a bare decltype as the return type, and it wants const for auto &.
+  auto accepts_qos = [](auto && s) -> std::void_t<decltype(s.subscribe(node, topic, qos))> {};
+  if constexpr (std::is_invocable_v<decltype(accepts_qos), SubscriberT &>) {
+    subscriber.subscribe(node, topic, qos);
+  } else {
+    subscriber.subscribe(node, topic, qos.get_rmw_qos_profile());
+  }
 }
 }  // namespace
 
@@ -140,9 +146,8 @@ TrafficLightRecognitionNode::TrafficLightRecognitionNode(const rclcpp::NodeOptio
     "~/input/route", rclcpp::QoS{1}.transient_local(),
     std::bind(&TrafficLightRecognitionNode::route_callback, this, std::placeholders::_1),
     transient_local_options);
-  image_sub_.subscribe(this, "~/input/image", to_message_filters_qos(rclcpp::SensorDataQoS()));
-  camera_info_sub_.subscribe(
-    this, "~/input/camera_info", to_message_filters_qos(rclcpp::SensorDataQoS()));
+  subscribe_with_qos(image_sub_, this, "~/input/image", rclcpp::SensorDataQoS());
+  subscribe_with_qos(camera_info_sub_, this, "~/input/camera_info", rclcpp::SensorDataQoS());
   sync_ = std::make_unique<Sync>(SyncPolicy(10), image_sub_, camera_info_sub_);
   sync_->setMaxIntervalDuration(rclcpp::Duration::from_seconds(0.05));
   sync_->registerCallback(
