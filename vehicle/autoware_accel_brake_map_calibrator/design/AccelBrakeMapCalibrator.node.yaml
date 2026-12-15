@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 
 # node information
 name: AccelBrakeMapCalibrator.node
@@ -41,12 +41,14 @@ publishers:
     message_type: nav_msgs/msg/OccupancyGrid
   - name: occ_index
     message_type: visualization_msgs/msg/MarkerArray
+    debug: true
   - name: original_raw_map
     message_type: std_msgs/msg/Float32MultiArray
   - name: update_raw_map
     message_type: std_msgs/msg/Float32MultiArray
   - name: debug_values
     message_type: autoware_internal_debug_msgs/msg/Float32MultiArrayStamped
+    debug: true
   - name: current_map_error
     message_type: autoware_internal_debug_msgs/msg/Float32Stamped
   - name: updated_map_error

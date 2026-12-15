@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 # node information
 name: PerceptionAnalyticsPublisher.node
 package:
@@ -8,6 +8,7 @@ launch:
   plugin: autoware::perception_diagnostics::PerceptionAnalyticsPublisherNode
   executable: autoware_perception_analytics_publisher_node
   node_output: screen
+debug: true
 # interfaces
 subscribers:
   - name: objects

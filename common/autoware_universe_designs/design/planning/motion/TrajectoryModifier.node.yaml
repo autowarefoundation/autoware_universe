@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 # node information
 name: TrajectoryModifier.node
 package:
@@ -37,15 +37,19 @@ publishers:
   - name: processing_time_detail
     message_type: autoware_internal_debug_msgs/msg/ProcessingTimeDetail
     remap_target: ~/debug/processing_time_detail_ms
+    debug: true
   - name: processing_time
     message_type: autoware_internal_debug_msgs/msg/Float64Stamped
     remap_target: ~/debug/processing_time_ms
+    debug: true
   - name: cluster_points
     message_type: sensor_msgs/msg/PointCloud2
     remap_target: ~/obstacle_stop/debug/cluster_points
+    debug: true
   - name: marker
     message_type: visualization_msgs/msg/MarkerArray
     remap_target: ~/obstacle_stop/debug/marker
+    debug: true
 # parameters
 param_files:
   - name: trajectory_modifier_param

@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 # node information
 name: DiffusionPlanner.node
 package:
@@ -35,30 +35,39 @@ publishers:
   - name: traffic_signal
     message_type: autoware_perception_msgs/msg/TrafficLightGroup
     remap_target: ~/output/debug/traffic_signal
+    debug: true
   - name: route_marker
     message_type: visualization_msgs/msg/MarkerArray
     remap_target: ~/debug/route_marker
+    debug: true
   - name: lane_marker
     message_type: visualization_msgs/msg/MarkerArray
     remap_target: ~/debug/lane_marker
+    debug: true
   - name: linestring_marker
     message_type: visualization_msgs/msg/MarkerArray
     remap_target: ~/debug/linestring_marker
+    debug: true
   - name: processing_time_detail
     message_type: autoware_internal_debug_msgs/msg/ProcessingTimeTree
     remap_target: ~/debug/processing_time_detail_ms
+    debug: true
   - name: processing_time
     message_type: autoware_internal_debug_msgs/msg/Float64Stamped
     remap_target: ~/debug/processing_time_ms
+    debug: true
   - name: inference_time
     message_type: std_msgs/msg/Float64
     remap_target: ~/debug/inference_time_ms
+    debug: true
   - name: denoising_steps
     message_type: std_msgs/msg/Float32MultiArray
     remap_target: ~/debug/denoising_steps
+    debug: true
   - name: guidance_status
     message_type: autoware_internal_debug_msgs/msg/StringStamped
     remap_target: ~/debug/guidance_status
+    debug: true
 # parameters
 param_files:
   - name: diffusion_planner_param

@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 # node information
 name: AutonomousModeTransitionFlag.node
 package:
@@ -45,6 +45,7 @@ publishers:
   - name: debug_info
     message_type: autoware_operation_mode_transition_manager/msg/OperationModeTransitionManagerDebug
     remap_target: ~/debug_info
+    debug: true
 # parameters
 param_files:
   - name: operation_mode_transition_manager_param

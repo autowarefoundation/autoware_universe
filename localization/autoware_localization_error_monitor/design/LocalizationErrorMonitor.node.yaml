@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 # node information
 name: LocalizationErrorMonitor.node
 package:
@@ -16,6 +16,7 @@ publishers:
   - name: ellipse_marker
     message_type: visualization_msgs/msg/Marker
     remap_target: debug/ellipse_marker
+    debug: true
   - name: diagnostics
     message_type: diagnostic_msgs/msg/DiagnosticArray
     global: /diagnostics

@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 # node information
 name: YablocPredictor.node
 package:
@@ -30,9 +30,11 @@ publishers:
   - name: init_marker
     message_type: visualization_msgs/msg/Marker
     remap_target: ~/debug/init_marker
+    debug: true
   - name: particles_marker_array
     message_type: visualization_msgs/msg/MarkerArray
     remap_target: ~/debug/particles_marker_array
+    debug: true
   - name: tf
     message_type: tf2_msgs/msg/TFMessage
     global: /tf
