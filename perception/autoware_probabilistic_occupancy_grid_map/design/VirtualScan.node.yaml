@@ -1,0 +1,46 @@
+autoware_system_design_format: 0.3.0
+
+# node information
+name: VirtualScan.node
+
+package:
+  name: autoware_probabilistic_occupancy_grid_map
+  provider: autoware
+
+launch:
+  plugin: autoware::occupancy_grid_map::VirtualScanNode
+  executable: virtual_scan_node
+  node_output: screen
+
+# interface
+subscribers:
+  - name: ros_transform
+    message_type: tf2_msgs/msg/TFMessage
+    global: /tf
+  - name: pointcloud
+    message_type: sensor_msgs/msg/PointCloud2
+    remap_target: ~/input/pointcloud
+publishers:
+  - name: laserscan
+    message_type: sensor_msgs/msg/LaserScan
+    remap_target: ~/output/laserscan
+    qos:
+      reliability: best_effort
+      durability: volatile
+
+# parameters
+param_files:
+  - name: virtual_scan_param_file
+    default: config/virtual_scan.param.yaml
+    schema: schema/virtual_scan.schema.json
+
+param_values: []
+
+# processes
+processes:
+  - name: convert
+    trigger_conditions:
+      - and:
+          - on_input: pointcloud
+    outcomes:
+      - to_output: laserscan

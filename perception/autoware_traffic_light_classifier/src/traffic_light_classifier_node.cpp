@@ -19,8 +19,27 @@
 
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
+
+namespace
+{
+// message_filters::Subscriber::subscribe() takes only rmw_qos_profile_t on Humble and Jazzy, and
+// only rclcpp::QoS on Lyrical.
+template <typename SubscriberT>
+void subscribe_with_qos(
+  SubscriberT & subscriber, rclcpp::Node * node, const std::string & topic, const rclcpp::QoS & qos)
+{
+  // Cppcheck 2.13 cannot parse a bare decltype as the return type, and it wants const for auto &.
+  auto accepts_qos = [](auto && s) -> std::void_t<decltype(s.subscribe(node, topic, qos))> {};
+  if constexpr (std::is_invocable_v<decltype(accepts_qos), SubscriberT &>) {
+    subscriber.subscribe(node, topic, qos);
+  } else {
+    subscriber.subscribe(node, topic, qos.get_rmw_qos_profile());
+  }
+}
+}  // namespace
 
 namespace autoware::traffic_light
 {
@@ -70,7 +89,7 @@ TrafficLightClassifierNode::TrafficLightClassifierNode(const rclcpp::NodeOptions
   // the output had subscribers; always-on is simpler, and the callback no-ops until classifier_
   // is set.)
   image_sub_.subscribe(this, "~/input/image", "raw", rmw_qos_profile_sensor_data);
-  roi_sub_.subscribe(this, "~/input/rois", rclcpp::QoS{1}.get_rmw_qos_profile());
+  subscribe_with_qos(roi_sub_, this, "~/input/rois", rclcpp::QoS{1});
 
   int classifier_type = this->declare_parameter<int>("classifier_type");
   std::shared_ptr<ClassifierInterface> classifier_ptr;

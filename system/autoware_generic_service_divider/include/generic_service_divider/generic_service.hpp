@@ -16,6 +16,7 @@
 #define GENERIC_SERVICE_DIVIDER__GENERIC_SERVICE_HPP_
 
 #include "rclcpp/service.hpp"
+#include "rclcpp/version.h"
 #include "rcpputils/shared_library.hpp"
 #include "rosidl_typesupport_introspection_cpp/message_introspection.hpp"
 
@@ -25,6 +26,16 @@
 
 namespace generic_service_divider
 {
+// Humble and Jazzy pass the shared pointers of handle_request() and handle_response() by value.
+// Lyrical passes them by const reference.
+// Remove the #else branch when Autoware drops Jazzy support.
+#if RCLCPP_VERSION_GTE(31, 0, 0)
+using RequestHeaderArg = const std::shared_ptr<rmw_request_id_t> &;
+using MessageArg = const std::shared_ptr<void> &;
+#else
+using RequestHeaderArg = std::shared_ptr<rmw_request_id_t>;
+using MessageArg = std::shared_ptr<void>;
+#endif
 
 class GenericService;
 
@@ -51,8 +62,7 @@ public:
 
   std::shared_ptr<rmw_request_id_t> create_request_header() override;
 
-  void handle_request(
-    std::shared_ptr<rmw_request_id_t> request_header, std::shared_ptr<void> request) override;
+  void handle_request(RequestHeaderArg request_header, MessageArg request) override;
 
   SharedResponse create_response();
 

@@ -15,16 +15,42 @@
 #include "traffic_light_selector_node.hpp"
 
 #include <memory>
+#include <string>
+#include <type_traits>
+
+namespace
+{
+// The constructor of message_filters::Subscriber takes only rmw_qos_profile_t on Humble and Jazzy,
+// and only rclcpp::QoS on Lyrical.
+template <typename SubscriberT>
+auto to_message_filters_qos(const rclcpp::QoS & qos)
+{
+  if constexpr (
+    std::is_constructible_v<
+      SubscriberT, rclcpp::Node *, const std::string &, const rclcpp::QoS &>) {
+    return qos;
+  } else {
+    return qos.get_rmw_qos_profile();
+  }
+}
+}  // namespace
 
 namespace autoware::traffic_light
 {
 
 TrafficLightSelectorNode::TrafficLightSelectorNode(const rclcpp::NodeOptions & node_options)
 : rclcpp::Node("traffic_light_selector_node", node_options),
-  detected_rois_sub_(this, "input/detected_rois", rclcpp::QoS{1}.get_rmw_qos_profile()),
-  rough_rois_sub_(this, "input/rough_rois", rclcpp::QoS{1}.get_rmw_qos_profile()),
-  expected_rois_sub_(this, "input/expect_rois", rclcpp::QoS{1}.get_rmw_qos_profile()),
-  camera_info_sub_(this, "input/camera_info", rclcpp::SensorDataQoS().get_rmw_qos_profile()),
+  detected_rois_sub_(
+    this, "input/detected_rois",
+    to_message_filters_qos<decltype(detected_rois_sub_)>(rclcpp::QoS{1})),
+  rough_rois_sub_(
+    this, "input/rough_rois", to_message_filters_qos<decltype(rough_rois_sub_)>(rclcpp::QoS{1})),
+  expected_rois_sub_(
+    this, "input/expect_rois",
+    to_message_filters_qos<decltype(expected_rois_sub_)>(rclcpp::QoS{1})),
+  camera_info_sub_(
+    this, "input/camera_info",
+    to_message_filters_qos<decltype(camera_info_sub_)>(rclcpp::SensorDataQoS())),
   sync_(SyncPolicy(10), detected_rois_sub_, rough_rois_sub_, expected_rois_sub_, camera_info_sub_)
 {
   {

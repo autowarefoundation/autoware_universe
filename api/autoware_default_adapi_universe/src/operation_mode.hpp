@@ -26,9 +26,6 @@
 #include <unordered_map>
 #include <vector>
 
-// TODO(Takagi, Isamu): define interface
-#include <tier4_system_msgs/msg/operation_mode_availability.hpp>
-
 // This file should be included after messages.
 #include "utils/types.hpp"
 
@@ -51,11 +48,8 @@ private:
     autoware::component_interface_specs_universe::system::ChangeOperationMode::Service::Request;
   using AutowareControlRequest =
     autoware::component_interface_specs_universe::system::ChangeAutowareControl::Service::Request;
-  using OperationModeAvailability = tier4_system_msgs::msg::OperationModeAvailability;
 
-  OperationModeState::Message curr_state_;
-  OperationModeState::Message prev_state_;
-  std::unordered_map<OperationModeState::Message::_mode_type, bool> mode_available_;
+  std::optional<OperationModeState::Message> state_;
 
   rclcpp::CallbackGroup::SharedPtr group_cli_;
   AUTOWARE_TIMER_PTR timer_;
@@ -70,7 +64,6 @@ private:
   Cli<autoware::component_interface_specs_universe::system::ChangeOperationMode, NodeT> cli_mode_;
   Cli<autoware::component_interface_specs_universe::system::ChangeAutowareControl, NodeT>
     cli_control_;
-  AUTOWARE_SUBSCRIPTION_PTR(OperationModeAvailability) sub_availability_;
 
   void on_change_to_stop(
     const ChangeToStop::Service::Request::SharedPtr req,
@@ -91,12 +84,11 @@ private:
     const DisableAutowareControl::Service::Request::SharedPtr req,
     const DisableAutowareControl::Service::Response::SharedPtr res);
 
-  void on_state(const OperationModeState::Message::ConstSharedPtr msg);
-  void on_timer();
-  void update_state();
+  void on_state(const OperationModeState::Message & msg);
 
   template <class ResponseT>
   void change_mode(const ResponseT res, const OperationModeRequest::_mode_type mode);
+  bool is_mode_available(const OperationModeState::Message::_mode_type mode);
 };
 
 }  // namespace autoware::default_adapi

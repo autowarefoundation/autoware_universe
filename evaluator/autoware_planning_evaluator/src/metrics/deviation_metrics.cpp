@@ -18,6 +18,8 @@
 #include "autoware_utils/geometry/geometry.hpp"
 #include "autoware_utils/geometry/pose_deviation.hpp"
 
+#include <cmath>
+
 namespace planning_diagnostics
 {
 namespace metrics
@@ -60,7 +62,10 @@ Accumulator<double> calcLocalLateralTrajectoryDisplacement(
     autoware::motion_utils::calcLateralOffset(traj.points, ego_pose.position);
   const auto lateral_trajectory_displacement =
     std::abs(traj_lateral_deviation - prev_lateral_deviation);
-  stat.add(lateral_trajectory_displacement);
+  // a 1-point or fully overlapping trajectory has no lateral offset (NaN)
+  if (std::isfinite(lateral_trajectory_displacement)) {
+    stat.add(lateral_trajectory_displacement);
+  }
   return stat;
 }
 

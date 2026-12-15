@@ -25,6 +25,25 @@
 
 #include <memory>
 #include <string>
+#include <type_traits>
+
+namespace
+{
+// message_filters::Subscriber::subscribe() takes only rmw_qos_profile_t on Humble and Jazzy, and
+// only rclcpp::QoS on Lyrical.
+template <typename SubscriberT>
+void subscribe_with_qos(
+  SubscriberT & subscriber, rclcpp::Node * node, const std::string & topic, const rclcpp::QoS & qos)
+{
+  // Cppcheck 2.13 cannot parse a bare decltype as the return type, and it wants const for auto &.
+  auto accepts_qos = [](auto && s) -> std::void_t<decltype(s.subscribe(node, topic, qos))> {};
+  if constexpr (std::is_invocable_v<decltype(accepts_qos), SubscriberT &>) {
+    subscriber.subscribe(node, topic, qos);
+  } else {
+    subscriber.subscribe(node, topic, qos.get_rmw_qos_profile());
+  }
+}
+}  // namespace
 
 namespace autoware::traffic_light
 {
@@ -82,11 +101,10 @@ void TrafficLightRoiVisualizerNode::connect_cb()
     }
   } else if (!image_sub_.getSubscriber()) {
     image_sub_.subscribe(this, "~/input/image", "raw", rmw_qos_profile_sensor_data);
-    roi_sub_.subscribe(this, "~/input/rois", rclcpp::QoS{1}.get_rmw_qos_profile());
-    traffic_signals_sub_.subscribe(
-      this, "~/input/traffic_signals", rclcpp::QoS{1}.get_rmw_qos_profile());
+    subscribe_with_qos(roi_sub_, this, "~/input/rois", rclcpp::QoS{1});
+    subscribe_with_qos(traffic_signals_sub_, this, "~/input/traffic_signals", rclcpp::QoS{1});
     if (use_high_accuracy_detection_) {
-      rough_roi_sub_.subscribe(this, "~/input/rough/rois", rclcpp::QoS{1}.get_rmw_qos_profile());
+      subscribe_with_qos(rough_roi_sub_, this, "~/input/rough/rois", rclcpp::QoS{1});
     }
   }
 }

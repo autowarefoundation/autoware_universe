@@ -17,9 +17,9 @@
 #ifndef BAG_TIME_MANAGER_PANEL_HPP_
 #define BAG_TIME_MANAGER_PANEL_HPP_
 
-#include <qt5/QtWidgets/QComboBox>
-#include <qt5/QtWidgets/QLabel>
-#include <qt5/QtWidgets/QPushButton>
+#include <QComboBox>
+#include <QLabel>
+#include <QPushButton>
 #include <rclcpp/rclcpp.hpp>
 #include <rosbag2_interfaces/srv/pause.hpp>
 #include <rosbag2_interfaces/srv/resume.hpp>

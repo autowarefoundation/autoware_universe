@@ -15,6 +15,7 @@
 #ifndef GENERIC_SERVICE_DIVIDER__GENERIC_CLIENT_HPP_
 #define GENERIC_SERVICE_DIVIDER__GENERIC_CLIENT_HPP_
 
+#include "generic_service_divider/generic_service.hpp"
 #include "rcl/client.h"
 #include "rclcpp/client.hpp"
 #include "rcpputils/shared_library.hpp"
@@ -51,8 +52,7 @@ public:
 
   std::shared_ptr<rmw_request_id_t> create_request_header() override;
 
-  void handle_response(
-    std::shared_ptr<rmw_request_id_t> request_header, std::shared_ptr<void> response) override;
+  void handle_response(RequestHeaderArg request_header, MessageArg response) override;
 
   SharedRequest create_request();
 

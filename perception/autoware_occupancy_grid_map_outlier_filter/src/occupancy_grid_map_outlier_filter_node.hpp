@@ -22,6 +22,11 @@
 #include <message_filters/subscriber.hpp>
 #include <message_filters/sync_policies/exact_time.hpp>
 #include <message_filters/synchronizer.hpp>
+#ifdef _OPENMP
+// PCL 1.15 registration and radius_outlier_removal headers call omp_get_num_procs() without
+// including omp.h.
+#include <omp.h>
+#endif
 #include <pcl/common/impl/common.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <tf2_ros/buffer.hpp>

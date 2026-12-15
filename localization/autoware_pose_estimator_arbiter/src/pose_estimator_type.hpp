@@ -15,7 +15,11 @@
 #ifndef POSE_ESTIMATOR_TYPE_HPP_
 #define POSE_ESTIMATOR_TYPE_HPP_
 
+#if __has_include(<magic_enum/magic_enum.hpp>)
+#include <magic_enum/magic_enum.hpp>
+#else
 #include <magic_enum.hpp>
+#endif
 
 namespace autoware::pose_estimator_arbiter
 {

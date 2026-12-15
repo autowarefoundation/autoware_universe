@@ -18,7 +18,26 @@
 
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <vector>
+
+namespace
+{
+// message_filters::Subscriber::subscribe() takes only rmw_qos_profile_t on Humble and Jazzy, and
+// only rclcpp::QoS on Lyrical.
+template <typename SubscriberT>
+void subscribe_with_qos(
+  SubscriberT & subscriber, rclcpp::Node * node, const std::string & topic, const rclcpp::QoS & qos)
+{
+  // Cppcheck 2.13 cannot parse a bare decltype as the return type, and it wants const for auto &.
+  auto accepts_qos = [](auto && s) -> std::void_t<decltype(s.subscribe(node, topic, qos))> {};
+  if constexpr (std::is_invocable_v<decltype(accepts_qos), SubscriberT &>) {
+    subscriber.subscribe(node, topic, qos);
+  } else {
+    subscriber.subscribe(node, topic, qos.get_rmw_qos_profile());
+  }
+}
+}  // namespace
 
 namespace autoware
 {
@@ -125,24 +144,20 @@ void TRTBEVDetNode::startImageSubscription()
   using std::placeholders::_5;
   using std::placeholders::_6;
 
-  sub_f_img_.subscribe(
-    this, "~/input/topic_img_front", rclcpp::SensorDataQoS{}.keep_last(1).get_rmw_qos_profile());
-  sub_b_img_.subscribe(
-    this, "~/input/topic_img_back", rclcpp::SensorDataQoS{}.keep_last(1).get_rmw_qos_profile());
+  subscribe_with_qos(
+    sub_f_img_, this, "~/input/topic_img_front", rclcpp::SensorDataQoS{}.keep_last(1));
+  subscribe_with_qos(
+    sub_b_img_, this, "~/input/topic_img_back", rclcpp::SensorDataQoS{}.keep_last(1));
 
-  sub_fl_img_.subscribe(
-    this, "~/input/topic_img_front_left",
-    rclcpp::SensorDataQoS{}.keep_last(1).get_rmw_qos_profile());
-  sub_fr_img_.subscribe(
-    this, "~/input/topic_img_front_right",
-    rclcpp::SensorDataQoS{}.keep_last(1).get_rmw_qos_profile());
+  subscribe_with_qos(
+    sub_fl_img_, this, "~/input/topic_img_front_left", rclcpp::SensorDataQoS{}.keep_last(1));
+  subscribe_with_qos(
+    sub_fr_img_, this, "~/input/topic_img_front_right", rclcpp::SensorDataQoS{}.keep_last(1));
 
-  sub_bl_img_.subscribe(
-    this, "~/input/topic_img_back_left",
-    rclcpp::SensorDataQoS{}.keep_last(1).get_rmw_qos_profile());
-  sub_br_img_.subscribe(
-    this, "~/input/topic_img_back_right",
-    rclcpp::SensorDataQoS{}.keep_last(1).get_rmw_qos_profile());
+  subscribe_with_qos(
+    sub_bl_img_, this, "~/input/topic_img_back_left", rclcpp::SensorDataQoS{}.keep_last(1));
+  subscribe_with_qos(
+    sub_br_img_, this, "~/input/topic_img_back_right", rclcpp::SensorDataQoS{}.keep_last(1));
 
   sync_ = std::make_shared<Sync>(
     MultiCameraApproxSync(10), sub_fl_img_, sub_f_img_, sub_fr_img_, sub_bl_img_, sub_b_img_,

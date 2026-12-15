@@ -28,6 +28,11 @@
 #include <boost/uuid/uuid_generators.hpp>
 #include <boost/uuid/uuid_hash.hpp>
 
+#ifdef _OPENMP
+// PCL 1.15 registration and radius_outlier_removal headers call omp_get_num_procs() without
+// including omp.h.
+#include <omp.h>
+#endif
 #include <pcl/filters/crop_box.h>
 #include <pcl/filters/crop_hull.h>
 #include <pcl/filters/extract_indices.h>

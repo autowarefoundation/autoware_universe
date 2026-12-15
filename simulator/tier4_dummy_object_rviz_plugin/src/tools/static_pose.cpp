@@ -16,7 +16,13 @@
 
 #include <autoware/object_recognition_utils/pointcloud_classification.hpp>
 #include <autoware/point_types/types.hpp>
+
+#if __has_include(<magic_enum/magic_enum.hpp>)
+#include <magic_enum/magic_enum.hpp>
+#else
 #include <magic_enum.hpp>
+#endif
+
 #include <rviz_common/display_context.hpp>
 
 #include <algorithm>

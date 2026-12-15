@@ -32,7 +32,12 @@ public:
 protected:
   void paintEvent(QPaintEvent * event) override;
   void mouseReleaseEvent(QMouseEvent * event) override;
+  // Qt 6 changed the enterEvent() argument from QEvent to QEnterEvent.
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+  void enterEvent(QEnterEvent * event) override;
+#else
   void enterEvent(QEvent * event) override;
+#endif
   void leaveEvent(QEvent * event) override;
 
 private:

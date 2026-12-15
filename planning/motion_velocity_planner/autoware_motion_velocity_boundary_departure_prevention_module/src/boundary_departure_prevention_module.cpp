@@ -27,7 +27,13 @@
 #include <autoware/trajectory/trajectory_point.hpp>
 #include <autoware/trajectory/utils/closest.hpp>
 #include <autoware_utils_uuid/uuid_helper.hpp>
+
+#if __has_include(<magic_enum/magic_enum.hpp>)
+#include <magic_enum/magic_enum.hpp>
+#else
 #include <magic_enum.hpp>
+#endif
+
 #include <range/v3/algorithm.hpp>
 #include <range/v3/view.hpp>
 

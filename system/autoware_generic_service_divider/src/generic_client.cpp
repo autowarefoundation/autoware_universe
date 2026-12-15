@@ -61,8 +61,7 @@ std::shared_ptr<rmw_request_id_t> GenericClient::create_request_header()
   return std::make_shared<rmw_request_id_t>();
 }
 
-void GenericClient::handle_response(
-  std::shared_ptr<rmw_request_id_t> request_header, std::shared_ptr<void> response)
+void GenericClient::handle_response(RequestHeaderArg request_header, MessageArg response)
 {
   ResponseCallback callback;
   SharedFuture future;

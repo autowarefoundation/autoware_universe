@@ -16,9 +16,9 @@
   <buildtool_depend>autoware_cmake</buildtool_depend>
 
   <depend>autoware_internal_planning_msgs</depend>
-  <depend>libqt5-core</depend>
-  <depend>libqt5-gui</depend>
-  <depend>libqt5-widgets</depend>
+  <depend>libqtcore</depend>
+  <depend>libqtgui</depend>
+  <depend>libqtwidgets</depend>
   <depend>pluginlib</depend>
   <depend>qt-base-dev</depend>
   <depend>rclcpp</depend>

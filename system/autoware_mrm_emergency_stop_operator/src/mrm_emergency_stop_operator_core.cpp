@@ -35,14 +35,7 @@ MrmEmergencyStopOperator::MrmEmergencyStopOperator(const rclcpp::NodeOptions & n
     "~/input/control/control_cmd", 1,
     std::bind(&MrmEmergencyStopOperator::onControlCommand, this, std::placeholders::_1));
 
-  // Server
-  service_operation_ = create_service<OperateMrm>(
-    "~/input/mrm/emergency_stop/operate", std::bind(
-                                            &MrmEmergencyStopOperator::operateEmergencyStop, this,
-                                            std::placeholders::_1, std::placeholders::_2));
-
   // Publisher
-  pub_status_ = create_publisher<MrmBehaviorStatus>("~/output/mrm/emergency_stop/status", 1);
   pub_control_cmd_ = create_publisher<Control>("~/output/mrm/emergency_stop/control_cmd", 1);
 
   // Timer
@@ -51,7 +44,7 @@ MrmEmergencyStopOperator::MrmEmergencyStopOperator(const rclcpp::NodeOptions & n
     this, get_clock(), update_period_ns, std::bind(&MrmEmergencyStopOperator::onTimer, this));
 
   // Initialize
-  status_.state = MrmBehaviorStatus::AVAILABLE;
+  is_operating_ = false;
   is_prev_control_cmd_subscribed_ = false;
 
   // Parameter Callback
@@ -84,32 +77,15 @@ rcl_interfaces::msg::SetParametersResult MrmEmergencyStopOperator::onParameter(
 
 void MrmEmergencyStopOperator::onControlCommand(const Control & msg)
 {
-  if (status_.state != MrmBehaviorStatus::OPERATING) {
+  if (!is_operating_) {
     prev_control_cmd_ = msg;
     is_prev_control_cmd_subscribed_ = true;
   }
 }
 
-void MrmEmergencyStopOperator::operateEmergencyStop(
-  const AUTOWARE_SERVER_REQUEST_PTR(OperateMrm) request,
-  AUTOWARE_SERVER_RESPONSE_PTR(OperateMrm) response)
-{
-  if (request->operate == true) {
-    status_.state = MrmBehaviorStatus::OPERATING;
-    response->response.success = true;
-  } else {
-    status_.state = MrmBehaviorStatus::AVAILABLE;
-    response->response.success = true;
-  }
-}
-
 void MrmEmergencyStopOperator::onDrivingModeRequest(const DrivingModeRequest & msg)
 {
-  if (msg.mode == driving_mode_id_) {
-    status_.state = MrmBehaviorStatus::OPERATING;
-  } else {
-    status_.state = MrmBehaviorStatus::AVAILABLE;
-  }
+  is_operating_ = (msg.mode == driving_mode_id_);
 }
 
 void MrmEmergencyStopOperator::onDrivingModeInfo(const DrivingModeInfo & msg)
@@ -130,7 +106,7 @@ void MrmEmergencyStopOperator::publishDrivingModeActive() const
 
   tier4_system_msgs::msg::DrivingModeFlagItem item;
   item.mode = driving_mode_id_.value();
-  item.flag = (status_.state == MrmBehaviorStatus::OPERATING);
+  item.flag = is_operating_;
 
   DrivingModeFlag msg;
   msg.stamp = this->now();
@@ -143,36 +119,18 @@ void MrmEmergencyStopOperator::publishMrmState() const
   // See the following page for the definition of the MRM state.
   // https://autowarefoundation.github.io/autoware-documentation/main/design/autoware-architecture-v1/interfaces/ad-api/features/fail-safe/#mrm-state
   using tier4_system_msgs::msg::DrivingModeMrmStateItem;
-  const auto convert_mrm_state = [](const uint8_t state) {
-    // clang-format off
-    switch (state) {
-      case MrmBehaviorStatus::AVAILABLE: return DrivingModeMrmStateItem::NORMAL;
-      case MrmBehaviorStatus::OPERATING: return DrivingModeMrmStateItem::OPERATING;
-      default:                           return DrivingModeMrmStateItem::UNKNOWN;
-    }
-    // clang-format on
-  };
-
   if (!driving_mode_id_) {
     return;
   }
 
   DrivingModeMrmStateItem item;
   item.mode = driving_mode_id_.value();
-  item.state = convert_mrm_state(status_.state);
+  item.state = is_operating_ ? DrivingModeMrmStateItem::OPERATING : DrivingModeMrmStateItem::NORMAL;
 
   auto msg = ALLOCATE_OUTPUT_MESSAGE_UNIQUE(pub_mrm_state_);
   msg->stamp = this->now();
   msg->items = {item};
   pub_mrm_state_->publish(std::move(msg));
-}
-
-void MrmEmergencyStopOperator::publishStatus() const
-{
-  auto status = ALLOCATE_OUTPUT_MESSAGE_UNIQUE(pub_status_);
-  *status = status_;
-  status->stamp = this->now();
-  pub_status_->publish(std::move(status));
 }
 
 void MrmEmergencyStopOperator::publishControlCommand(const Control & command) const
@@ -184,14 +142,13 @@ void MrmEmergencyStopOperator::publishControlCommand(const Control & command) co
 
 void MrmEmergencyStopOperator::onTimer()
 {
-  if (status_.state == MrmBehaviorStatus::OPERATING) {
+  if (is_operating_) {
     auto control_cmd = calcTargetAcceleration(prev_control_cmd_);
     publishControlCommand(control_cmd);
     prev_control_cmd_ = control_cmd;
   } else {
     publishControlCommand(prev_control_cmd_);
   }
-  publishStatus();
   publishDrivingModeActive();
   publishMrmState();
 }

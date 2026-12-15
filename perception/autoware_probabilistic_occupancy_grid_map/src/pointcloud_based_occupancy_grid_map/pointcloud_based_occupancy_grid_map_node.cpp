@@ -49,7 +49,6 @@ PointcloudBasedOccupancyGridMapNode::PointcloudBasedOccupancyGridMapNode(
 : autoware::agnocast_wrapper::Node("pointcloud_based_occupancy_grid_map_node", node_options)
 {
   using std::placeholders::_1;
-  using std::placeholders::_2;
 
   /* params */
   map_frame_ = this->declare_parameter<std::string>("map_frame");

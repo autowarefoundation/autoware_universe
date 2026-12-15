@@ -228,7 +228,22 @@ TEST(PidLongitudinalController, StoppedStateOutputsStoppedStateCommand)
   // Assert
   EXPECT_EQ(result.control_state, ControlState::STOPPED);
   EXPECT_FLOAT_EQ(result.output.control_cmd.velocity, config.stopped_state_params.vel);
+  EXPECT_TRUE(result.output.control_cmd.is_defined_acceleration);
   EXPECT_FLOAT_EQ(result.output.control_cmd.acceleration, config.stopped_state_params.acc);
+}
+
+TEST(PidLongitudinalController, ZeroAccelerationIsAnExplicitTarget)
+{
+  auto config = make_default_config();
+  config.stopped_state_params.acc = 0.0;
+  PidLongitudinalController controller(config);
+  const auto input = make_input_data(make_straight_trajectory(10, 0.0));
+
+  const auto result = controller.run(input, make_time(0.0), {});
+
+  ASSERT_TRUE(result.has_value());
+  EXPECT_FLOAT_EQ(result->control_cmd.acceleration, 0.0f);
+  EXPECT_TRUE(result->control_cmd.is_defined_acceleration);
 }
 
 TEST(PidLongitudinalController, DepartsToDriveWhenFarFromStopAndKeepStoppedDisabled)

@@ -14,9 +14,9 @@
   <buildtool_depend>ament_cmake_auto</buildtool_depend>
 
   <depend>autoware_vehicle_msgs</depend>
-  <depend>libqt5-core</depend>
-  <depend>libqt5-gui</depend>
-  <depend>libqt5-widgets</depend>
+  <depend>libqtcore</depend>
+  <depend>libqtgui</depend>
+  <depend>libqtwidgets</depend>
   <depend>qt-base-dev</depend>
   <depend>rclcpp</depend>
   <depend>rviz_common</depend>

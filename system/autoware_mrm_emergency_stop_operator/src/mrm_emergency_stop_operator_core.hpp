@@ -25,8 +25,6 @@
 #include <tier4_system_msgs/msg/driving_mode_info.hpp>
 #include <tier4_system_msgs/msg/driving_mode_mrm_state.hpp>
 #include <tier4_system_msgs/msg/driving_mode_request.hpp>
-#include <tier4_system_msgs/msg/mrm_behavior_status.hpp>
-#include <tier4_system_msgs/srv/operate_mrm.hpp>
 
 // ROS 2 core
 #include <autoware/agnocast_wrapper/node.hpp>
@@ -40,8 +38,6 @@ using tier4_system_msgs::msg::DrivingModeFlag;
 using tier4_system_msgs::msg::DrivingModeInfo;
 using tier4_system_msgs::msg::DrivingModeMrmState;
 using tier4_system_msgs::msg::DrivingModeRequest;
-using tier4_system_msgs::msg::MrmBehaviorStatus;
-using tier4_system_msgs::srv::OperateMrm;
 
 struct Parameters
 {
@@ -68,18 +64,9 @@ private:
 
   void onControlCommand(const Control & msg);
 
-  // Server
-  AUTOWARE_SERVICE_PTR(OperateMrm) service_operation_;
-
-  void operateEmergencyStop(
-    const AUTOWARE_SERVER_REQUEST_PTR(OperateMrm) request,
-    AUTOWARE_SERVER_RESPONSE_PTR(OperateMrm) response);
-
   // Publisher
-  AUTOWARE_PUBLISHER_PTR(MrmBehaviorStatus) pub_status_;
   AUTOWARE_PUBLISHER_PTR(Control) pub_control_cmd_;
 
-  void publishStatus() const;
   void publishControlCommand(const Control & command) const;
 
   // Timer
@@ -88,7 +75,7 @@ private:
   void onTimer();
 
   // States
-  MrmBehaviorStatus status_;
+  bool is_operating_;
   Control prev_control_cmd_;
   bool is_prev_control_cmd_subscribed_;
 

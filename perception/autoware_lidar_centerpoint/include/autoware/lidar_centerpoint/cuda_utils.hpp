@@ -44,6 +44,7 @@
 
 #include "cuda_runtime_api.h"
 
+#include <cstdint>
 #include <memory>
 #include <sstream>
 #include <stdexcept>

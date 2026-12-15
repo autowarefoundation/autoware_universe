@@ -65,6 +65,11 @@ ament_auto_add_library(${PROJECT_NAME} SHARED
   src/utils/trajectory_utils.cpp
   src/utils/geometry_utils.cpp
 )
+# GCC 15 reports a false -Wmaybe-uninitialized inside Boost.Geometry disjoint (linear_areal.hpp)
+# for src/utils/geometry_utils.cpp.
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 15)
+  target_compile_options(${PROJECT_NAME} PRIVATE -Wno-error=maybe-uninitialized)
+endif()
 
 autoware_agnocast_wrapper_setup(${PROJECT_NAME})
 

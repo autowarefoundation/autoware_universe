@@ -28,6 +28,25 @@
 
 #include <memory>
 #include <string>
+#include <type_traits>
+
+namespace
+{
+// message_filters::Subscriber::subscribe() takes only rmw_qos_profile_t on Humble and Jazzy, and
+// only rclcpp::QoS on Lyrical.
+template <typename SubscriberT>
+void subscribe_with_qos(
+  SubscriberT & subscriber, rclcpp::Node * node, const std::string & topic, const rclcpp::QoS & qos)
+{
+  // Cppcheck 2.13 cannot parse a bare decltype as the return type, and it wants const for auto &.
+  auto accepts_qos = [](auto && s) -> std::void_t<decltype(s.subscribe(node, topic, qos))> {};
+  if constexpr (std::is_invocable_v<decltype(accepts_qos), SubscriberT &>) {
+    subscriber.subscribe(node, topic, qos);
+  } else {
+    subscriber.subscribe(node, topic, qos.get_rmw_qos_profile());
+  }
+}
+}  // namespace
 
 namespace autoware::occupancy_grid_map
 {
@@ -61,13 +80,13 @@ LaserscanBasedOccupancyGridMapNode::LaserscanBasedOccupancyGridMapNode(
     this->declare_parameter<bool>("input_obstacle_and_raw_pointcloud");
 
   /* Subscriber and publisher */
-  laserscan_sub_.subscribe(
-    this, "~/input/laserscan", rclcpp::SensorDataQoS{}.keep_last(1).get_rmw_qos_profile());
-  obstacle_pointcloud_sub_.subscribe(
-    this, "~/input/obstacle_pointcloud",
-    rclcpp::SensorDataQoS{}.keep_last(1).get_rmw_qos_profile());
-  raw_pointcloud_sub_.subscribe(
-    this, "~/input/raw_pointcloud", rclcpp::SensorDataQoS{}.keep_last(1).get_rmw_qos_profile());
+  subscribe_with_qos(
+    laserscan_sub_, this, "~/input/laserscan", rclcpp::SensorDataQoS{}.keep_last(1));
+  subscribe_with_qos(
+    obstacle_pointcloud_sub_, this, "~/input/obstacle_pointcloud",
+    rclcpp::SensorDataQoS{}.keep_last(1));
+  subscribe_with_qos(
+    raw_pointcloud_sub_, this, "~/input/raw_pointcloud", rclcpp::SensorDataQoS{}.keep_last(1));
   // add dummy callback to enable passthrough filter
   laserscan_sub_.registerCallback(
     std::bind(&LaserscanBasedOccupancyGridMapNode::onDummyPointCloud2, this, _1));
