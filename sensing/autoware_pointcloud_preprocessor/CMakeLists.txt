@@ -429,7 +429,10 @@ install(TARGETS _concatenate_pointclouds_pybind _distortion_corrector_pybind
 )
 ament_python_install_package(${PROJECT_NAME} PACKAGE_DIR python/${PROJECT_NAME})
 
-autoware_ament_auto_package(EXPORT_LIBRARY_TARGETS CONFIG_EXTRAS cmake/find_cgal.cmake INSTALL_TO_SHARE
+autoware_ament_auto_package(
+  EXPORT_LIBRARY_TARGETS
+  CONFIG_EXTRAS cmake/find_dependencies.cmake
+  INSTALL_TO_SHARE
   launch
   config
 )

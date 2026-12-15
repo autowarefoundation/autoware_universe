@@ -14,3 +14,4 @@
 
 include(CMakeFindDependencyMacro)
 find_dependency(CGAL COMPONENTS Core)
+find_dependency(OpenCV COMPONENTS core imgproc)
