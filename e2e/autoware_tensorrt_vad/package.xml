@@ -11,6 +11,9 @@
 
   <buildtool_depend>ament_cmake</buildtool_depend>
   <buildtool_depend>autoware_cmake</buildtool_depend>
+
+  <build_depend>autoware_utils_image_transport</build_depend>
+
   <!-- ROS 2 core dependencies -->
   <depend>autoware_adapi_v1_msgs</depend>
   <depend>autoware_internal_planning_msgs</depend>

@@ -16,6 +16,7 @@
 
 #include "utils/transform_utils.hpp"
 
+#include <autoware_utils_image_transport/image_transport.hpp>
 #include <rclcpp_components/register_node_macro.hpp>
 
 #include <geometry_msgs/msg/accel_with_covariance_stamped.hpp>
@@ -34,27 +35,8 @@
 #include <stdexcept>
 #include <string>
 #include <tuple>
-#include <type_traits>
 #include <utility>
 #include <vector>
-
-namespace
-{
-template <typename NodeT>
-auto create_image_subscription(
-  NodeT & node, const std::string & topic, const image_transport::Subscriber::Callback & callback,
-  const std::string & transport, const rclcpp::QoS & qos)
-{
-  auto accepts_qos = [](auto && n) -> std::void_t<decltype(image_transport::create_subscription(
-                                     n, topic, callback, transport, qos))> {};
-  if constexpr (std::is_invocable_v<decltype(accepts_qos), NodeT &>) {
-    return image_transport::create_subscription(node, topic, callback, transport, qos);
-  } else {
-    return image_transport::create_subscription(
-      &node, topic, callback, transport, qos.get_rmw_qos_profile());
-  }
-}
-}  // namespace
 
 namespace autoware::tensorrt_vad
 {
@@ -614,8 +596,8 @@ void VadNode::create_camera_image_subscribers(const rclcpp::QoS & sensor_qos)
       RCLCPP_INFO(
         this->get_logger(), "Creating image subscriber %d for topic: %s, transport: %s", i,
         image_topic.c_str(), transport);
-      camera_image_subs_[i] =
-        create_image_subscription(*this, image_topic, callback, transport, sensor_qos);
+      camera_image_subs_[i] = autoware_utils_image_transport::create_subscription(
+        *this, image_topic, callback, transport, sensor_qos);
       RCLCPP_INFO(this->get_logger(), "Image subscriber %d created successfully", i);
     }
   } catch (const std::exception & e) {
