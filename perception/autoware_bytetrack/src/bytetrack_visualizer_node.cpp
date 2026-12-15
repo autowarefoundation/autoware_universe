@@ -33,6 +33,35 @@
 
 namespace
 {
+template <typename NodeT>
+auto create_image_publisher(NodeT & node, const std::string & topic)
+{
+  const rclcpp::QoS qos{rclcpp::QoSInitialization::from_rmw(rmw_qos_profile_default)};
+  auto accepts_qos =
+    [](auto && n) -> std::void_t<decltype(image_transport::create_publisher(n, topic, qos))> {};
+  if constexpr (std::is_invocable_v<decltype(accepts_qos), NodeT &>) {
+    return image_transport::create_publisher(node, topic, qos);
+  } else {
+    return image_transport::create_publisher(&node, topic);
+  }
+}
+
+template <typename NodeT>
+void subscribe_image(
+  NodeT & node, image_transport::SubscriberFilter & subscriber, const std::string & topic,
+  const std::string & transport, const rmw_qos_profile_t & profile)
+{
+  // Discovery can report an unknown history policy. Preserve the old SubscriberFilter conversion.
+  const rclcpp::QoS qos{rclcpp::QoSInitialization::from_rmw(profile), profile};
+  auto accepts_qos =
+    [](auto && n) -> std::void_t<decltype(subscriber.subscribe(n, topic, transport, qos))> {};
+  if constexpr (std::is_invocable_v<decltype(accepts_qos), NodeT &>) {
+    subscriber.subscribe(node, topic, transport, qos);
+  } else {
+    subscriber.subscribe(&node, topic, transport, profile);
+  }
+}
+
 // message_filters::Subscriber::subscribe() takes only rmw_qos_profile_t on Humble and Jazzy, and
 // only rclcpp::QoS on Lyrical.
 template <typename SubscriberT>
@@ -63,12 +92,7 @@ ByteTrackVisualizerNode::ByteTrackVisualizerNode(const rclcpp::NodeOptions & nod
   timer_ = rclcpp::create_timer(
     this, get_clock(), 100ms, std::bind(&ByteTrackVisualizerNode::on_timer, this));
 
-#if __has_include(<image_transport/node_interfaces.hpp>)
-  const rclcpp::QoS image_qos{rclcpp::QoSInitialization::from_rmw(rmw_qos_profile_default)};
-  image_pub_ = image_transport::create_publisher(*this, "~/out/image", image_qos);
-#else
-  image_pub_ = image_transport::create_publisher(this, "~/out/image");
-#endif
+  image_pub_ = create_image_publisher(*this, "~/out/image");
 }
 
 ByteTrackVisualizerNode::~ByteTrackVisualizerNode()
@@ -119,15 +143,8 @@ void ByteTrackVisualizerNode::on_timer()
   if (is_image_query_succeeded && is_rect_query_succeeded && is_uuid_query_succeeded) {
     // All queries are succeeded. Stop the timer and start subscribing
     std::string conversion_type = use_raw_ ? "raw" : "compressed";
-#if __has_include(<image_transport/node_interfaces.hpp>)
-    // Discovery can report an unknown history policy. Preserve the old SubscriberFilter conversion.
-    const auto & profile = image_qos.get_rmw_qos_profile();
-    image_sub_.subscribe(
-      *this, image_topic, conversion_type,
-      rclcpp::QoS{rclcpp::QoSInitialization::from_rmw(profile), profile});
-#else
-    image_sub_.subscribe(this, image_topic, conversion_type, image_qos.get_rmw_qos_profile());
-#endif
+    subscribe_image(
+      *this, image_sub_, image_topic, conversion_type, image_qos.get_rmw_qos_profile());
     subscribe_with_qos(rect_sub_, this, rect_topic, rect_qos);
     subscribe_with_qos(uuid_sub_, this, uuid_topic, uuid_qos);
     // Since rect and uuid topics inherit the header information from the source image,

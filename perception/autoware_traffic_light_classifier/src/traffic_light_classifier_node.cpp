@@ -25,6 +25,32 @@
 
 namespace
 {
+template <typename NodeT>
+void subscribe_image(
+  NodeT & node, image_transport::SubscriberFilter & subscriber, const std::string & topic,
+  const std::string & transport, const rclcpp::QoS & qos)
+{
+  auto accepts_qos =
+    [](auto && n) -> std::void_t<decltype(subscriber.subscribe(n, topic, transport, qos))> {};
+  if constexpr (std::is_invocable_v<decltype(accepts_qos), NodeT &>) {
+    subscriber.subscribe(node, topic, transport, qos);
+  } else {
+    subscriber.subscribe(&node, topic, transport, qos.get_rmw_qos_profile());
+  }
+}
+
+template <typename NodeT>
+auto create_image_publisher(NodeT & node, const std::string & topic, const rclcpp::QoS & qos)
+{
+  auto accepts_qos =
+    [](auto && n) -> std::void_t<decltype(image_transport::create_publisher(n, topic, qos))> {};
+  if constexpr (std::is_invocable_v<decltype(accepts_qos), NodeT &>) {
+    return image_transport::create_publisher(node, topic, qos);
+  } else {
+    return image_transport::create_publisher(&node, topic, qos.get_rmw_qos_profile());
+  }
+}
+
 // message_filters::Subscriber::subscribe() takes only rmw_qos_profile_t on Humble and Jazzy, and
 // only rclcpp::QoS on Lyrical.
 template <typename SubscriberT>
@@ -88,11 +114,7 @@ TrafficLightClassifierNode::TrafficLightClassifierNode(const rclcpp::NodeOptions
   // image_roi_callback. (Previously a 100 ms timer-driven connectCb subscribed lazily, only while
   // the output had subscribers; always-on is simpler, and the callback no-ops until classifier_
   // is set.)
-#if __has_include(<image_transport/node_interfaces.hpp>)
-  image_sub_.subscribe(*this, "~/input/image", "raw", rclcpp::SensorDataQoS{});
-#else
-  image_sub_.subscribe(this, "~/input/image", "raw", rmw_qos_profile_sensor_data);
-#endif
+  subscribe_image(*this, image_sub_, "~/input/image", "raw", rclcpp::SensorDataQoS{});
   subscribe_with_qos(roi_sub_, this, "~/input/rois", rclcpp::QoS{1});
 
   int classifier_type = this->declare_parameter<int>("classifier_type");
@@ -126,13 +148,7 @@ TrafficLightClassifierNode::TrafficLightClassifierNode(const rclcpp::NodeOptions
     classifier_ = std::make_unique<TrafficLightClassifier>(
       classifier_ptr, classify_traffic_light_type, over_exposure_threshold,
       under_exposure_threshold);
-#if __has_include(<image_transport/node_interfaces.hpp>)
-    debug_image_pub_ =
-      image_transport::create_publisher(*this, "~/output/debug/image", rclcpp::QoS{1});
-#else
-    debug_image_pub_ = image_transport::create_publisher(
-      this, "~/output/debug/image", rclcpp::QoS{1}.get_rmw_qos_profile());
-#endif
+    debug_image_pub_ = create_image_publisher(*this, "~/output/debug/image", rclcpp::QoS{1});
   }
 
   diagnostics_interface_ptr_ =
