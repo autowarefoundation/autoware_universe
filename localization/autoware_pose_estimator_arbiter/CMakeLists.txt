@@ -6,7 +6,7 @@ autoware_package()
 
 find_package(magic_enum CONFIG REQUIRED)
 
-find_package(PCL REQUIRED COMPONENTS common)
+find_package(PCL REQUIRED COMPONENTS common kdtree)
 include_directories(
   SYSTEM ${PCL_INCLUDE_DIRS}
   src
