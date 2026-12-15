@@ -71,15 +71,11 @@ public:
    * @param time_has_passed wether to sleep for a certain time to make sure the timeout period of
    * the function has expired or not.
    */
-  bool test_check_remote_topic_rate(bool received_data, bool is_auto, bool time_has_passed)
+  bool test_check_remote_topic_rate(bool received_data, bool time_has_passed)
   {
     if (!received_data) {
       return external_cmd_converter_->check_remote_topic_rate();
     }
-    GateMode gate;
-    gate.data = (is_auto) ? tier4_control_msgs::msg::GateMode::AUTO
-                          : tier4_control_msgs::msg::GateMode::EXTERNAL;
-    external_cmd_converter_->current_gate_mode_ = std::make_shared<GateMode>(gate);
     external_cmd_converter_->latest_cmd_received_time_ =
       std::make_shared<rclcpp::Time>(external_cmd_converter_->now());
 
@@ -96,23 +92,17 @@ public:
    * different circumstances:
    * @param received_data wether to simulate if the emergency heartbeat and gate mode messages have
    * been received or not
-   * @param is_auto set the gate mode to Auto or External
    * @param time_has_passed wether to sleep for a certain time to make sure the timeout period of
    * the function has expired or not.
    */
-  bool test_check_emergency_stop_topic_timeout(
-    bool received_data, bool is_auto, bool time_has_passed)
+  bool test_check_emergency_stop_topic_timeout(bool received_data, bool time_has_passed)
   {
     if (!received_data) {
       return external_cmd_converter_->check_emergency_stop_topic_timeout();
     }
-    ManualOperatorHeartbeat::SharedPtr msg = std::make_shared<ManualOperatorHeartbeat>();
-    msg->ready = true;
+    ManualOperatorHeartbeat msg;
+    msg.ready = true;
     external_cmd_converter_->on_heartbeat(msg);
-    GateMode gate;
-    gate.data = (is_auto) ? tier4_control_msgs::msg::GateMode::AUTO
-                          : tier4_control_msgs::msg::GateMode::EXTERNAL;
-    external_cmd_converter_->current_gate_mode_ = std::make_shared<GateMode>(gate);
 
     const int sleep_time = static_cast<int>(external_cmd_converter_->emergency_stop_timeout_) + 1;
     if (time_has_passed) std::this_thread::sleep_for(std::chrono::seconds(sleep_time));
@@ -163,10 +153,9 @@ public:
  */
 TEST_F(TestExternalCmdConverter, testCheckEmergencyStopTimeout)
 {
-  EXPECT_TRUE(test_check_emergency_stop_topic_timeout(false, false, false));
-  EXPECT_FALSE(test_check_emergency_stop_topic_timeout(true, true, false));
-  EXPECT_TRUE(test_check_emergency_stop_topic_timeout(true, false, false));
-  EXPECT_FALSE(test_check_emergency_stop_topic_timeout(true, false, true));
+  EXPECT_FALSE(test_check_emergency_stop_topic_timeout(false, false));
+  EXPECT_TRUE(test_check_emergency_stop_topic_timeout(true, false));
+  EXPECT_FALSE(test_check_emergency_stop_topic_timeout(true, true));
 }
 
 /**
@@ -177,10 +166,9 @@ TEST_F(TestExternalCmdConverter, testCheckEmergencyStopTimeout)
  */
 TEST_F(TestExternalCmdConverter, testRemoteTopicRate)
 {
-  EXPECT_TRUE(test_check_remote_topic_rate(false, false, false));
-  EXPECT_TRUE(test_check_remote_topic_rate(true, true, false));
-  EXPECT_TRUE(test_check_remote_topic_rate(true, true, true));
-  EXPECT_FALSE(test_check_remote_topic_rate(true, false, true));
+  EXPECT_FALSE(test_check_remote_topic_rate(false, false));
+  EXPECT_TRUE(test_check_remote_topic_rate(true, false));
+  EXPECT_FALSE(test_check_remote_topic_rate(true, true));
 }
 
 /**
