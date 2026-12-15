@@ -155,6 +155,7 @@ target_include_directories(distortion_corrector_core SYSTEM PUBLIC
   ${tf2_INCLUDE_DIRS}
 )
 target_link_libraries(distortion_corrector_core PUBLIC
+  Sophus::Sophus
   ${sensor_msgs_TARGETS}
   ${geometry_msgs_TARGETS}
   ${autoware_utils_math_LIBRARIES}
@@ -392,6 +393,7 @@ install(
   DESTINATION include/${PROJECT_NAME}
 )
 
+ament_export_dependencies(Sophus CGAL)
 ament_export_targets(export_${PROJECT_NAME})
 
 # Off by default so release builds don't pay for it: enable with -DBUILD_EXAMPLES=ON.
@@ -426,7 +428,7 @@ install(TARGETS _concatenate_pointclouds_pybind _distortion_corrector_pybind
 )
 ament_python_install_package(${PROJECT_NAME} PACKAGE_DIR python/${PROJECT_NAME})
 
-autoware_ament_auto_package(EXPORT_LIBRARY_TARGETS INSTALL_TO_SHARE
+autoware_ament_auto_package(EXPORT_LIBRARY_TARGETS CONFIG_EXTRAS cmake/find_cgal.cmake INSTALL_TO_SHARE
   launch
   config
 )
