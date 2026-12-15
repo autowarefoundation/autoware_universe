@@ -8,7 +8,7 @@ autoware_package()
 # Suppress CGAL warning
 set(CGAL_DATA_DIR ".")
 
-find_package(OpenCV REQUIRED)
+find_package(OpenCV REQUIRED COMPONENTS core imgproc)
 find_package(Eigen3 REQUIRED)
 find_package(Sophus REQUIRED)
 find_package(Boost REQUIRED)
@@ -200,7 +200,8 @@ target_link_libraries(pointcloud_preprocessor_filter
   faster_voxel_grid_downsample_filter
   concatenate_data
   ${Boost_LIBRARIES}
-  ${OpenCV_LIBRARIES}
+  opencv_core
+  opencv_imgproc
   ${Sophus_LIBRARIES}
   ${PCL_LIBRARIES}
   ${tf2_sensor_msgs_LIBRARIES}
