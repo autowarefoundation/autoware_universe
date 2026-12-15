@@ -15,9 +15,9 @@ subscribers:
   - name: odometry
     message_type: nav_msgs/msg/Odometry
     remap_target: input/odometry
-  - name: control_mode_status
+  - name: manual_control_mode_status
     message_type: autoware_adapi_v1_msgs/msg/ManualControlModeStatus
-    remap_target: input/control_mode_status
+    remap_target: input/manual_control_mode_status
 publishers:
   - name: pedals
     message_type: autoware_adapi_v1_msgs/msg/PedalsCommand
@@ -56,9 +56,9 @@ clients:
   - name: change_to_autonomous
     message_type: autoware_adapi_v1_msgs/srv/ChangeOperationMode
     remap_target: service/change_to_autonomous
-  - name: select_control_mode
+  - name: select_manual_control_mode
     message_type: autoware_adapi_v1_msgs/srv/SelectManualControlMode
-    remap_target: service/select_control_mode
+    remap_target: service/select_manual_control_mode
   - name: enable_autoware_control
     message_type: autoware_adapi_v1_msgs/srv/ChangeOperationMode
     remap_target: service/enable_autoware_control

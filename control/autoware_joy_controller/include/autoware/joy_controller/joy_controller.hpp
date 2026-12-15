@@ -89,8 +89,8 @@ private:
   autoware_utils::InterProcessPollingSubscriber<sensor_msgs::msg::Joy> sub_joy_{this, "input/joy"};
   autoware_utils::InterProcessPollingSubscriber<nav_msgs::msg::Odometry> sub_odom_{
     this, "input/odometry"};
-  autoware_utils::InterProcessPollingSubscriber<ManualControlModeStatus> sub_control_mode_{
-    this, "input/control_mode_status", rclcpp::QoS{1}.transient_local()};
+  autoware_utils::InterProcessPollingSubscriber<ManualControlModeStatus> sub_manual_control_mode_{
+    this, "input/manual_control_mode_status", rclcpp::QoS{1}.transient_local()};
 
   rclcpp::Time last_joy_received_time_;
   std::shared_ptr<const JoyConverterBase> joy_;
@@ -126,7 +126,7 @@ private:
   rclcpp::Client<ChangeOperationMode>::SharedPtr client_change_to_local_;
   rclcpp::Client<ChangeOperationMode>::SharedPtr client_change_to_stop_;
   rclcpp::Client<ChangeOperationMode>::SharedPtr client_change_to_autonomous_;
-  rclcpp::Client<SelectManualControlMode>::SharedPtr client_select_control_mode_;
+  rclcpp::Client<SelectManualControlMode>::SharedPtr client_select_manual_control_mode_;
   rclcpp::Client<ChangeOperationMode>::SharedPtr client_enable_autoware_control_;
   rclcpp::Client<ChangeOperationMode>::SharedPtr client_disable_autoware_control_;
 
@@ -140,9 +140,9 @@ private:
   bool isDataReady();
 
   // Manual control mode
-  bool is_control_mode_ready_ = false;
-  bool is_control_mode_requesting_ = false;
-  void checkControlMode();
+  bool is_manual_control_mode_ready_ = false;
+  bool is_manual_control_mode_requesting_ = false;
+  void checkManualControlMode();
   void onTimer();
 };
 }  // namespace autoware::joy_controller
