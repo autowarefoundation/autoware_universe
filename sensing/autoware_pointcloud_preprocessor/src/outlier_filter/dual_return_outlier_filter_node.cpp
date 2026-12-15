@@ -160,8 +160,14 @@ DualReturnOutlierFilterComponent::DualReturnOutlierFilterComponent(
     &DualReturnOutlierFilterComponent::onVisibilityChecker);
   updater_.setPeriod(0.1);
 
+#if __has_include(<image_transport/node_interfaces.hpp>)
+  const rclcpp::QoS image_qos{rclcpp::QoSInitialization::from_rmw(rmw_qos_profile_default)};
+  image_pub_ = image_transport::create_publisher(
+    *this, "dual_return_outlier_filter/debug/frequency_image", image_qos);
+#else
   image_pub_ =
     image_transport::create_publisher(this, "dual_return_outlier_filter/debug/frequency_image");
+#endif
   visibility_pub_ = create_publisher<autoware_internal_debug_msgs::msg::Float32Stamped>(
     "dual_return_outlier_filter/debug/visibility", rclcpp::SensorDataQoS());
   {

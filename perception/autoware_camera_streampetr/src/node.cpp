@@ -254,12 +254,16 @@ StreamPetrNode::StreamPetrNode(const rclcpp::NodeOptions & node_options)
     const std::string base_topic = this->get_node_topics_interface()->resolve_topic_name(
       "~/input/camera" + std::to_string(roi_i) + "/image");
     camera_image_topics_.push_back(base_topic);
+    const auto callback = [this, roi_i](const Image::ConstSharedPtr & msg) {
+      this->camera_image_callback(msg, static_cast<int>(roi_i));
+    };
+#if __has_include(<image_transport/node_interfaces.hpp>)
     camera_image_subs_.at(roi_i) = image_transport::create_subscription(
-      this, base_topic,
-      [this, roi_i](const Image::ConstSharedPtr & msg) {
-        this->camera_image_callback(msg, static_cast<int>(roi_i));
-      },
-      image_transport_type, rmw_qos_profile_sensor_data, sub_options);
+      *this, base_topic, callback, image_transport_type, rclcpp::SensorDataQoS{}, sub_options);
+#else
+    camera_image_subs_.at(roi_i) = image_transport::create_subscription(
+      this, base_topic, callback, image_transport_type, rmw_qos_profile_sensor_data, sub_options);
+#endif
   }
 
   // Publishers

@@ -84,9 +84,16 @@ TrtYoloXNode::TrtYoloXNode(const rclcpp::NodeOptions & node_options)
 
   objects_pub_ = this->create_publisher<tier4_perception_msgs::msg::DetectedObjectsWithFeature>(
     "~/out/objects", 1);
+#if __has_include(<image_transport/node_interfaces.hpp>)
+  const rclcpp::QoS image_qos{rclcpp::QoSInitialization::from_rmw(rmw_qos_profile_default)};
+  mask_pub_ = image_transport::create_publisher(*this, "~/out/mask", image_qos);
+  color_mask_pub_ = image_transport::create_publisher(*this, "~/out/color_mask", image_qos);
+  image_pub_ = image_transport::create_publisher(*this, "~/out/image", image_qos);
+#else
   mask_pub_ = image_transport::create_publisher(this, "~/out/mask");
   color_mask_pub_ = image_transport::create_publisher(this, "~/out/color_mask");
   image_pub_ = image_transport::create_publisher(this, "~/out/image");
+#endif
 
   if (declare_parameter("build_only", false)) {
     RCLCPP_INFO(this->get_logger(), "TensorRT engine file is built and exit.");
@@ -104,9 +111,14 @@ void TrtYoloXNode::onConnect()
     color_mask_pub_.getNumSubscribers() == 0) {
     image_sub_.shutdown();
   } else if (!image_sub_) {
+    const auto callback = std::bind(&TrtYoloXNode::onImage, this, _1);
+#if __has_include(<image_transport/node_interfaces.hpp>)
     image_sub_ = image_transport::create_subscription(
-      this, "~/in/image", std::bind(&TrtYoloXNode::onImage, this, _1), "raw",
-      rmw_qos_profile_sensor_data);
+      *this, "~/in/image", callback, "raw", rclcpp::SensorDataQoS{});
+#else
+    image_sub_ = image_transport::create_subscription(
+      this, "~/in/image", callback, "raw", rmw_qos_profile_sensor_data);
+#endif
   }
 }
 
