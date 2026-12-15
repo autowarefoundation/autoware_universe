@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 
 # node information
 name: ProcessingTimeChecker.node
@@ -11,6 +11,8 @@ launch:
   plugin: autoware::processing_time_checker::ProcessingTimeChecker
   executable: processing_time_checker_node
   node_output: screen
+
+debug: true
 
 # interfaces
 # subscribes each topic in processing_time_topic_name_list (Float64Stamped);

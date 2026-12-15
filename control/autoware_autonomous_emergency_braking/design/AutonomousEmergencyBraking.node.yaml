@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 
 # node information
 name: AutonomousEmergencyBraking.node
@@ -30,9 +30,11 @@ publishers:
   - name: debug_marker
     message_type: visualization_msgs/msg/MarkerArray
     remap_target: ~/debug/markers
+    debug: true
   - name: virtual_wall
     message_type: visualization_msgs/msg/MarkerArray
     remap_target: ~/virtual_wall
+    debug: true
 
 # parameters
 param_files:

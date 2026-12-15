@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 # node information
 name: PoseInstabilityDetector.node
 package:
@@ -17,6 +17,7 @@ publishers:
   - name: diff_pose
     message_type: geometry_msgs/msg/PoseStamped
     remap_target: ~/debug/diff_pose
+    debug: true
   - name: diagnostics
     message_type: diagnostic_msgs/msg/DiagnosticArray
     global: /diagnostics

@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 # node information
 name: MotionEvaluator.node
 package:
@@ -8,6 +8,7 @@ launch:
   plugin: planning_diagnostics::MotionEvaluatorNode
   executable: motion_evaluator
   node_output: screen
+debug: true
 # interfaces
 # NOTE: metrics are written to a JSON file in the ROS logging directory
 # (`<log_dir>/autoware_metrics/`); this node publishes no output topic.
