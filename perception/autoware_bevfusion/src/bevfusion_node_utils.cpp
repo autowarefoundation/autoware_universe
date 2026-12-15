@@ -15,35 +15,16 @@
 #include "autoware/bevfusion/bevfusion_node.hpp"
 #include "autoware/bevfusion/utils.hpp"
 
-#include <image_transport/image_transport.hpp>
+#include <autoware_utils_image_transport/image_transport.hpp>
 
 #include <cstddef>
 #include <memory>
 #include <string>
-#include <type_traits>
 #include <unordered_map>
 #include <vector>
 
 // Contains implementations of functions other than constructor,destructor, topic callbacks for
 // BEVFusionNode Separated to reduce code complexity of bevfusion_node.cpp
-namespace
-{
-template <typename NodeT>
-auto create_image_subscription(
-  NodeT & node, const std::string & topic, const image_transport::Subscriber::Callback & callback,
-  const std::string & transport, const rclcpp::QoS & qos)
-{
-  auto accepts_qos = [](auto && n) -> std::void_t<decltype(image_transport::create_subscription(
-                                     n, topic, callback, transport, qos))> {};
-  if constexpr (std::is_invocable_v<decltype(accepts_qos), NodeT &>) {
-    return image_transport::create_subscription(node, topic, callback, transport, qos);
-  } else {
-    return image_transport::create_subscription(
-      &node, topic, callback, transport, qos.get_rmw_qos_profile());
-  }
-}
-}  // namespace
-
 namespace autoware::bevfusion
 {
 
@@ -94,8 +75,8 @@ void BEVFusionNode::initializeSensorFusionSubscribers(
     const auto callback = std::bind(
       &BEVFusionNode::imageCallback, this, std::placeholders::_1,
       static_cast<std::size_t>(camera_id));
-    image_subs_[camera_id] =
-      create_image_subscription(*this, base_topic, callback, transport, rclcpp::SensorDataQoS{});
+    image_subs_[camera_id] = autoware_utils_image_transport::create_subscription(
+      *this, base_topic, callback, transport, rclcpp::SensorDataQoS{});
 
     camera_info_subs_[camera_id] = this->create_subscription<sensor_msgs::msg::CameraInfo>(
       "~/input/camera_info" + std::to_string(camera_id), rclcpp::SensorDataQoS{}.keep_last(1),

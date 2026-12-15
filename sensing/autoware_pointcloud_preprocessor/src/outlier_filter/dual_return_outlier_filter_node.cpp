@@ -17,6 +17,8 @@
 #include "autoware/point_types/types.hpp"
 #include "autoware/pointcloud_preprocessor/outlier_filter/dual_return_outlier_filter_utils.hpp"
 
+#include <autoware_utils_image_transport/image_transport.hpp>
+
 #include <std_msgs/msg/header.hpp>
 
 #include <pcl/kdtree/kdtree_flann.h>
@@ -26,7 +28,6 @@
 #include <algorithm>
 #include <stdexcept>
 #include <string>
-#include <type_traits>
 #include <vector>
 
 namespace autoware::pointcloud_preprocessor
@@ -37,19 +38,6 @@ using diagnostic_msgs::msg::DiagnosticStatus;
 
 namespace
 {
-template <typename NodeT>
-auto create_image_publisher(NodeT & node, const std::string & topic)
-{
-  const rclcpp::QoS qos{rclcpp::QoSInitialization::from_rmw(rmw_qos_profile_default)};
-  auto accepts_qos =
-    [](auto && n) -> std::void_t<decltype(image_transport::create_publisher(n, topic, qos))> {};
-  if constexpr (std::is_invocable_v<decltype(accepts_qos), NodeT &>) {
-    return image_transport::create_publisher(node, topic, qos);
-  } else {
-    return image_transport::create_publisher(&node, topic);
-  }
-}
-
 /** @brief Points of each ring, split by return type. */
 struct Rings
 {
@@ -174,7 +162,8 @@ DualReturnOutlierFilterComponent::DualReturnOutlierFilterComponent(
     &DualReturnOutlierFilterComponent::onVisibilityChecker);
   updater_.setPeriod(0.1);
 
-  image_pub_ = create_image_publisher(*this, "dual_return_outlier_filter/debug/frequency_image");
+  image_pub_ = autoware_utils_image_transport::create_publisher(
+    *this, "dual_return_outlier_filter/debug/frequency_image");
   visibility_pub_ = create_publisher<autoware_internal_debug_msgs::msg::Float32Stamped>(
     "dual_return_outlier_filter/debug/visibility", rclcpp::SensorDataQoS());
   {

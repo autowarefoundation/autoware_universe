@@ -14,42 +14,12 @@
 
 #include "autoware/tensorrt_yolox/tensorrt_yolox_node.hpp"
 
+#include <autoware_utils_image_transport/image_transport.hpp>
+
 #include <memory>
 #include <string>
-#include <type_traits>
 
 // cspell: ignore semseg
-
-namespace
-{
-template <typename NodeT>
-auto create_image_publisher(NodeT & node, const std::string & topic)
-{
-  const rclcpp::QoS qos{rclcpp::QoSInitialization::from_rmw(rmw_qos_profile_default)};
-  auto accepts_qos =
-    [](auto && n) -> std::void_t<decltype(image_transport::create_publisher(n, topic, qos))> {};
-  if constexpr (std::is_invocable_v<decltype(accepts_qos), NodeT &>) {
-    return image_transport::create_publisher(node, topic, qos);
-  } else {
-    return image_transport::create_publisher(&node, topic);
-  }
-}
-
-template <typename NodeT>
-auto create_image_subscription(
-  NodeT & node, const std::string & topic, const image_transport::Subscriber::Callback & callback,
-  const std::string & transport, const rclcpp::QoS & qos)
-{
-  auto accepts_qos = [](auto && n) -> std::void_t<decltype(image_transport::create_subscription(
-                                     n, topic, callback, transport, qos))> {};
-  if constexpr (std::is_invocable_v<decltype(accepts_qos), NodeT &>) {
-    return image_transport::create_subscription(node, topic, callback, transport, qos);
-  } else {
-    return image_transport::create_subscription(
-      &node, topic, callback, transport, qos.get_rmw_qos_profile());
-  }
-}
-}  // namespace
 
 namespace autoware::tensorrt_yolox
 {
@@ -116,9 +86,9 @@ TrtYoloXNode::TrtYoloXNode(const rclcpp::NodeOptions & node_options)
 
   objects_pub_ = this->create_publisher<tier4_perception_msgs::msg::DetectedObjectsWithFeature>(
     "~/out/objects", 1);
-  mask_pub_ = create_image_publisher(*this, "~/out/mask");
-  color_mask_pub_ = create_image_publisher(*this, "~/out/color_mask");
-  image_pub_ = create_image_publisher(*this, "~/out/image");
+  mask_pub_ = autoware_utils_image_transport::create_publisher(*this, "~/out/mask");
+  color_mask_pub_ = autoware_utils_image_transport::create_publisher(*this, "~/out/color_mask");
+  image_pub_ = autoware_utils_image_transport::create_publisher(*this, "~/out/image");
 
   if (declare_parameter("build_only", false)) {
     RCLCPP_INFO(this->get_logger(), "TensorRT engine file is built and exit.");
@@ -137,8 +107,8 @@ void TrtYoloXNode::onConnect()
     image_sub_.shutdown();
   } else if (!image_sub_) {
     const auto callback = std::bind(&TrtYoloXNode::onImage, this, _1);
-    image_sub_ =
-      create_image_subscription(*this, "~/in/image", callback, "raw", rclcpp::SensorDataQoS{});
+    image_sub_ = autoware_utils_image_transport::create_subscription(
+      *this, "~/in/image", callback, "raw", rclcpp::SensorDataQoS{});
   }
 }
 
