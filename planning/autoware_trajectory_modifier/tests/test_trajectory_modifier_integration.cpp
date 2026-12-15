@@ -38,6 +38,7 @@ using autoware_internal_planning_msgs::msg::CandidateTrajectory;
 using autoware_perception_msgs::msg::PredictedObjects;
 using autoware_planning_msgs::msg::Trajectory;
 using autoware_planning_msgs::msg::TrajectoryPoint;
+using autoware_utils_system::get_package_share_path;
 using geometry_msgs::msg::AccelWithCovarianceStamped;
 using nav_msgs::msg::Odometry;
 using sensor_msgs::msg::PointCloud2;
@@ -132,12 +133,9 @@ protected:
     processor_options.append_parameter_override("use_sim_time", true);
     test_options.append_parameter_override("use_sim_time", true);
 
-    const auto processor_dir =
-      autoware_utils_system::get_package_share_path("autoware_trajectory_modifier").string();
-    const auto core_planning_dir =
-      autoware_utils_system::get_package_share_path("autoware_core_planning").string();
-    const auto test_utils_dir =
-      autoware_utils_system::get_package_share_path("autoware_test_utils").string();
+    const auto processor_dir = get_package_share_path("autoware_trajectory_modifier").string();
+    const auto core_planning_dir = get_package_share_path("autoware_core_planning").string();
+    const auto test_utils_dir = get_package_share_path("autoware_test_utils").string();
     processor_options.append_parameter_override(
       "trajectory_velocity_optimizer.smooth_velocities", true);
 
