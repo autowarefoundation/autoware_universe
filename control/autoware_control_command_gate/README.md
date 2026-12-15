@@ -65,13 +65,12 @@ These topics are used by the command filter.
 
 ### Source and filter management
 
-| Name              | Type                                        | Description                                                    |
-| ----------------- | ------------------------------------------- | -------------------------------------------------------------- |
-| `~/source/status` | `tier4_system_msgs/msg/CommandSourceStatus` | (pub) currently selected command source                        |
-| `~/filter/status` | `tier4_system_msgs/msg/CommandFilterStatus` | (pub) whether the transition filter is enabled                 |
-| `~/source/change` | `tier4_system_msgs/srv/ChangeCommandSource` | (srv) change the command source                                |
-| `~/filter/change` | `tier4_system_msgs/srv/ChangeCommandFilter` | (srv) enable or disable the transition filter                  |
-| `~/source/select` | `tier4_system_msgs/srv/SelectCommandSource` | (srv) change the command source and transition filter together |
+| Name              | Type                                        | Description                                    |
+| ----------------- | ------------------------------------------- | ---------------------------------------------- |
+| `~/source/status` | `tier4_system_msgs/msg/CommandSourceStatus` | (pub) currently selected command source        |
+| `~/filter/status` | `tier4_system_msgs/msg/CommandFilterStatus` | (pub) whether the transition filter is enabled |
+| `~/source/change` | `tier4_system_msgs/srv/ChangeCommandSource` | (srv) change the command source                |
+| `~/filter/change` | `tier4_system_msgs/srv/ChangeCommandFilter` | (srv) enable or disable the transition filter  |
 
 ### Compatibility interfaces
 
@@ -169,7 +168,7 @@ The parameters follow specific naming patterns to clearly distinguish between di
 ### Filter function
 
 This module incorporates a limitation filter to the control command right before its published.
-The filter has two parameter sets for different purposes, and one of them is used depending on the transition flag set by `~/filter/change` or `~/source/select`.
+The filter has two parameter sets for different purposes, and one of them is used depending on the transition flag set by `~/filter/change`.
 
 - `nominal_filter` (transition flag is not set): Primarily for safety, this filter restricts the output range of all control commands published through Autoware and corrects obvious abnormal values.
 - `transition_filter` (transition flag is set): This filter connects the commands smoothly when the command source is switched (e.g. manual or remote to autonomous), by applying stricter limits than the nominal filter so that the command does not change suddenly from the previous one.
