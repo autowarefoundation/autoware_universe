@@ -147,6 +147,7 @@ void AutowareJoyControllerNode::onJoy()
   }
 
   last_joy_received_time_ = msg->header.stamp;
+  prev_joy_ = joy_;
   if (joy_type_ == "G29") {
     joy_ = std::make_shared<const G29JoyConverter>(*msg);
   } else if (joy_type_ == "DS4") {
@@ -157,7 +158,14 @@ void AutowareJoyControllerNode::onJoy()
     joy_ = std::make_shared<const P65JoyConverter>(*msg);
   }
 
-  if (joy_->shift_up() || joy_->shift_down() || joy_->shift_drive() || joy_->shift_reverse()) {
+  // The shift up/down changes the gear relative to the previous one, so trigger only on press.
+  const auto pressed = [this](bool (JoyConverterBase::*button)() const) {
+    return (*joy_.*button)() && !(prev_joy_ && (*prev_joy_.*button)());
+  };
+
+  if (
+    pressed(&JoyConverterBase::shift_up) || pressed(&JoyConverterBase::shift_down) ||
+    pressed(&JoyConverterBase::shift_drive) || pressed(&JoyConverterBase::shift_reverse)) {
     publishShift();
   }
 
