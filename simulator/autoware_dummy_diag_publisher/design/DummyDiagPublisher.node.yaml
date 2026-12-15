@@ -36,6 +36,6 @@ param_values:
 processes:
   - name: publish
     trigger_conditions:
-      - on_timer: true
+      - periodic: ${parameter update_rate}
     outcomes:
       - to_output: diagnostics
