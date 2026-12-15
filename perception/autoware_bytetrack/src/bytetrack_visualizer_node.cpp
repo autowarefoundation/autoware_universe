@@ -63,7 +63,12 @@ ByteTrackVisualizerNode::ByteTrackVisualizerNode(const rclcpp::NodeOptions & nod
   timer_ = rclcpp::create_timer(
     this, get_clock(), 100ms, std::bind(&ByteTrackVisualizerNode::on_timer, this));
 
+#if __has_include(<image_transport/node_interfaces.hpp>)
+  const rclcpp::QoS image_qos{rclcpp::QoSInitialization::from_rmw(rmw_qos_profile_default)};
+  image_pub_ = image_transport::create_publisher(*this, "~/out/image", image_qos);
+#else
   image_pub_ = image_transport::create_publisher(this, "~/out/image");
+#endif
 }
 
 ByteTrackVisualizerNode::~ByteTrackVisualizerNode()
@@ -114,7 +119,15 @@ void ByteTrackVisualizerNode::on_timer()
   if (is_image_query_succeeded && is_rect_query_succeeded && is_uuid_query_succeeded) {
     // All queries are succeeded. Stop the timer and start subscribing
     std::string conversion_type = use_raw_ ? "raw" : "compressed";
+#if __has_include(<image_transport/node_interfaces.hpp>)
+    // Discovery can report an unknown history policy. Preserve the old SubscriberFilter conversion.
+    const auto & profile = image_qos.get_rmw_qos_profile();
+    image_sub_.subscribe(
+      *this, image_topic, conversion_type,
+      rclcpp::QoS{rclcpp::QoSInitialization::from_rmw(profile), profile});
+#else
     image_sub_.subscribe(this, image_topic, conversion_type, image_qos.get_rmw_qos_profile());
+#endif
     subscribe_with_qos(rect_sub_, this, rect_topic, rect_qos);
     subscribe_with_qos(uuid_sub_, this, uuid_topic, uuid_qos);
     // Since rect and uuid topics inherit the header information from the source image,

@@ -88,7 +88,11 @@ TrafficLightClassifierNode::TrafficLightClassifierNode(const rclcpp::NodeOptions
   // image_roi_callback. (Previously a 100 ms timer-driven connectCb subscribed lazily, only while
   // the output had subscribers; always-on is simpler, and the callback no-ops until classifier_
   // is set.)
+#if __has_include(<image_transport/node_interfaces.hpp>)
+  image_sub_.subscribe(*this, "~/input/image", "raw", rclcpp::SensorDataQoS{});
+#else
   image_sub_.subscribe(this, "~/input/image", "raw", rmw_qos_profile_sensor_data);
+#endif
   subscribe_with_qos(roi_sub_, this, "~/input/rois", rclcpp::QoS{1});
 
   int classifier_type = this->declare_parameter<int>("classifier_type");
@@ -122,8 +126,13 @@ TrafficLightClassifierNode::TrafficLightClassifierNode(const rclcpp::NodeOptions
     classifier_ = std::make_unique<TrafficLightClassifier>(
       classifier_ptr, classify_traffic_light_type, over_exposure_threshold,
       under_exposure_threshold);
+#if __has_include(<image_transport/node_interfaces.hpp>)
+    debug_image_pub_ =
+      image_transport::create_publisher(*this, "~/output/debug/image", rclcpp::QoS{1});
+#else
     debug_image_pub_ = image_transport::create_publisher(
       this, "~/output/debug/image", rclcpp::QoS{1}.get_rmw_qos_profile());
+#endif
   }
 
   diagnostics_interface_ptr_ =

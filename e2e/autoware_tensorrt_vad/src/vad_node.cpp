@@ -595,8 +595,13 @@ void VadNode::create_camera_image_subscribers(const rclcpp::QoS & sensor_qos)
       RCLCPP_INFO(
         this->get_logger(), "Creating image subscriber %d for topic: %s, transport: %s", i,
         image_topic.c_str(), transport);
+#if __has_include(<image_transport/node_interfaces.hpp>)
+      camera_image_subs_[i] =
+        image_transport::create_subscription(*this, image_topic, callback, transport, sensor_qos);
+#else
       camera_image_subs_[i] = image_transport::create_subscription(
         this, image_topic, callback, transport, sensor_qos.get_rmw_qos_profile());
+#endif
       RCLCPP_INFO(this->get_logger(), "Image subscriber %d created successfully", i);
     }
   } catch (const std::exception & e) {
