@@ -8,7 +8,6 @@ package:
   provider: autoware
 
 launch:
-  package: autoware_raindrop_cluster_filter
   plugin: autoware::low_intensity_cluster_filter::LowIntensityClusterFilter
   executable: low_intensity_cluster_filter_node
   node_output: screen
