@@ -58,9 +58,10 @@ publishers:
   - name: offset_covariance
     message_type: std_msgs/msg/Float32MultiArray
 
-clients:
+servers:
   - name: update_map_dir
     message_type: tier4_vehicle_msgs/srv/UpdateAccelBrakeMap
+    remap_target: ~/input/update_map_dir
 
 # parameters
 param_files:
