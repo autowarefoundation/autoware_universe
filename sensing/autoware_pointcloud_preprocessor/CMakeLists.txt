@@ -22,7 +22,6 @@ include_directories(
   ${Boost_INCLUDE_DIRS}
   ${PCL_INCLUDE_DIRS}
   ${EIGEN3_INCLUDE_DIRS}
-  ${Sophus_INCLUDE_DIRS}
   ${OpenCV_INCLUDE_DIRS}
 )
 
@@ -154,8 +153,9 @@ target_include_directories(distortion_corrector_core SYSTEM PUBLIC
   ${autoware_point_types_INCLUDE_DIRS}
   ${tf2_INCLUDE_DIRS}
 )
+target_link_libraries(distortion_corrector_core PRIVATE Sophus::Sophus)
 target_link_libraries(distortion_corrector_core PUBLIC
-  Sophus::Sophus
+  Eigen3::Eigen
   ${sensor_msgs_TARGETS}
   ${geometry_msgs_TARGETS}
   ${autoware_utils_math_LIBRARIES}
@@ -203,7 +203,6 @@ target_link_libraries(pointcloud_preprocessor_filter
   ${Boost_LIBRARIES}
   opencv_core
   opencv_imgproc
-  ${Sophus_LIBRARIES}
   ${PCL_LIBRARIES}
   ${tf2_sensor_msgs_LIBRARIES}
   gmp
@@ -395,7 +394,7 @@ install(
   DESTINATION include/${PROJECT_NAME}
 )
 
-ament_export_dependencies(Sophus CGAL)
+ament_export_dependencies(Eigen3 CGAL)
 ament_export_targets(export_${PROJECT_NAME})
 
 # Off by default so release builds don't pay for it: enable with -DBUILD_EXAMPLES=ON.
