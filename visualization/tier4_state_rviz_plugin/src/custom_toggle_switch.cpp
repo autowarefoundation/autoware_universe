@@ -18,7 +18,7 @@ CustomToggleSwitch::CustomToggleSwitch(QWidget * parent) : QCheckBox(parent)
   setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
   setCursor(Qt::PointingHandCursor);
 
-  connect(this, &QCheckBox::stateChanged, this, [this]() {
+  connect(this, STATE_CHANGED_SIGNAL, this, [this]() {
     if (!blockSignalsGuard) {
       update();  // Force repaint
     }

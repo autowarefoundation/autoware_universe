@@ -85,6 +85,7 @@ if(BUILD_TESTING)
   target_link_libraries(test_trajectory_ranker_integration
     ${trajectory_ranker_lib_target}
     ${PROJECT_NAME}_plugins
+    ${autoware_utils_system_TARGETS}
   )
 endif()
 

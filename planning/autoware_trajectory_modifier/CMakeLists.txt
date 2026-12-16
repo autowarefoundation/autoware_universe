@@ -126,6 +126,7 @@ if(BUILD_TESTING)
       autoware_trajectory_optimizer_plugins
       autoware_trajectory_modifier_plugins
       autoware_trajectory_modifier_utils
+      ${autoware_utils_system_TARGETS}
     )
   endif()
 endif()

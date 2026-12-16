@@ -15,6 +15,7 @@
 #include "autoware/diffusion_planner/diffusion_planner_node.hpp"
 
 #include <autoware_utils_uuid/uuid_helper.hpp>
+#include <rclcpp/executors/single_threaded_executor.hpp>
 #include <rclcpp/node_options.hpp>
 #include <rclcpp/rclcpp.hpp>
 
@@ -88,6 +89,7 @@ TEST_F(DiffusionPlannerIntegrationTest, MultipleSubscribersDataFlow)
 {
   // Create test node that publishes to diffusion planner inputs
   auto test_node = std::make_shared<rclcpp::Node>("test_publisher");
+  rclcpp::executors::SingleThreadedExecutor executor;
 
   // Create publishers for all input topics
   auto odometry_pub =
@@ -133,7 +135,7 @@ TEST_F(DiffusionPlannerIntegrationTest, MultipleSubscribersDataFlow)
     acceleration.header.stamp = new_time;
     objects.header.stamp = new_time;
 
-    rclcpp::spin_some(test_node);
+    executor.spin_node_some(test_node);
     std::this_thread::sleep_for(50ms);
   }
 }
@@ -142,6 +144,7 @@ TEST_F(DiffusionPlannerIntegrationTest, MultipleSubscribersDataFlow)
 TEST_F(DiffusionPlannerIntegrationTest, MissingDataHandling)
 {
   auto test_node = std::make_shared<rclcpp::Node>("test_publisher");
+  rclcpp::executors::SingleThreadedExecutor executor;
 
   // Only publish partial data (missing odometry)
   auto acceleration_pub =
@@ -163,17 +166,18 @@ TEST_F(DiffusionPlannerIntegrationTest, MissingDataHandling)
   acceleration_pub->publish(acceleration);
   objects_pub->publish(objects);
 
-  rclcpp::spin_some(test_node);
+  executor.spin_node_some(test_node);
   std::this_thread::sleep_for(100ms);
 
   // Node should handle missing odometry gracefully
-  EXPECT_NO_THROW(rclcpp::spin_some(test_node));
+  EXPECT_NO_THROW(executor.spin_node_some(test_node));
 }
 
 // Integration test: Rapid data updates
 TEST_F(DiffusionPlannerIntegrationTest, RapidDataUpdates)
 {
   auto test_node = std::make_shared<rclcpp::Node>("test_publisher");
+  rclcpp::executors::SingleThreadedExecutor executor;
 
   auto odometry_pub =
     test_node->create_publisher<nav_msgs::msg::Odometry>("/diffusion_planner/input/odometry", 10);
@@ -195,7 +199,7 @@ TEST_F(DiffusionPlannerIntegrationTest, RapidDataUpdates)
   }
 
   // Give time for processing
-  rclcpp::spin_some(test_node);
+  executor.spin_node_some(test_node);
   std::this_thread::sleep_for(100ms);
 }
 
@@ -203,6 +207,7 @@ TEST_F(DiffusionPlannerIntegrationTest, RapidDataUpdates)
 TEST_F(DiffusionPlannerIntegrationTest, ManyTrackedObjects)
 {
   auto test_node = std::make_shared<rclcpp::Node>("test_publisher");
+  rclcpp::executors::SingleThreadedExecutor executor;
 
   auto objects_pub = test_node->create_publisher<autoware_perception_msgs::msg::TrackedObjects>(
     "/diffusion_planner/input/tracked_objects", 10);
@@ -222,7 +227,7 @@ TEST_F(DiffusionPlannerIntegrationTest, ManyTrackedObjects)
 
   objects_pub->publish(objects);
 
-  rclcpp::spin_some(test_node);
+  executor.spin_node_some(test_node);
   std::this_thread::sleep_for(100ms);
 }
 
@@ -230,6 +235,7 @@ TEST_F(DiffusionPlannerIntegrationTest, ManyTrackedObjects)
 TEST_F(DiffusionPlannerIntegrationTest, TimeSynchronization)
 {
   auto test_node = std::make_shared<rclcpp::Node>("test_publisher");
+  rclcpp::executors::SingleThreadedExecutor executor;
 
   auto odometry_pub =
     test_node->create_publisher<nav_msgs::msg::Odometry>("/diffusion_planner/input/odometry", 10);
@@ -255,7 +261,7 @@ TEST_F(DiffusionPlannerIntegrationTest, TimeSynchronization)
   odometry_pub->publish(odometry);
   objects_pub->publish(objects);
 
-  rclcpp::spin_some(test_node);
+  executor.spin_node_some(test_node);
   std::this_thread::sleep_for(100ms);
 }
 
@@ -263,6 +269,7 @@ TEST_F(DiffusionPlannerIntegrationTest, TimeSynchronization)
 TEST_F(DiffusionPlannerIntegrationTest, FrameTransformationErrors)
 {
   auto test_node = std::make_shared<rclcpp::Node>("test_publisher");
+  rclcpp::executors::SingleThreadedExecutor executor;
 
   auto odometry_pub =
     test_node->create_publisher<nav_msgs::msg::Odometry>("/diffusion_planner/input/odometry", 10);
@@ -285,7 +292,7 @@ TEST_F(DiffusionPlannerIntegrationTest, FrameTransformationErrors)
   odometry_pub->publish(odometry);
   objects_pub->publish(objects);
 
-  rclcpp::spin_some(test_node);
+  executor.spin_node_some(test_node);
   std::this_thread::sleep_for(100ms);
 }
 

@@ -12,12 +12,13 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include "rclcpp/executors/single_threaded_executor.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp/time.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <autoware/perception_online_evaluator/perception_online_evaluator_node.hpp>
 #include <autoware_utils/ros/uuid_helper.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 
 #include <autoware_perception_msgs/msg/object_classification.hpp>
 #include <autoware_perception_msgs/msg/predicted_objects.hpp>
@@ -53,10 +54,12 @@ protected:
   void SetUp() override
   {
     rclcpp::init(0, nullptr);
+    executor_ = std::make_unique<rclcpp::executors::SingleThreadedExecutor>();
 
     rclcpp::NodeOptions options;
     const auto share_dir =
-      ament_index_cpp::get_package_share_directory("autoware_perception_online_evaluator");
+      autoware_utils_system::get_package_share_path("autoware_perception_online_evaluator")
+        .string();
     options.arguments(
       {"--ros-args", "--params-file",
        share_dir + "/param/perception_online_evaluator.defaults.yaml"});
@@ -95,7 +98,11 @@ protected:
     uuid_ = generate_uuid();
   }
 
-  ~EvalTest() override { rclcpp::shutdown(); }
+  ~EvalTest() override
+  {
+    executor_.reset();
+    rclcpp::shutdown();
+  }
 
   void publishEgoTF(const double time = 0.0)
   {
@@ -266,8 +273,8 @@ protected:
   {
     // Flush any stale metrics still in the DDS pipeline from previous publish cycles
     for (int i = 0; i < 3; ++i) {
-      rclcpp::spin_some(eval_node);
-      rclcpp::spin_some(dummy_node);
+      executor_->spin_node_some(eval_node);
+      executor_->spin_node_some(dummy_node);
       rclcpp::sleep_for(std::chrono::milliseconds(100));
     }
 
@@ -275,8 +282,8 @@ protected:
     objects_pub_->publish(objects);
     const auto now = rclcpp::Clock().now();
     while (!metric_updated_) {
-      rclcpp::spin_some(dummy_node);
-      rclcpp::spin_some(eval_node);
+      executor_->spin_node_some(dummy_node);
+      executor_->spin_node_some(eval_node);
       rclcpp::sleep_for(std::chrono::milliseconds(100));
       // timeout
       if (rclcpp::Clock().now() - now > rclcpp::Duration::from_seconds(5)) {
@@ -290,15 +297,15 @@ protected:
   {
     objects_pub_->publish(objects);
     rclcpp::sleep_for(std::chrono::milliseconds(100));
-    rclcpp::spin_some(eval_node);
-    rclcpp::spin_some(dummy_node);
+    executor_->spin_node_some(eval_node);
+    executor_->spin_node_some(dummy_node);
   }
 
   void waitForDummyNode()
   {
     // Wait until the publisher is connected to the dummy node
     while (objects_pub_->get_subscription_count() == 0) {
-      rclcpp::spin_some(dummy_node);
+      executor_->spin_node_some(dummy_node);
       rclcpp::sleep_for(std::chrono::milliseconds(100));
     }
   }
@@ -309,6 +316,7 @@ protected:
   // Node
   rclcpp::Node::SharedPtr dummy_node;
   EvalNode::SharedPtr eval_node;
+  std::unique_ptr<rclcpp::executors::SingleThreadedExecutor> executor_;
 
   // Pub/Sub
   rclcpp::Publisher<PredictedObjects>::SharedPtr objects_pub_;
