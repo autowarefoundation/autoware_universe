@@ -115,7 +115,8 @@ std::optional<PointCloud2> run_through_topics(
   auto pub = io->create_publisher<PointCloud2>("input", rclcpp::SensorDataQoS());
 
   rclcpp::executors::SingleThreadedExecutor executor;
-  executor.add_node(node);
+  // The base interface also covers the nodes built on agnocast_wrapper::Node.
+  executor.add_node(node->get_node_base_interface());
   executor.add_node(io);
   const auto spin_until = [&](const std::function<bool()> & done) {
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
