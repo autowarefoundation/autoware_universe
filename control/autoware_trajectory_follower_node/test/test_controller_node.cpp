@@ -16,6 +16,7 @@
 #include "autoware/fake_test_node/fake_test_node.hpp"
 #include "autoware/trajectory_follower_node/controller_node.hpp"
 #include "gtest/gtest.h"
+#include "rclcpp/executors/single_threaded_executor.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp/time.hpp"
 
@@ -149,11 +150,12 @@ public:
   /// passes. Returns whether a control command arrived.
   bool wait_for_control_command(const std::chrono::milliseconds max_wait_time)
   {
+    rclcpp::executors::SingleThreadedExecutor executor;
     const std::chrono::milliseconds spin_interval{100};
     std::chrono::milliseconds waited_time{0};
     while (!received_control_command && waited_time <= max_wait_time) {
-      rclcpp::spin_some(node);
-      rclcpp::spin_some(fnf->get_fake_node());
+      executor.spin_node_some(node);
+      executor.spin_node_some(fnf->get_fake_node());
       std::this_thread::sleep_for(spin_interval);
       waited_time += spin_interval;
     }
