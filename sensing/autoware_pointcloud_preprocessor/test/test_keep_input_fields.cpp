@@ -150,8 +150,13 @@ std::optional<PointCloud2> run_through_topics(
 
 TEST(CopyPointsTest, CopiesSelectedPointsWithAllFieldsInIndexOrder)
 {
+  // Arrange
   const auto input = make_cloud({{0, 0, 0}, {1, 0, 0}, {2, 0, 0}, {3, 0, 0}});
+
+  // Act
   const auto output = pp::utils::copy_points(input, {3, 1});
+
+  // Assert
   EXPECT_EQ(output.header, input.header);
   EXPECT_EQ(output.height, 1U);
   EXPECT_EQ(output.width, 2U);
@@ -162,12 +167,17 @@ TEST(CopyPointsTest, CopiesSelectedPointsWithAllFieldsInIndexOrder)
 
 TEST(RadiusSearch2DOutlierFilterTest, KeepsAllFieldsOfPointsWithEnoughNeighbors)
 {
+  // Arrange
   const auto input = make_cloud({{0, 0, 0}, {0.1F, 0, 0}, {0, 0.1F, 0}, {5, 5, 0}});
+
+  // Act
   const auto output = run_through_topics<pp::RadiusSearch2DOutlierFilterComponent>(
     rclcpp::NodeOptions()
       .append_parameter_override("min_neighbors", 2)
       .append_parameter_override("search_radius", 0.5),
     input);
+
+  // Assert
   ASSERT_TRUE(output.has_value());
   EXPECT_EQ(channels(*output), (std::vector<uint16_t>{0, 1, 2}));
   expect_input_points(*output, input);
@@ -175,7 +185,10 @@ TEST(RadiusSearch2DOutlierFilterTest, KeepsAllFieldsOfPointsWithEnoughNeighbors)
 
 TEST(VoxelGridOutlierFilterTest, KeepsAllFieldsOfPointsInVoxelsReachingThreshold)
 {
+  // Arrange
   const auto input = make_cloud({{0.1F, 0.1F, 0.1F}, {0.2F, 0.2F, 0.2F}, {5.5F, 5.5F, 5.5F}});
+
+  // Act
   const auto output = run_through_topics<pp::VoxelGridOutlierFilterComponent>(
     rclcpp::NodeOptions()
       .append_parameter_override("voxel_size_x", 1.0)
@@ -183,6 +196,8 @@ TEST(VoxelGridOutlierFilterTest, KeepsAllFieldsOfPointsInVoxelsReachingThreshold
       .append_parameter_override("voxel_size_z", 1.0)
       .append_parameter_override("voxel_points_threshold", 2),
     input);
+
+  // Assert
   ASSERT_TRUE(output.has_value());
   EXPECT_EQ(channels(*output), (std::vector<uint16_t>{0, 1}));
   expect_input_points(*output, input);
@@ -190,9 +205,14 @@ TEST(VoxelGridOutlierFilterTest, KeepsAllFieldsOfPointsInVoxelsReachingThreshold
 
 TEST(RandomDownsampleFilterTest, OutputsSampleNumInputPointsWithAllFields)
 {
+  // Arrange
   const auto input = make_cloud({{0, 0, 0}, {1, 0, 0}, {2, 0, 0}, {3, 0, 0}, {4, 0, 0}});
+
+  // Act
   const auto output = run_through_topics<pp::RandomDownsampleFilterComponent>(
     rclcpp::NodeOptions().append_parameter_override("sample_num", 3), input);
+
+  // Assert
   ASSERT_TRUE(output.has_value());
   EXPECT_EQ(output->width, 3U);
   expect_input_points(*output, input);
@@ -200,14 +220,19 @@ TEST(RandomDownsampleFilterTest, OutputsSampleNumInputPointsWithAllFields)
 
 TEST(ApproximateDownsampleFilterTest, OutputsOneInputPointPerVoxelWithAllFields)
 {
+  // Arrange
   // two points in one voxel and one in another
   const auto input = make_cloud({{0.1F, 0.1F, 0.1F}, {0.2F, 0.2F, 0.2F}, {5.5F, 5.5F, 5.5F}});
+
+  // Act
   const auto output = run_through_topics<pp::ApproximateDownsampleFilterComponent>(
     rclcpp::NodeOptions()
       .append_parameter_override("voxel_size_x", 1.0)
       .append_parameter_override("voxel_size_y", 1.0)
       .append_parameter_override("voxel_size_z", 1.0),
     input);
+
+  // Assert
   ASSERT_TRUE(output.has_value());
   EXPECT_EQ(output->width, 2U);
   expect_input_points(*output, input);
@@ -215,13 +240,18 @@ TEST(ApproximateDownsampleFilterTest, OutputsOneInputPointPerVoxelWithAllFields)
 
 TEST(PolygonRemoverTest, KeepsAllFieldsOfPointsOutsidePolygon)
 {
+  // Arrange
   // the unit square removes the first point
   const auto input = make_cloud({{0.5F, 0.5F, 0}, {2, 2, 0}, {-1, 0.5F, 0}});
+
+  // Act
   const auto output = run_through_topics<pp::PolygonRemoverComponent>(
     rclcpp::NodeOptions()
       .append_parameter_override("polygon_vertices", std::vector<double>{0, 0, 1, 0, 1, 1, 0, 1})
       .append_parameter_override("will_visualize", false),
     input);
+
+  // Assert
   ASSERT_TRUE(output.has_value());
   EXPECT_EQ(channels(*output), (std::vector<uint16_t>{1, 2}));
   expect_input_points(*output, input);
@@ -230,10 +260,15 @@ TEST(PolygonRemoverTest, KeepsAllFieldsOfPointsOutsidePolygon)
 // The vector map inside area filter needs a lanelet map, so its polygon removal is tested directly.
 TEST(RemovePolygonCgalFromCloudTest, KeepsAllFieldsOfPointsOutsidePolygons)
 {
+  // Arrange
   PolygonCgal square{PointCgal(0, 0), PointCgal(1, 0), PointCgal(1, 1), PointCgal(0, 1)};
   const auto input = make_cloud({{0.5F, 0.5F, 0}, {2, 2, 0}, {-1, 0.5F, 0}});
+
+  // Act
   PointCloud2 output;
   pp::utils::remove_polygon_cgal_from_cloud(input, std::vector{square}, output);
+
+  // Assert
   EXPECT_EQ(channels(output), (std::vector<uint16_t>{1, 2}));
   expect_input_points(output, input);
 }
@@ -250,31 +285,37 @@ rclcpp::NodeOptions accumulator_options()
 
 TEST(PointcloudAccumulatorTest, ConcatenatesCloudsNewestFirstWithAllFields)
 {
+  // Arrange
   const auto first = make_cloud({{0, 0, 0}, {1, 0, 0}});
   auto second = make_cloud({{2, 0, 0}}, 100);
   second.header.stamp.nanosec = 100000000;
+  auto both = first;
+  both.data.insert(both.data.end(), second.data.begin(), second.data.end());
 
+  // Act
   const auto output = run_through_topics<pp::PointcloudAccumulatorComponent>(
     accumulator_options(), std::vector<PointCloud2>{first, second});
 
+  // Assert
   ASSERT_TRUE(output.has_value());
   EXPECT_EQ(channels(*output), (std::vector<uint16_t>{100, 0, 1}));
-  auto both = first;
-  both.data.insert(both.data.end(), second.data.begin(), second.data.end());
   expect_input_points(*output, both);
 }
 
 TEST(PointcloudAccumulatorTest, OutputIsNotDenseWhenAnyBufferedCloudIsNotDense)
 {
+  // Arrange
   auto first = make_cloud({{0, 0, 0}});
   first.is_dense = false;
   auto second = make_cloud({{1, 0, 0}}, 100);
   second.header.stamp.nanosec = 100000000;
   second.is_dense = true;
 
+  // Act
   const auto output = run_through_topics<pp::PointcloudAccumulatorComponent>(
     accumulator_options(), std::vector<PointCloud2>{first, second});
 
+  // Assert
   ASSERT_TRUE(output.has_value());
   EXPECT_EQ(output->width, 2U);
   EXPECT_FALSE(output->is_dense);
