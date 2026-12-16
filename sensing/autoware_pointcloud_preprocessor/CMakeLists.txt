@@ -523,6 +523,13 @@ if(BUILD_TESTING)
       test/test_keep_input_fields.cpp
     )
     target_link_libraries(test_keep_input_fields pointcloud_preprocessor_filter)
+
+    ament_add_gtest(test_filter_transform
+      test/test_filter_transform.cpp
+    )
+    target_link_libraries(test_filter_transform pointcloud_preprocessor_filter)
+    target_compile_definitions(test_filter_transform
+      PRIVATE CONFIG_DIR="${CMAKE_CURRENT_SOURCE_DIR}/config")
   endif()
 
   ament_add_gtest(test_pointcloud2_to_depth_image
