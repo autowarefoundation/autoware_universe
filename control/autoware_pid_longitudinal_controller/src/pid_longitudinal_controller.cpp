@@ -71,6 +71,7 @@ autoware_control_msgs::msg::Longitudinal createCtrlCmdMsg(
   cmd.stamp = current_time;
   cmd.velocity = static_cast<decltype(cmd.velocity)>(velocity);
   cmd.acceleration = static_cast<decltype(cmd.acceleration)>(acceleration);
+  cmd.is_defined_acceleration = true;
   return cmd;
 }
 }  // namespace

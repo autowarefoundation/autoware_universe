@@ -32,19 +32,24 @@
 #include <memory>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
 namespace
 {
-// message_filters on ROS 2 Lyrical and later takes rclcpp::QoS, and removed subscriber.h.
+// The constructor of message_filters::Subscriber takes only rmw_qos_profile_t on Humble and Jazzy,
+// and only rclcpp::QoS on Lyrical.
+template <typename SubscriberT>
 auto to_message_filters_qos(const rclcpp::QoS & qos)
 {
-#if __has_include(<message_filters/subscriber.h>)
-  return qos.get_rmw_qos_profile();
-#else
-  return qos;
-#endif
+  if constexpr (
+    std::is_constructible_v<
+      SubscriberT, rclcpp::Node *, const std::string &, const rclcpp::QoS &>) {
+    return qos;
+  } else {
+    return qos.get_rmw_qos_profile();
+  }
 }
 }  // namespace
 
@@ -304,13 +309,14 @@ void CalibrationStatusClassifierNode::setup_input_synchronization()
   diagnostics_interfaces_.resize(num_pairs);
 
   for (size_t i = 0; i < num_pairs; ++i) {
-    cloud_subs_.at(i) =
-      std::make_shared<message_filters::Subscriber<sensor_msgs::msg::PointCloud2>>(
-        this, camera_lidar_in_out_info_.at(i).lidar_topic,
-        to_message_filters_qos(rclcpp::SensorDataQoS()));
-    image_subs_.at(i) = std::make_shared<message_filters::Subscriber<sensor_msgs::msg::Image>>(
+    using CloudSubscriber = message_filters::Subscriber<sensor_msgs::msg::PointCloud2>;
+    using ImageSubscriber = message_filters::Subscriber<sensor_msgs::msg::Image>;
+    cloud_subs_.at(i) = std::make_shared<CloudSubscriber>(
+      this, camera_lidar_in_out_info_.at(i).lidar_topic,
+      to_message_filters_qos<CloudSubscriber>(rclcpp::SensorDataQoS()));
+    image_subs_.at(i) = std::make_shared<ImageSubscriber>(
       this, camera_lidar_in_out_info_.at(i).camera_topic,
-      to_message_filters_qos(rclcpp::SensorDataQoS()));
+      to_message_filters_qos<ImageSubscriber>(rclcpp::SensorDataQoS()));
     preview_image_pubs_.at(i) = this->create_publisher<sensor_msgs::msg::Image>(
       camera_lidar_in_out_info_.at(i).projected_points_topic, rclcpp::SensorDataQoS());
 

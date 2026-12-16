@@ -66,20 +66,19 @@
 
 namespace
 {
-// message_filters on ROS 2 Lyrical and later takes rclcpp::QoS, and removed subscriber.h.
-// The agnocast_wrapper subscriber still takes rmw_qos_profile_t.
-template <bool is_agnocast_node>
-auto to_message_filters_qos(const rclcpp::QoS & qos)
+// message_filters::Subscriber::subscribe() takes only rmw_qos_profile_t on Humble and Jazzy, and
+// only rclcpp::QoS on Lyrical. The agnocast_wrapper subscriber takes rmw_qos_profile_t.
+template <typename SubscriberT, typename NodeT>
+void subscribe_with_qos(
+  SubscriberT & subscriber, NodeT * node, const std::string & topic, const rclcpp::QoS & qos)
 {
-#if __has_include(<message_filters/subscriber.h>)
-  return qos.get_rmw_qos_profile();
-#else
-  if constexpr (is_agnocast_node) {
-    return qos.get_rmw_qos_profile();
+  // Cppcheck 2.13 cannot parse a bare decltype as the return type, and it wants const for auto &.
+  auto accepts_qos = [](auto && s) -> std::void_t<decltype(s.subscribe(node, topic, qos))> {};
+  if constexpr (std::is_invocable_v<decltype(accepts_qos), SubscriberT &>) {
+    subscriber.subscribe(node, topic, qos);
   } else {
-    return qos;
+    subscriber.subscribe(node, topic, qos.get_rmw_qos_profile());
   }
-#endif
 }
 }  // namespace
 
@@ -178,12 +177,10 @@ void autoware::pointcloud_preprocessor::FilterBase<NodeT>::subscribe(
 
   if (use_indices_) {
     // Subscribe to the input using a filter
-    sub_input_filter_.subscribe(
-      this, "input",
-      to_message_filters_qos<kIsAgnocastNode>(rclcpp::SensorDataQoS().keep_last(max_queue_size_)));
-    sub_indices_filter_.subscribe(
-      this, "indices",
-      to_message_filters_qos<kIsAgnocastNode>(rclcpp::SensorDataQoS().keep_last(max_queue_size_)));
+    subscribe_with_qos(
+      sub_input_filter_, this, "input", rclcpp::SensorDataQoS().keep_last(max_queue_size_));
+    subscribe_with_qos(
+      sub_indices_filter_, this, "indices", rclcpp::SensorDataQoS().keep_last(max_queue_size_));
 
     if (approximate_sync_) {
       sync_input_indices_a_ =

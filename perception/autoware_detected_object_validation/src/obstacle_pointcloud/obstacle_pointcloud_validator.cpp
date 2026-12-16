@@ -27,18 +27,24 @@
 
 #include <cmath>
 #include <memory>
+#include <string>
+#include <type_traits>
 #include <vector>
 
 namespace
 {
-// message_filters on ROS 2 Lyrical and later takes rclcpp::QoS, and removed subscriber.h.
+// The constructor of message_filters::Subscriber takes only rmw_qos_profile_t on Humble and Jazzy,
+// and only rclcpp::QoS on Lyrical.
+template <typename SubscriberT>
 auto to_message_filters_qos(const rclcpp::QoS & qos)
 {
-#if __has_include(<message_filters/subscriber.h>)
-  return qos.get_rmw_qos_profile();
-#else
-  return qos;
-#endif
+  if constexpr (
+    std::is_constructible_v<
+      SubscriberT, rclcpp::Node *, const std::string &, const rclcpp::QoS &>) {
+    return qos;
+  } else {
+    return qos.get_rmw_qos_profile();
+  }
 }
 }  // namespace
 
@@ -288,10 +294,13 @@ bool Validator3D::validate_object(
 ObstaclePointCloudBasedValidator::ObstaclePointCloudBasedValidator(
   const rclcpp::NodeOptions & node_options)
 : rclcpp::Node("obstacle_pointcloud_based_validator", node_options),
-  objects_sub_(this, "~/input/detected_objects", to_message_filters_qos(rclcpp::QoS{1})),
+  objects_sub_(
+    this, "~/input/detected_objects",
+    to_message_filters_qos<decltype(objects_sub_)>(rclcpp::QoS{1})),
   obstacle_pointcloud_sub_(
     this, "~/input/obstacle_pointcloud",
-    to_message_filters_qos(rclcpp::SensorDataQoS{}.keep_last(1))),
+    to_message_filters_qos<decltype(obstacle_pointcloud_sub_)>(
+      rclcpp::SensorDataQoS{}.keep_last(1))),
   tf_buffer_(get_clock()),
   tf_listener_(tf_buffer_),
   sync_(SyncPolicy(10), objects_sub_, obstacle_pointcloud_sub_)

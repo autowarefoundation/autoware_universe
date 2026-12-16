@@ -22,6 +22,7 @@
 #include <chrono>
 #include <cmath>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -323,6 +324,9 @@ rcl_interfaces::msg::SetParametersResult MpcLateralControllerNode::paramCallback
 
     // transaction succeeds, now assign values
     m_controller->setMpcParam(param);
+  } catch (const std::invalid_argument & e) {
+    result.successful = false;
+    result.reason = e.what();
   } catch (const rclcpp::exceptions::InvalidParameterTypeException & e) {
     result.successful = false;
     result.reason = e.what();
