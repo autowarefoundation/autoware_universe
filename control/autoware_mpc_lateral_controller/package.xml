@@ -19,6 +19,10 @@
   <buildtool_depend>ament_cmake_auto</buildtool_depend>
   <buildtool_depend>autoware_cmake</buildtool_depend>
 
+  <build_depend>eigen</build_depend>
+  <build_depend>fmt</build_depend>
+  <build_depend>libexpected-dev</build_depend>
+
   <depend>autoware_control_msgs</depend>
   <depend>autoware_internal_debug_msgs</depend>
   <depend>autoware_interpolation</depend>
@@ -31,15 +35,17 @@
   <depend>autoware_vehicle_msgs</depend>
   <depend>diagnostic_msgs</depend>
   <depend>diagnostic_updater</depend>
-  <depend>eigen</depend>
-  <depend>fmt</depend>
   <depend>geometry_msgs</depend>
-  <depend>libexpected-dev</depend>
   <depend>rclcpp</depend>
   <depend>rclcpp_components</depend>
   <depend>std_msgs</depend>
   <depend>tf2</depend>
   <depend>tf2_ros</depend>
+  <exec_depend>libfmt</exec_depend> <!-- waiting for https://github.com/ros/rosdistro/pull/56061 -->
+
+  <build_export_depend>eigen</build_export_depend>
+  <build_export_depend>fmt</build_export_depend>
+  <build_export_depend>libexpected-dev</build_export_depend>
 
   <test_depend>ament_cmake_ros</test_depend>
   <test_depend>ament_index_cpp</test_depend>

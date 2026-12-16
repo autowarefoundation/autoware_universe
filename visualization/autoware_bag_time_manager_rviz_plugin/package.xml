@@ -11,10 +11,11 @@
   <buildtool_depend>ament_cmake_auto</buildtool_depend>
   <buildtool_depend>autoware_cmake</buildtool_depend>
 
+  <build_depend>qt-base-dev</build_depend>
+
   <depend>libqtcore</depend>
   <depend>libqtgui</depend>
   <depend>libqtwidgets</depend>
-  <depend>qt-base-dev</depend>
   <depend>rclcpp</depend>
   <depend>rosbag2_interfaces</depend>
   <depend>rviz_common</depend>

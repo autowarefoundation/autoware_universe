@@ -13,13 +13,16 @@
   <buildtool_depend>ament_cmake</buildtool_depend>
   <buildtool_depend>ament_cmake_auto</buildtool_depend>
 
+  <build_depend>qt-base-dev</build_depend>
+
   <depend>autoware_vehicle_msgs</depend>
   <depend>libqtcore</depend>
   <depend>libqtgui</depend>
   <depend>libqtwidgets</depend>
-  <depend>qt-base-dev</depend>
   <depend>rclcpp</depend>
   <depend>rviz_common</depend>
+
+  <build_export_depend>qt-base-dev</build_export_depend>
 
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>ament_lint_common</test_depend>

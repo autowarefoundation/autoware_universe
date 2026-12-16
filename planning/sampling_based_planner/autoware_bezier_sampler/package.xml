@@ -10,9 +10,11 @@
   <buildtool_depend>ament_cmake_auto</buildtool_depend>
 
   <build_depend>autoware_cmake</build_depend>
+  <build_depend>eigen</build_depend>
 
   <depend>autoware_sampler_common</depend>
-  <depend>eigen</depend>
+
+  <build_export_depend>eigen</build_export_depend>
 
   <test_depend>ament_cmake_ros</test_depend>
   <test_depend>ament_lint_auto</test_depend>

@@ -15,17 +15,20 @@
 
   <buildtool_depend>ament_cmake</buildtool_depend>
   <buildtool_depend>autoware_cmake</buildtool_depend>
+
+  <build_depend>libopencv-dev</build_depend>
   <depend>autoware_object_recognition_utils</depend>
   <depend>autoware_perception_msgs</depend>
   <depend>autoware_utils_geometry</depend>
   <depend>autoware_utils_math</depend>
   <depend>autoware_utils_tf</depend>
-  <depend>libopencv-dev</depend>
   <depend>rclcpp_components</depend>
   <depend>sensor_msgs</depend>
   <depend>tf2_eigen</depend>
   <depend>tf2_sensor_msgs</depend>
   <depend>tier4_perception_msgs</depend>
+  <exec_depend>libopencv-calib3d</exec_depend> <!-- waiting for https://github.com/ros/rosdistro/pull/56061 -->
+  <exec_depend>libopencv-core</exec_depend>
 
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>autoware_lint_common</test_depend>

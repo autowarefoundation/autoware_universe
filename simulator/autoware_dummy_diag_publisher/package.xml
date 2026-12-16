@@ -11,12 +11,14 @@
   <buildtool_depend>ament_cmake_auto</buildtool_depend>
   <buildtool_depend>autoware_cmake</buildtool_depend>
 
+  <build_depend>fmt</build_depend>
+
   <depend>diagnostic_msgs</depend>
-  <depend>fmt</depend>
   <depend>rcl_interfaces</depend>
   <depend>rclcpp</depend>
   <depend>rclcpp_components</depend>
 
+  <exec_depend>libfmt</exec_depend> <!-- waiting for https://github.com/ros/rosdistro/pull/56061 -->
   <exec_depend>rqt_reconfigure</exec_depend>
   <exec_depend>rqt_robot_monitor</exec_depend>
   <exec_depend>rqt_runtime_monitor</exec_depend>

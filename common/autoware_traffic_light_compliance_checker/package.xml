@@ -12,6 +12,9 @@
   <buildtool_depend>ament_cmake_auto</buildtool_depend>
   <buildtool_depend>autoware_cmake</buildtool_depend>
 
+  <build_depend>boost</build_depend>
+  <build_depend>libexpected-dev</build_depend>
+
   <depend>autoware_interpolation</depend>
   <depend>autoware_lanelet2_extension</depend>
   <depend>autoware_lanelet2_utils</depend>
@@ -20,10 +23,10 @@
   <depend>autoware_planning_msgs</depend>
   <depend>autoware_traffic_light_utils</depend>
   <depend>autoware_vehicle_info_utils</depend>
-  <depend>boost</depend>
   <depend>lanelet2_core</depend>
-  <depend>libexpected-dev</depend>
   <depend>rclcpp</depend>
+
+  <build_export_depend>libexpected-dev</build_export_depend>
 
   <test_depend>ament_cmake_ros</test_depend>
   <test_depend>ament_lint_auto</test_depend>

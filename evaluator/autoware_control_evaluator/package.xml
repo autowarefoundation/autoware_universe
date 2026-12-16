@@ -15,6 +15,9 @@
   <buildtool_depend>ament_cmake_auto</buildtool_depend>
   <buildtool_depend>autoware_cmake</buildtool_depend>
 
+  <build_depend>libboost-dev</build_depend>
+  <build_depend>nlohmann-json-dev</build_depend>
+
   <depend>autoware_agnocast_wrapper</depend>
   <depend>autoware_deprecated_boundary_departure_checker</depend>
   <depend>autoware_internal_debug_msgs</depend>
@@ -34,9 +37,7 @@
   <depend>autoware_vehicle_msgs</depend>
   <depend>geometry_msgs</depend>
   <depend>lanelet2_core</depend>
-  <depend>libboost-dev</depend>
   <depend>nav_msgs</depend>
-  <depend>nlohmann-json-dev</depend>
   <depend>pluginlib</depend>
   <depend>rclcpp</depend>
   <depend>rclcpp_components</depend>

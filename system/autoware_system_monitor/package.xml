@@ -13,16 +13,17 @@
   <buildtool_depend>ament_cmake_auto</buildtool_depend>
   <buildtool_depend>autoware_cmake</buildtool_depend>
 
+  <build_depend>fmt</build_depend>
+  <build_depend>libboost-dev</build_depend>
+  <build_depend>libboost-filesystem-dev</build_depend>
+  <build_depend>libboost-regex-dev</build_depend>
+  <build_depend>libboost-serialization-dev</build_depend>
+  <build_depend>libboost-thread-dev</build_depend>
+  <build_depend>libnl-3-dev</build_depend>
+
   <depend>autoware_utils</depend>
   <depend>diagnostic_msgs</depend>
   <depend>diagnostic_updater</depend>
-  <depend>fmt</depend>
-  <depend>libboost-dev</depend>
-  <depend>libboost-filesystem-dev</depend>
-  <depend>libboost-regex-dev</depend>
-  <depend>libboost-serialization-dev</depend>
-  <depend>libboost-thread-dev</depend>
-  <depend>libnl-3-dev</depend>
   <depend>rcl_interfaces</depend>
   <depend>rclcpp</depend>
   <depend>rclcpp_components</depend>
@@ -31,7 +32,19 @@
 
   <exec_depend>chrony</exec_depend>
   <exec_depend>edac-utils</exec_depend>
+  <exec_depend>libboost-filesystem</exec_depend>
+  <exec_depend>libboost-regex</exec_depend>
+  <exec_depend>libboost-serialization</exec_depend>
+  <exec_depend>libboost-thread</exec_depend>
+  <exec_depend>libfmt</exec_depend> <!-- waiting for https://github.com/ros/rosdistro/pull/56061 -->
+  <exec_depend>libnl-3</exec_depend>
   <exec_depend>sysstat</exec_depend>
+
+  <build_export_depend>libboost-dev</build_export_depend>
+  <build_export_depend>libboost-filesystem-dev</build_export_depend>
+  <build_export_depend>libboost-regex-dev</build_export_depend>
+  <build_export_depend>libboost-serialization-dev</build_export_depend>
+  <build_export_depend>libboost-thread-dev</build_export_depend>
 
   <test_depend>ament_cmake_ros</test_depend>
   <test_depend>ament_lint_auto</test_depend>

@@ -13,9 +13,10 @@
   <buildtool_depend>ament_cmake_auto</buildtool_depend>
   <buildtool_depend>autoware_cmake</buildtool_depend>
 
+  <build_depend>eigen</build_depend>
+
   <depend>autoware_perception_msgs</depend>
   <depend>autoware_utils</depend>
-  <depend>eigen</depend>
   <depend>geometry_msgs</depend>
   <depend>message_filters</depend>
   <depend>rclcpp</depend>

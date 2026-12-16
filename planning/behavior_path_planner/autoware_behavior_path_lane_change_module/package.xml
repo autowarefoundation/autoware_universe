@@ -18,6 +18,9 @@
   <buildtool_depend>autoware_cmake</buildtool_depend>
   <buildtool_depend>eigen3_cmake_module</buildtool_depend>
 
+  <build_depend>fmt</build_depend>
+  <build_depend>range-v3</build_depend>
+
   <depend>autoware_behavior_path_planner</depend>
   <depend>autoware_behavior_path_planner_common</depend>
   <depend>autoware_frenet_planner</depend>
@@ -25,11 +28,10 @@
   <depend>autoware_motion_utils</depend>
   <depend>autoware_rtc_interface</depend>
   <depend>autoware_utils</depend>
-  <depend>fmt</depend>
   <depend>pluginlib</depend>
-  <depend>range-v3</depend>
   <depend>rclcpp</depend>
   <depend>visualization_msgs</depend>
+  <exec_depend>libfmt</exec_depend> <!-- waiting for https://github.com/ros/rosdistro/pull/56061 -->
 
   <test_depend>ament_cmake_ros</test_depend>
   <test_depend>ament_lint_auto</test_depend>
