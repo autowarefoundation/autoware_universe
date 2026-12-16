@@ -150,7 +150,7 @@ TEST(TrafficLightRecognitionNodeTest, EmptyMapYieldsEmptySignals)
     "/traffic_light_recognition/input/image", rclcpp::SensorDataQoS());
   auto camera_info_pub = tester->create_publisher<sensor_msgs::msg::CameraInfo>(
     "/traffic_light_recognition/input/camera_info", rclcpp::SensorDataQoS());
-  tf2_ros::StaticTransformBroadcaster tf_broadcaster(tester);
+  tf2_ros::StaticTransformBroadcaster tf_broadcaster(*tester);
 
   rclcpp::executors::SingleThreadedExecutor executor;
   executor.add_node(node);

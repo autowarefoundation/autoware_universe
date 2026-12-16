@@ -14,6 +14,7 @@
 
 #include "ament_index_cpp/get_package_share_directory.hpp"
 #include "gtest/gtest.h"
+#include "rclcpp/executors/single_threaded_executor.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp/time.hpp"
 #include "tf2_ros/transform_broadcaster.hpp"
@@ -63,6 +64,7 @@ protected:
     }
 
     rclcpp::init(0, nullptr);
+    executor_ = std::make_unique<rclcpp::executors::SingleThreadedExecutor>();
 
     rclcpp::NodeOptions options;
     const auto share_dir =
@@ -102,7 +104,11 @@ protected:
     publishEgoPose(0.0, 0.0, 0.0);
   }
 
-  ~EvalTest() override { rclcpp::shutdown(); }
+  ~EvalTest() override
+  {
+    executor_.reset();
+    rclcpp::shutdown();
+  }
 
   void setTargetMetric(const std::string & metric_str)
   {
@@ -242,8 +248,8 @@ protected:
 
   void spin_some()
   {
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
+    executor_->spin_node_some(eval_node->get_node_base_interface());
+    executor_->spin_node_some(dummy_node);
     rclcpp::sleep_for(std::chrono::milliseconds(100));
   }
 
@@ -253,6 +259,7 @@ protected:
   // Node
   rclcpp::Node::SharedPtr dummy_node;
   EvalNode::SharedPtr eval_node;
+  std::unique_ptr<rclcpp::executors::SingleThreadedExecutor> executor_;
   // publishers
   rclcpp::Publisher<Trajectory>::SharedPtr traj_pub_;
   rclcpp::Publisher<Odometry>::SharedPtr odom_pub_;

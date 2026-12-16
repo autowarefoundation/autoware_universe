@@ -15,6 +15,8 @@
 #include "../../src/vehicle_cmd_gate.hpp"
 #include "ament_index_cpp/get_package_share_directory.hpp"
 
+#include <rclcpp/executors/single_threaded_executor.hpp>
+
 #include <gtest/gtest.h>
 
 #include <algorithm>
@@ -443,6 +445,7 @@ TEST_P(TestFixture, CheckFilterForSinCmd)
   //           << cmd_generator_.p_.steering.freq << " * dt + " << cmd_generator_.p_.steering.bias
   //           << ")" << std::endl;
 
+  rclcpp::executors::SingleThreadedExecutor executor;
   for (size_t i = 0; i < 30; ++i) {
     auto start_time = std::chrono::steady_clock::now();
 
@@ -451,8 +454,8 @@ TEST_P(TestFixture, CheckFilterForSinCmd)
     pub_sub_node_.publishControlCommand(cmd);
     pub_sub_node_.publishDefaultTopicsNoSpin();
     for (int j = 0; j < 20; ++j) {
-      rclcpp::spin_some(pub_sub_node_.get_node_base_interface());
-      rclcpp::spin_some(vehicle_cmd_gate_node_->get_node_base_interface());
+      executor.spin_node_some(pub_sub_node_.get_node_base_interface());
+      executor.spin_node_some(vehicle_cmd_gate_node_->get_node_base_interface());
     }
 
     auto end_time = std::chrono::steady_clock::now();

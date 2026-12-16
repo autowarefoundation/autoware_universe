@@ -14,6 +14,7 @@
 
 #include "ament_index_cpp/get_package_share_directory.hpp"
 #include "gtest/gtest.h"
+#include "rclcpp/executors/single_threaded_executor.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp/time.hpp"
 #include "tf2_ros/transform_broadcaster.hpp"
@@ -98,19 +99,21 @@ protected:
 
   void publishOdometry(const Odometry & odom)
   {
+    rclcpp::executors::SingleThreadedExecutor executor;
     odom_pub_->publish(odom);
-    rclcpp::spin_some(eval_node);
-    rclcpp::spin_some(dummy_node);
+    executor.spin_node_some(eval_node);
+    executor.spin_node_some(dummy_node);
     rclcpp::sleep_for(std::chrono::milliseconds(100));
   }
 
   double publishOdometryAndGetMetric(const Odometry & odom)
   {
     metric_updated_ = false;
+    rclcpp::executors::SingleThreadedExecutor executor;
     odom_pub_->publish(odom);
     while (!metric_updated_) {
-      rclcpp::spin_some(eval_node);
-      rclcpp::spin_some(dummy_node);
+      executor.spin_node_some(eval_node);
+      executor.spin_node_some(dummy_node);
       rclcpp::sleep_for(std::chrono::milliseconds(100));
     }
     return metric_value_;
