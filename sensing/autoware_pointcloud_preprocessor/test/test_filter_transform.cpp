@@ -40,6 +40,7 @@
 #include <pcl_conversions/pcl_conversions.h>
 #include <tf2_ros/static_transform_broadcaster.h>
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cmath>
@@ -165,7 +166,8 @@ std::optional<PointCloud2> filter_through_topics(
 }
 
 // input_in_base_link must have points away from the decision boundaries of the filter, so that the
-// rounding of the transforms cannot change the output.
+// rounding of the transforms cannot change the output. They must also be far enough apart that
+// sorting orders them the same way in both outputs.
 template <class NodeT>
 void expect_same_output_in_both_frames(
   const std::string & params_file, const PointCloud2 & input_in_base_link)
@@ -187,8 +189,11 @@ void expect_same_output_in_both_frames(
   EXPECT_GT(output_in_base_link->width, 0U);
   EXPECT_LT(output_in_base_link->width, input_in_base_link.width);
   EXPECT_EQ(output_in_sensor->fields, output_in_base_link->fields);
-  const auto moved = xyz(pp::utils::transform_points(*output_in_sensor, sensor_to_base_link(), ""));
-  const auto expected = xyz(*output_in_base_link);
+  // The order of the points may depend on the frame, for example through a hash of the voxel.
+  auto moved = xyz(pp::utils::transform_points(*output_in_sensor, sensor_to_base_link(), ""));
+  auto expected = xyz(*output_in_base_link);
+  std::sort(moved.begin(), moved.end());
+  std::sort(expected.begin(), expected.end());
   ASSERT_EQ(moved.size(), expected.size());
   for (size_t i = 0; i < moved.size(); ++i) {
     for (size_t j = 0; j < 3; ++j) {
