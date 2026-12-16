@@ -14,7 +14,10 @@
 
 #include "autoware/pointcloud_preprocessor/utility/point_cloud.hpp"
 
+#include <sensor_msgs/point_cloud2_iterator.hpp>
+
 #include <cstring>
+#include <string>
 
 namespace autoware::pointcloud_preprocessor::utils
 {
@@ -35,6 +38,27 @@ sensor_msgs::msg::PointCloud2 copy_points(
     const auto index = static_cast<size_t>(indices[i]);
     std::memcpy(
       &output.data[i * input.point_step], &input.data[index * input.point_step], input.point_step);
+  }
+  return output;
+}
+
+sensor_msgs::msg::PointCloud2 transform_points(
+  const sensor_msgs::msg::PointCloud2 & input, const TransformInfo & transform_info,
+  const std::string & target_frame)
+{
+  auto output = input;
+  if (!transform_info.need_transform) {
+    return output;
+  }
+  output.header.frame_id = target_frame;
+  sensor_msgs::PointCloud2Iterator<float> x(output, "x");
+  sensor_msgs::PointCloud2Iterator<float> y(output, "y");
+  sensor_msgs::PointCloud2Iterator<float> z(output, "z");
+  for (; x != x.end(); ++x, ++y, ++z) {
+    const Eigen::Vector4f point = transform_info.eigen_transform * Eigen::Vector4f(*x, *y, *z, 1);
+    *x = point.x();
+    *y = point.y();
+    *z = point.z();
   }
   return output;
 }
