@@ -16,17 +16,21 @@
 
 #include <ament_index_cpp/get_package_share_directory.hpp>
 #include <autoware/point_types/types.hpp>
-#include <autoware_test_utils/autoware_test_utils.hpp>
 #include <grid_map_ros/GridMapRosConverter.hpp>
 #include <point_cloud_msg_wrapper/point_cloud_msg_wrapper.hpp>
+
+#include <grid_map_msgs/msg/grid_map.hpp>
+#include <sensor_msgs/point_cloud2_iterator.hpp>
 
 #include <gtest/gtest.h>
 
 #include <chrono>
+#include <cstdint>
 #include <cstring>
 #include <memory>
+#include <optional>
 #include <string>
-#include <thread>
+#include <vector>
 
 using autoware::compare_map_segmentation::CompareElevationMapFilterComponent;
 using autoware::point_types::PointXYZIRC;
@@ -34,60 +38,114 @@ using autoware::point_types::PointXYZIRCGenerator;
 using point_cloud_msg_wrapper::PointCloud2Modifier;
 using sensor_msgs::msg::PointCloud2;
 
-// Exposes the protected filter().
-class CompareElevationMapFilterComponentPublic : public CompareElevationMapFilterComponent
+namespace
 {
-public:
-  using CompareElevationMapFilterComponent::CompareElevationMapFilterComponent;
-  using CompareElevationMapFilterComponent::filter;
-};
-
-TEST(CompareElevationMapFilterComponentTest, KeepsTheInputFieldsOfTheKeptPoints)
+// A flat map at height 0 over [-5, 5] x [-5, 5] in the "map" frame, with one higher cell far from
+// the test points, so that its minimum and maximum heights differ.
+grid_map_msgs::msg::GridMap make_flat_elevation_map()
 {
-  rclcpp::init(0, nullptr);
-  auto node_options = rclcpp::NodeOptions{};
-  node_options.arguments(
-    {"--ros-args", "--params-file",
-     ament_index_cpp::get_package_share_directory("autoware_compare_map_segmentation") +
-       "/config/compare_elevation_map_filter.param.yaml"});
-  auto node = std::make_shared<CompareElevationMapFilterComponentPublic>(node_options);
-
-  // A flat map at height 0 over [-5, 5] x [-5, 5], with one higher cell far from the points so
-  // that its minimum and maximum heights differ.
   grid_map::GridMap map({"elevation"});
   map.setFrameId("map");
   map.setGeometry(grid_map::Length(10.0, 10.0), 1.0);
   map["elevation"].setConstant(0.0F);
   map.atPosition("elevation", grid_map::Position(-4.5, -4.5)) = 0.05F;
-  auto map_msg = *grid_map::GridMapRosConverter::toMessage(map);
-  autoware::test_utils::AutowareTestManager test_manager;
-  test_manager.test_pub_msg<grid_map_msgs::msg::GridMap>(
-    node, "/input/elevation_map", map_msg, rclcpp::QoS(1).transient_local());
+  return *grid_map::GridMapRosConverter::toMessage(map);
+}
 
-  // Points 0 and 2 are above the threshold (0.15 m), point 1 is on the map and point 3 is
-  // outside it. Each point has a unique channel and intensity.
-  auto input = std::make_shared<PointCloud2>();
-  PointCloud2Modifier<PointXYZIRC, PointXYZIRCGenerator> modifier(*input, "map");
+// Points 0 and 2 are higher than the threshold (0.15 m) above the map, point 1 is on the map and
+// point 3 is outside it. Each point has a unique channel and intensity.
+PointCloud2 make_input_cloud()
+{
+  PointCloud2 cloud;
+  PointCloud2Modifier<PointXYZIRC, PointXYZIRCGenerator> modifier(cloud, "map");
   modifier.push_back({1, 1, 1.0F, 10, 1, 0});
   modifier.push_back({1, 1, 0.0F, 11, 1, 1});
   modifier.push_back({2, 2, 0.5F, 12, 1, 2});
   modifier.push_back({100, 100, 5.0F, 13, 1, 3});
+  return cloud;
+}
 
-  // The map arrives asynchronously, and without it every point is outside the map.
-  PointCloud2 output;
-  for (int attempt = 0; attempt < 100 && output.width == 0; ++attempt) {
-    rclcpp::spin_some(node);
-    node->filter(input, nullptr, output);
-    std::this_thread::sleep_for(std::chrono::milliseconds(50));
+std::vector<uint16_t> channels(const PointCloud2 & cloud)
+{
+  std::vector<uint16_t> result;
+  for (sensor_msgs::PointCloud2ConstIterator<uint16_t> it(cloud, "channel"); it != it.end(); ++it) {
+    result.push_back(*it);
   }
+  return result;
+}
 
-  // The kept points are byte for byte the input points 0 and 2.
-  ASSERT_EQ(output.fields, input->fields);
-  ASSERT_EQ(output.width, 2U);
-  const auto step = input->point_step;
-  EXPECT_EQ(std::memcmp(&output.data[0], &input->data[0], step), 0);
-  EXPECT_EQ(std::memcmp(&output.data[step], &input->data[2 * step], step), 0);
-  EXPECT_EQ(output.header.frame_id, "map");
+// Publishes the elevation map and then the input on the topics of a new node, and returns the
+// first output. The node subscribes to its input only after it has received the map, so the input
+// is published again until an output arrives. Each call uses its own namespace.
+std::optional<PointCloud2> filter_through_topics(const PointCloud2 & input)
+{
+  static int run_count = 0;
+  const std::string ns = "/compare_elevation_map_" + std::to_string(run_count++);
+  rclcpp::NodeOptions options;
+  options.arguments(
+    {"--ros-args", "--params-file",
+     ament_index_cpp::get_package_share_directory("autoware_compare_map_segmentation") +
+       "/config/compare_elevation_map_filter.param.yaml",
+     "-r", "__ns:=" + ns});
+  auto node = std::make_shared<CompareElevationMapFilterComponent>(options);
+  auto io = std::make_shared<rclcpp::Node>("test_io", ns);
+  std::optional<PointCloud2> output;
+  auto output_sub = io->create_subscription<PointCloud2>(
+    "output", rclcpp::SensorDataQoS(), [&](const PointCloud2 & msg) { output = msg; });
+  auto map_pub = io->create_publisher<grid_map_msgs::msg::GridMap>(
+    "input/elevation_map", rclcpp::QoS(1).transient_local().reliable());
+  auto input_pub = io->create_publisher<PointCloud2>("input", rclcpp::SensorDataQoS());
 
+  rclcpp::executors::SingleThreadedExecutor executor;
+  executor.add_node(node);
+  executor.add_node(io);
+  map_pub->publish(make_flat_elevation_map());
+  const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+  while (!output && std::chrono::steady_clock::now() < deadline) {
+    if (input_pub->get_subscription_count() > 0 && output_sub->get_publisher_count() > 0) {
+      input_pub->publish(input);
+    }
+    executor.spin_all(std::chrono::milliseconds(100));
+  }
+  return output;
+}
+}  // namespace
+
+TEST(CompareElevationMapFilterTest, KeepsOnlyPointsHigherThanThresholdAboveMap)
+{
+  // Arrange
+  const auto input = make_input_cloud();
+
+  // Act
+  const auto output = filter_through_topics(input);
+
+  // Assert
+  ASSERT_TRUE(output.has_value());
+  EXPECT_EQ(channels(*output), (std::vector<uint16_t>{0, 2}));
+}
+
+TEST(CompareElevationMapFilterTest, KeepsAllInputFieldsOfKeptPoints)
+{
+  // Arrange
+  const auto input = make_input_cloud();
+
+  // Act
+  const auto output = filter_through_topics(input);
+
+  // Assert: the kept points are byte for byte the input points 0 and 2
+  ASSERT_TRUE(output.has_value());
+  EXPECT_EQ(output->fields, input.fields);
+  ASSERT_EQ(output->width, 2U);
+  const auto step = input.point_step;
+  EXPECT_EQ(std::memcmp(&output->data[0], &input.data[0], step), 0);
+  EXPECT_EQ(std::memcmp(&output->data[step], &input.data[2 * step], step), 0);
+}
+
+int main(int argc, char ** argv)
+{
+  testing::InitGoogleTest(&argc, argv);
+  rclcpp::init(argc, argv);
+  const int result = RUN_ALL_TESTS();
   rclcpp::shutdown();
+  return result;
 }
