@@ -22,7 +22,6 @@ include_directories(
   ${Boost_INCLUDE_DIRS}
   ${PCL_INCLUDE_DIRS}
   ${EIGEN3_INCLUDE_DIRS}
-  ${Sophus_INCLUDE_DIRS}
   ${OpenCV_INCLUDE_DIRS}
 )
 
@@ -172,8 +171,9 @@ target_include_directories(distortion_corrector_core SYSTEM PUBLIC
   ${autoware_point_types_INCLUDE_DIRS}
   ${tf2_INCLUDE_DIRS}
 )
+target_link_libraries(distortion_corrector_core PRIVATE Sophus::Sophus)
 target_link_libraries(distortion_corrector_core PUBLIC
-  Sophus::Sophus
+  Eigen3::Eigen
   ${sensor_msgs_TARGETS}
   ${geometry_msgs_TARGETS}
   ${autoware_utils_math_LIBRARIES}
@@ -221,7 +221,6 @@ target_link_libraries(pointcloud_preprocessor_filter
   ${Boost_LIBRARIES}
   opencv_core
   opencv_imgproc
-  ${Sophus_LIBRARIES}
   ${PCL_LIBRARIES}
   ${tf2_sensor_msgs_LIBRARIES}
   gmp
@@ -410,7 +409,7 @@ install(
   DESTINATION include/${PROJECT_NAME}
 )
 
-ament_export_dependencies(Sophus CGAL)
+ament_export_dependencies(Eigen3 CGAL)
 ament_export_targets(export_${PROJECT_NAME})
 
 # Off by default so release builds don't pay for it: enable with -DBUILD_EXAMPLES=ON.
@@ -435,12 +434,7 @@ pybind11_add_module(_concatenate_pointclouds_pybind
   src/concatenate_data/concatenate_pointclouds_pybind.cpp
 )
 target_link_libraries(_concatenate_pointclouds_pybind PRIVATE concatenate_core rclcpp::rclcpp)
-# GCC emits empty gcov notes for the LTO partitions of this module.
-set(distortion_corrector_pybind_options)
-if(CMAKE_CXX_FLAGS MATCHES "--coverage")
-  set(distortion_corrector_pybind_options NO_EXTRAS)
-endif()
-pybind11_add_module(_distortion_corrector_pybind ${distortion_corrector_pybind_options}
+pybind11_add_module(_distortion_corrector_pybind
   src/distortion_corrector/distortion_corrector_pybind.cpp
 )
 target_link_libraries(_distortion_corrector_pybind PRIVATE distortion_corrector_core rclcpp::rclcpp)

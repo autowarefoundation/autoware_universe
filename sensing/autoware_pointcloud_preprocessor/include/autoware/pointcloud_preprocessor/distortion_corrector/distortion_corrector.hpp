@@ -16,7 +16,6 @@
 #define AUTOWARE__POINTCLOUD_PREPROCESSOR__DISTORTION_CORRECTOR__DISTORTION_CORRECTOR_HPP_
 
 #include <Eigen/Core>
-#include <sophus/se3.hpp>
 #include <tf2/LinearMath/Transform.hpp>
 #include <tl/expected.hpp>
 

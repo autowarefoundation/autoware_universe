@@ -20,6 +20,7 @@
 
 #include <Eigen/Geometry>
 #include <autoware_utils/math/trigonometry.hpp>
+#include <sophus/se3.hpp>
 #include <tf2/LinearMath/Quaternion.hpp>
 
 #include <chrono>
