@@ -42,8 +42,8 @@ if(BUILD_TESTING)
   )
   target_link_libraries(${TRAJECTORY_FOLLOWER_NODES_TEST}
     ${autoware_fake_test_node_TARGETS}
-    ${ament_index_cpp_TARGETS}
     ${CONTROLLER_NODE}
+    ${autoware_utils_system_TARGETS}
   )
 
   ament_add_gtest(test_trajectory_follower

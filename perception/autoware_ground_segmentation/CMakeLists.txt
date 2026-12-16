@@ -95,6 +95,7 @@ if(BUILD_TESTING)
   target_link_libraries(test_ray_ground_filter
     ${PROJECT_NAME}
     ${YAML_CPP_LIBRARIES}
+    ${autoware_utils_system_TARGETS}
   )
 
   ament_add_ros_isolated_gtest(test_scan_ground_filter
@@ -104,12 +105,15 @@ if(BUILD_TESTING)
   target_link_libraries(test_scan_ground_filter
     ${PROJECT_NAME}
     ${YAML_CPP_LIBRARIES}
+    ${autoware_utils_system_TARGETS}
   )
   ament_add_ros_isolated_gtest(test_ransac_ground_filter
     test/test_ransac_ground_filter.cpp
   )
   target_link_libraries(test_ransac_ground_filter
     autoware_ground_segmentation
-    ${YAML_CPP_LIBRARIES})
+    ${YAML_CPP_LIBRARIES}
+    ${autoware_utils_system_TARGETS}
+  )
 
 endif()

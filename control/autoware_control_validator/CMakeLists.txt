@@ -56,9 +56,9 @@ if(BUILD_TESTING AND NOT "$ENV{ENABLE_AGNOCAST}" STREQUAL "1")
     ${TEST_SOURCES}
   )
   target_link_libraries(test_autoware_control_validator
-    ${ament_index_cpp_TARGETS}
     autoware_control_validator_component
     control_validator_parameters
+    ${autoware_utils_system_TARGETS}
   )
 endif()
 

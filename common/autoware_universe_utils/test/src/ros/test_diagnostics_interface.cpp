@@ -14,6 +14,7 @@
 
 #include "autoware/universe_utils/ros/diagnostics_interface.hpp"
 
+#include <rclcpp/executors/single_threaded_executor.hpp>
 #include <rclcpp/rclcpp.hpp>
 
 #include <diagnostic_msgs/msg/diagnostic_array.hpp>
@@ -38,6 +39,7 @@ protected:
 
   // Automatically destroyed at the end of each test
   std::shared_ptr<rclcpp::Node> node_;
+  rclcpp::executors::SingleThreadedExecutor executor_;
 };
 
 /*
@@ -66,7 +68,7 @@ TEST_F(TestDiagnosticsInterface, ClearTest)
   module.publish(node_->now());
 
   // Spin to allow the subscriber to receive messages
-  rclcpp::spin_some(node_);
+  executor_.spin_node_some(node_);
 
   ASSERT_NE(nullptr, received_msg);
   ASSERT_FALSE(received_msg->status.empty());
@@ -105,7 +107,7 @@ TEST_F(TestDiagnosticsInterface, AddKeyValueTest)
     "/diagnostics", 10,
     [&](diagnostic_msgs::msg::DiagnosticArray::ConstSharedPtr msg) { received_msg = msg; });
   module.publish(node_->now());
-  rclcpp::spin_some(node_);
+  executor_.spin_node_some(node_);
 
   ASSERT_NE(nullptr, received_msg);
   ASSERT_FALSE(received_msg->status.empty());
@@ -159,7 +161,7 @@ TEST_F(TestDiagnosticsInterface, UpdateLevelAndMessageTest)
     [&](diagnostic_msgs::msg::DiagnosticArray::ConstSharedPtr msg) { received_msg = msg; });
 
   module.publish(node_->now());
-  rclcpp::spin_some(node_);
+  executor_.spin_node_some(node_);
 
   ASSERT_NE(nullptr, received_msg);
   ASSERT_FALSE(received_msg->status.empty());

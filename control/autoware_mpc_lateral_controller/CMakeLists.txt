@@ -41,7 +41,7 @@ if(BUILD_TESTING)
   ament_add_ros_isolated_gtest(${TEST_LATERAL_CONTROLLER_EXE} ${TEST_LAT_SOURCES} TIMEOUT 300)
   target_link_libraries(${TEST_LATERAL_CONTROLLER_EXE}
     ${MPC_LAT_CON_LIB}
-    ${ament_index_cpp_TARGETS}
+    ${autoware_utils_system_TARGETS}
   )
 endif()
 

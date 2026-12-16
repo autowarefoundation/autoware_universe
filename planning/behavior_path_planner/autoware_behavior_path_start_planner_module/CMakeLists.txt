@@ -32,6 +32,7 @@ if(BUILD_TESTING)
   ament_auto_add_library(start_planner_test_helper SHARED
     test/src/start_planner_test_helper.cpp
   )
+  target_link_libraries(start_planner_test_helper ${autoware_utils_system_TARGETS})
   target_include_directories(start_planner_test_helper PUBLIC
     test/include
   )

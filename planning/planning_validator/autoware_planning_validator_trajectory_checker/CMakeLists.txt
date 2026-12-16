@@ -31,6 +31,7 @@ if(BUILD_TESTING AND NOT "$ENV{ENABLE_AGNOCAST}" STREQUAL "1")
     ${autoware_planning_msgs_TARGETS}
     ${autoware_planning_validator_test_utils_TARGETS}
     ${PROJECT_NAME}
+    ${autoware_utils_system_TARGETS}
   )
   set_tests_properties(test_autoware_planning_validator PROPERTIES TIMEOUT 120)
 endif()

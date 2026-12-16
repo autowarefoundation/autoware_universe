@@ -14,7 +14,7 @@
 
 #include "../src/traffic_light_classifier_process.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 #include <opencv2/imgcodecs.hpp>
 
 #include <tier4_perception_msgs/msg/traffic_light_element.hpp>
@@ -26,7 +26,7 @@
 bool readImage(const std::string & filename, cv::Mat & rgb_img)
 {
   const auto package_dir =
-    ament_index_cpp::get_package_share_directory("autoware_traffic_light_classifier");
+    autoware_utils_system::get_package_share_path("autoware_traffic_light_classifier").string();
   const auto path = package_dir + "/test_data/" + filename;
   const cv::Mat img = cv::imread(path);
   if (img.empty()) {

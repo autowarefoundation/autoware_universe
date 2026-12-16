@@ -37,7 +37,9 @@ if(BUILD_TESTING)
   )
   target_include_directories(test_traffic_light_recognition_node PRIVATE src)
   target_link_libraries(test_traffic_light_recognition_node
-    autoware_traffic_light_recognition_node)
+    autoware_traffic_light_recognition_node
+    ${autoware_utils_system_TARGETS}
+  )
 endif()
 
 ament_auto_package(

@@ -21,7 +21,7 @@
 
 #include <Eigen/Core>
 #include <Eigen/Geometry>
-#include <ament_index_cpp/get_package_share_directory.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 #include <tf2_ros/create_timer_interface.hpp>
 #include <tf2_ros/create_timer_ros.hpp>
 
@@ -37,6 +37,7 @@
 
 namespace autoware::radar_object_tracker
 {
+using autoware_utils_system::get_package_share_path;
 using Label = autoware_perception_msgs::msg::ObjectClassification;
 
 RadarObjectTrackerNode::RadarObjectTrackerNode(const rclcpp::NodeOptions & node_options)
@@ -76,7 +77,7 @@ RadarObjectTrackerNode::RadarObjectTrackerNode(const rclcpp::NodeOptions & node_
   // Load tracking config file
   if (tracker_config_directory_.empty()) {
     tracker_config_directory_ =
-      ament_index_cpp::get_package_share_directory("radar_object_tracker") + "/config/tracking/";
+      get_package_share_path("radar_object_tracker").string() + "/config/tracking/";
   }
 
   auto cti = std::make_shared<tf2_ros::CreateTimerROS>(

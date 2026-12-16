@@ -32,7 +32,7 @@ if(BUILD_TESTING)
   # ament_add_gtest(test_${PROJECT_NAME}_util
   #   test/test_util.cpp
   # )
-  #target_link_libraries(test_${PROJECT_NAME}_util ${PROJECT_NAME})
+  #target_link_libraries(test_${PROJECT_NAME}_util ${PROJECT_NAME} ${autoware_utils_system_TARGETS})
 endif()
 
 ament_auto_package(INSTALL_TO_SHARE config test_data)

@@ -35,6 +35,7 @@ add_library(${PROJECT_NAME} SHARED
 
 target_link_libraries(${PROJECT_NAME}
   autoware_pointcloud_preprocessor::pointcloud_preprocessor_filter_base
+  ${autoware_utils_system_TARGETS}
   ${Boost_LIBRARIES}
   ${OpenCV_LIBRARIES}
   ${PCL_LIBRARIES}
@@ -156,6 +157,11 @@ if(BUILD_TESTING)
     test/test_voxel_distance_based_compare_map_filter.cpp
   )
   target_link_libraries(test_voxel_distance_based_compare_map_filter ${PROJECT_NAME})
+
+  ament_auto_add_gtest(test_compare_elevation_map_filter
+    test/test_compare_elevation_map_filter.cpp
+  )
+  target_link_libraries(test_compare_elevation_map_filter ${PROJECT_NAME})
 
 endif()
 autoware_ament_auto_package(

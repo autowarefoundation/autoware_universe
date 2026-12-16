@@ -162,7 +162,7 @@ if(TRT_AVAIL AND CUDA_AVAIL)
       ${PROJECT_NAME}_lib
       gtest
       gtest_main
-      ament_index_cpp::ament_index_cpp
+      ${autoware_utils_system_TARGETS}
       opencv_core
       opencv_imgproc
       opencv_imgcodecs
@@ -183,7 +183,7 @@ if(TRT_AVAIL AND CUDA_AVAIL)
       ${PROJECT_NAME}_lib
       gtest
       gtest_main
-      ament_index_cpp::ament_index_cpp
+      ${autoware_utils_system_TARGETS}
       opencv_core
       opencv_imgproc
       opencv_imgcodecs
@@ -204,7 +204,7 @@ if(TRT_AVAIL AND CUDA_AVAIL)
       ${PROJECT_NAME}_lib
       gtest
       gtest_main
-      ament_index_cpp::ament_index_cpp
+      ${autoware_utils_system_TARGETS}
       opencv_core
       opencv_imgproc
       opencv_imgcodecs

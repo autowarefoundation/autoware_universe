@@ -46,13 +46,14 @@ TEST_F(FakeNodeFixture, Test) {
   auto result_odom_subscription = create_subscription<Bool>("/output_topic", *node,
     [&last_received_msg](const Bool::SharedPtr msg) {last_received_msg = msg;});
 
+  rclcpp::executors::SingleThreadedExecutor executor;
   const auto dt{std::chrono::milliseconds{100LL}};
   const auto max_wait_time{std::chrono::seconds{10LL}};
   auto time_passed{std::chrono::milliseconds{0LL}};
   while (!last_received_msg) {
     fake_odom_publisher->publish(msg);
-    rclcpp::spin_some(node);
-    rclcpp::spin_some(get_fake_node());
+    executor.spin_node_some(node);
+    executor.spin_node_some(get_fake_node());
     std::this_thread::sleep_for(dt);
     time_passed += dt;
     if (time_passed > max_wait_time) {

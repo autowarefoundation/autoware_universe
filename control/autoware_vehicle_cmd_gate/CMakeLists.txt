@@ -45,8 +45,8 @@ if(BUILD_TESTING)
   target_link_libraries(test_vehicle_cmd_gate
     ${rclcpp_TARGETS}
     ${tier4_control_msgs_TARGETS}
-    ${ament_index_cpp_TARGETS}
     vehicle_cmd_gate_node
+    ${autoware_utils_system_TARGETS}
   )
 endif()
 

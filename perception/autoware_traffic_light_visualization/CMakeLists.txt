@@ -67,7 +67,6 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_roi_visualizer
     traffic_light_roi_visualizer
-    ${ament_index_cpp_TARGETS}
     ${cv_bridge_TARGETS}
     ${sensor_msgs_TARGETS}
     ${tier4_perception_msgs_TARGETS}

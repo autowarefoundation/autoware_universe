@@ -38,7 +38,7 @@ if(BUILD_TESTING)
   )
   target_link_libraries(${TEST_LATERAL_CONTROLLER_EXE}
     ${PROJECT_NAME}_lateral_controller
-    ${ament_index_cpp_TARGETS}
+    ${autoware_utils_system_TARGETS}
   )
 endif()
 
