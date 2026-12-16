@@ -435,7 +435,12 @@ pybind11_add_module(_concatenate_pointclouds_pybind
   src/concatenate_data/concatenate_pointclouds_pybind.cpp
 )
 target_link_libraries(_concatenate_pointclouds_pybind PRIVATE concatenate_core rclcpp::rclcpp)
-pybind11_add_module(_distortion_corrector_pybind
+# GCC emits empty gcov notes for the LTO partitions of this module.
+set(distortion_corrector_pybind_options)
+if(CMAKE_CXX_FLAGS MATCHES "--coverage")
+  set(distortion_corrector_pybind_options NO_EXTRAS)
+endif()
+pybind11_add_module(_distortion_corrector_pybind ${distortion_corrector_pybind_options}
   src/distortion_corrector/distortion_corrector_pybind.cpp
 )
 target_link_libraries(_distortion_corrector_pybind PRIVATE distortion_corrector_core rclcpp::rclcpp)
