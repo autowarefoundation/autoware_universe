@@ -199,7 +199,7 @@ TEST(MapBasedDetectorNodeTest, PublishesRoiWhenAllInputsAreReceived)
     "/traffic_light_map_based_detector/expect/rois", rclcpp::QoS(1),
     [&](const TrafficLightRoiArray::SharedPtr msg) { received_expect_rois = msg; });
 
-  tf2_ros::TransformBroadcaster tf_broadcaster(test_node);
+  tf2_ros::TransformBroadcaster tf_broadcaster(*test_node);
 
   const auto stamp_sec = 0.3;
   const double max_timestamp_offset = 0.1;  // same as value set in make_node_options()
