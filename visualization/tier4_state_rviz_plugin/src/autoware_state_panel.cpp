@@ -218,7 +218,7 @@ QVBoxLayout * AutowareStatePanel::makeOperationModeGroup()
 {
   control_mode_switch_ptr_ = new CustomToggleSwitch(this);
   connect(
-    control_mode_switch_ptr_, &QCheckBox::stateChanged, this,
+    control_mode_switch_ptr_, CustomToggleSwitch::STATE_CHANGED_SIGNAL, this,
     &AutowareStatePanel::onSwitchStateChanged);
 
   control_mode_label_ptr_ = new QLabel("Autoware Control");

@@ -25,6 +25,12 @@ class CustomToggleSwitch : public QCheckBox
   Q_OBJECT
 
 public:
+#if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
+  static constexpr auto STATE_CHANGED_SIGNAL = &QCheckBox::checkStateChanged;
+#else
+  static constexpr auto STATE_CHANGED_SIGNAL = &QCheckBox::stateChanged;
+#endif
+
   explicit CustomToggleSwitch(QWidget * parent = nullptr);
   QSize sizeHint() const override;
   void setCheckedState(bool state);
