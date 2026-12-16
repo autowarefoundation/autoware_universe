@@ -12,7 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include "ament_index_cpp/get_package_share_directory.hpp"
 #include "gtest/gtest.h"
 #include "rclcpp/executors/single_threaded_executor.hpp"
 #include "rclcpp/rclcpp.hpp"
@@ -27,6 +26,7 @@
 #include <autoware_trajectory_validator/msg/risk_level.hpp>
 #include <autoware_trajectory_validator/msg/validation_report.hpp>
 #include <autoware_trajectory_validator/msg/validation_report_array.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 
 #include "autoware_perception_msgs/msg/predicted_objects.hpp"
 #include "autoware_planning_msgs/msg/trajectory.hpp"
@@ -71,9 +71,9 @@ protected:
 
     rclcpp::NodeOptions options;
     const auto share_dir =
-      ament_index_cpp::get_package_share_directory("autoware_planning_evaluator");
+      autoware_utils_system::get_package_share_path("autoware_planning_evaluator").string();
     const auto autoware_test_utils_dir =
-      ament_index_cpp::get_package_share_directory("autoware_test_utils");
+      autoware_utils_system::get_package_share_path("autoware_test_utils").string();
     options.arguments(
       {"--ros-args", "-p", "output_metrics:=true", "--params-file",
        share_dir + "/config/planning_evaluator.param.yaml", "--params-file",

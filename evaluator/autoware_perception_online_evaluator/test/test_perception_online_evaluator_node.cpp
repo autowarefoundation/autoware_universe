@@ -16,9 +16,9 @@
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp/time.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <autoware/perception_online_evaluator/perception_online_evaluator_node.hpp>
 #include <autoware_utils/ros/uuid_helper.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 
 #include <autoware_perception_msgs/msg/object_classification.hpp>
 #include <autoware_perception_msgs/msg/predicted_objects.hpp>
@@ -58,7 +58,8 @@ protected:
 
     rclcpp::NodeOptions options;
     const auto share_dir =
-      ament_index_cpp::get_package_share_directory("autoware_perception_online_evaluator");
+      autoware_utils_system::get_package_share_path("autoware_perception_online_evaluator")
+        .string();
     options.arguments(
       {"--ros-args", "--params-file",
        share_dir + "/param/perception_online_evaluator.defaults.yaml"});

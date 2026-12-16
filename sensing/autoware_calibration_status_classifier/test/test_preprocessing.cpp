@@ -16,10 +16,10 @@
 #include "autoware/calibration_status_classifier/preprocess_cuda.hpp"
 #include "data_utils.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <autoware/cuda_utils/cuda_gtest_utils.hpp>
 #include <autoware/cuda_utils/cuda_unique_ptr.hpp>
 #include <autoware/cuda_utils/cuda_utils.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 
 #include <gtest/gtest.h>
 
@@ -63,8 +63,7 @@ protected:
   static void SetUpTestSuite()
   {
     data_dir =
-      std::filesystem::path(
-        ament_index_cpp::get_package_share_directory("autoware_calibration_status_classifier")) /
+      autoware_utils_system::get_package_share_path("autoware_calibration_status_classifier") /
       "data";
     samples.push_back(data_utils::load_test_sample(data_dir, "sample_102"));
   }

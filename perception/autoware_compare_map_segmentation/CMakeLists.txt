@@ -35,6 +35,7 @@ add_library(${PROJECT_NAME} SHARED
 
 target_link_libraries(${PROJECT_NAME}
   autoware_pointcloud_preprocessor::pointcloud_preprocessor_filter_base
+  ${autoware_utils_system_TARGETS}
   ${Boost_LIBRARIES}
   ${OpenCV_LIBRARIES}
   ${PCL_LIBRARIES}

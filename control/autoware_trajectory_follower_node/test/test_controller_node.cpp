@@ -12,13 +12,14 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include "ament_index_cpp/get_package_share_directory.hpp"
 #include "autoware/fake_test_node/fake_test_node.hpp"
 #include "autoware/trajectory_follower_node/controller_node.hpp"
 #include "gtest/gtest.h"
 #include "rclcpp/executors/single_threaded_executor.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp/time.hpp"
+
+#include <autoware_utils_system/get_package_share_path.hpp>
 
 #include "autoware_adapi_v1_msgs/msg/operation_mode_state.hpp"
 #include "autoware_control_msgs/msg/control.hpp"
@@ -30,6 +31,7 @@
 #include <chrono>
 #include <iostream>
 #include <memory>
+#include <string>
 #include <thread>
 
 using Controller = autoware::motion::control::trajectory_follower_node::Controller;
@@ -47,13 +49,13 @@ rclcpp::NodeOptions makeNodeOptions(const bool enable_keep_stopped_until_steer_c
 {
   // Pass default parameter file to the node
   const auto share_dir =
-    ament_index_cpp::get_package_share_directory("autoware_trajectory_follower_node");
+    autoware_utils_system::get_package_share_path("autoware_trajectory_follower_node").string();
   const auto longitudinal_share_dir =
-    ament_index_cpp::get_package_share_directory("autoware_pid_longitudinal_controller");
+    autoware_utils_system::get_package_share_path("autoware_pid_longitudinal_controller").string();
   const auto lateral_share_dir =
-    ament_index_cpp::get_package_share_directory("autoware_mpc_lateral_controller");
+    autoware_utils_system::get_package_share_path("autoware_mpc_lateral_controller").string();
   const auto test_utils_share_dir =
-    ament_index_cpp::get_package_share_directory("autoware_test_utils");
+    autoware_utils_system::get_package_share_path("autoware_test_utils").string();
   rclcpp::NodeOptions node_options;
   node_options.append_parameter_override("lateral_controller_mode", "mpc");
   node_options.append_parameter_override("longitudinal_controller_mode", "pid");

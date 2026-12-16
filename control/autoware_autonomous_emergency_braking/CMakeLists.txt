@@ -36,7 +36,7 @@ if(BUILD_TESTING AND NOT "$ENV{ENABLE_AGNOCAST}" STREQUAL "1")
   ament_add_ros_isolated_gtest(test_aeb
   test/test.cpp)
 
-target_link_libraries(test_aeb ${AEB_NODE})
+target_link_libraries(test_aeb ${AEB_NODE} ${autoware_utils_system_TARGETS})
 
 endif()
 

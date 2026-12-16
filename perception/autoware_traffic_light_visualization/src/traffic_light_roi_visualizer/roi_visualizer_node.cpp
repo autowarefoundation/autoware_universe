@@ -14,7 +14,7 @@
 
 #include "roi_visualizer_node.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 #include <rclcpp/rclcpp.hpp>
 
 #if __has_include(<cv_bridge/cv_bridge.hpp>)
@@ -50,7 +50,7 @@ namespace autoware::traffic_light
 TrafficLightRoiVisualizerNode::TrafficLightRoiVisualizerNode(const rclcpp::NodeOptions & options)
 : Node("traffic_light_roi_visualizer_node", options),
   visualizer_(
-    ament_index_cpp::get_package_share_directory("autoware_traffic_light_visualization") +
+    autoware_utils_system::get_package_share_path("autoware_traffic_light_visualization").string() +
     "/images/")
 {
   using std::placeholders::_1;

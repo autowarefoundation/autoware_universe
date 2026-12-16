@@ -27,9 +27,9 @@
 
 #include "traffic_light_recognition/traffic_light_recognition_node.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <autoware/cuda_utils/cuda_gtest_utils.hpp>
 #include <autoware/lanelet2_utils/conversion.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <tf2_ros/static_transform_broadcaster.hpp>
 
@@ -63,14 +63,14 @@ std::string ml_model_path()
 
 std::string config_file_path()
 {
-  return ament_index_cpp::get_package_share_directory("autoware_traffic_light_pipeline") +
+  return autoware_utils_system::get_package_share_path("autoware_traffic_light_pipeline").string() +
          "/config/traffic_light_recognition.param.yaml";
 }
 
 rclcpp::NodeOptions make_node_options()
 {
   const auto yolox_roi_remap =
-    ament_index_cpp::get_package_share_directory("autoware_tensorrt_yolox") +
+    autoware_utils_system::get_package_share_path("autoware_tensorrt_yolox").string() +
     "/config/traffic_light_roi_label_remap.csv";
 
   rclcpp::NodeOptions options;

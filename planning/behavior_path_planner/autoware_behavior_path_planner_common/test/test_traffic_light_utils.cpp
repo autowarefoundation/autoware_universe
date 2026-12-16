@@ -12,13 +12,13 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include "ament_index_cpp/get_package_share_directory.hpp"
 #include "autoware/behavior_path_planner_common/data_manager.hpp"
 #include "autoware/behavior_path_planner_common/utils/traffic_light_utils.hpp"
 #include "autoware_test_utils/autoware_test_utils.hpp"
 #include "autoware_test_utils/mock_data_parser.hpp"
 
 #include <autoware_utils/geometry/geometry.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 
 #include <autoware_internal_planning_msgs/msg/detail/path_with_lane_id__struct.hpp>
 #include <autoware_perception_msgs/msg/detail/traffic_light_group__struct.hpp>
@@ -49,7 +49,8 @@ protected:
   {
     planner_data_ = std::make_shared<PlannerData>();
     const auto test_data_file =
-      ament_index_cpp::get_package_share_directory("autoware_behavior_path_planner_common") +
+      autoware_utils_system::get_package_share_path("autoware_behavior_path_planner_common")
+        .string() +
       "/test_data/test_traffic_light.yaml";
     YAML::Node config = YAML::LoadFile(test_data_file);
 

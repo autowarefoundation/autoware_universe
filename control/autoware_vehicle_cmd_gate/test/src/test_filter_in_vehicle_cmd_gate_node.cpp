@@ -13,8 +13,8 @@
 // limitations under the License.
 
 #include "../../src/vehicle_cmd_gate.hpp"
-#include "ament_index_cpp/get_package_share_directory.hpp"
 
+#include <autoware_utils_system/get_package_share_path.hpp>
 #include <rclcpp/executors/single_threaded_executor.hpp>
 
 #include <gtest/gtest.h>
@@ -382,9 +382,9 @@ std::shared_ptr<VehicleCmdGate> generateNode()
   auto node_options = rclcpp::NodeOptions{};
 
   const auto vehicle_cmd_gate_dir =
-    ament_index_cpp::get_package_share_directory("autoware_vehicle_cmd_gate");
+    autoware_utils_system::get_package_share_path("autoware_vehicle_cmd_gate").string();
   const auto vehicle_info_util_dir =
-    ament_index_cpp::get_package_share_directory("autoware_vehicle_info_utils");
+    autoware_utils_system::get_package_share_path("autoware_vehicle_info_utils").string();
 
   node_options.arguments(
     {"--ros-args", "--params-file", vehicle_cmd_gate_dir + "/config/vehicle_cmd_gate.param.yaml",

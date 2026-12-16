@@ -14,7 +14,7 @@
 
 #include "autoware/mpc_lateral_controller/mpc_lateral_controller_node.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 #include <rclcpp/rclcpp.hpp>
 
 #include <gtest/gtest.h>
@@ -170,7 +170,7 @@ protected:
   rclcpp::Node & make_node(const std::vector<rclcpp::Parameter> & parameters = {})
   {
     const auto share_dir =
-      ament_index_cpp::get_package_share_directory("autoware_mpc_lateral_controller");
+      autoware_utils_system::get_package_share_path("autoware_mpc_lateral_controller").string();
 
     rclcpp::NodeOptions options;
     options.arguments(

@@ -14,11 +14,11 @@
 
 #include "data_utils.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <autoware/cuda_utils/cuda_gtest_utils.hpp>
 #include <autoware/cuda_utils/cuda_unique_ptr.hpp>
 #include <autoware/cuda_utils/cuda_utils.hpp>
 #include <autoware/tensorrt_common/tensorrt_common.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 
 #include <cuda_runtime_api.h>
 #include <gtest/gtest.h>
@@ -55,8 +55,7 @@ protected:
     }
 
     data_dir =
-      std::filesystem::path(
-        ament_index_cpp::get_package_share_directory("autoware_calibration_status_classifier")) /
+      autoware_utils_system::get_package_share_path("autoware_calibration_status_classifier") /
       "data";
     samples.push_back(data_utils::load_test_sample(data_dir, "sample_102"));
 

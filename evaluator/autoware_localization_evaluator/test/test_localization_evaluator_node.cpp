@@ -12,7 +12,6 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include "ament_index_cpp/get_package_share_directory.hpp"
 #include "gtest/gtest.h"
 #include "rclcpp/executors/single_threaded_executor.hpp"
 #include "rclcpp/rclcpp.hpp"
@@ -20,6 +19,7 @@
 #include "tf2_ros/transform_broadcaster.hpp"
 
 #include <autoware/localization_evaluator/localization_evaluator_node.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 
 #include "diagnostic_msgs/msg/diagnostic_array.hpp"
 #include "geometry_msgs/msg/pose_with_covariance_stamped.hpp"
@@ -48,7 +48,7 @@ protected:
 
     rclcpp::NodeOptions options;
     const auto share_dir =
-      ament_index_cpp::get_package_share_directory("autoware_localization_evaluator");
+      autoware_utils_system::get_package_share_path("autoware_localization_evaluator").string();
     options.arguments(
       {"--ros-args", "--params-file", share_dir + "/config/localization_evaluator.param.yaml"});
 
