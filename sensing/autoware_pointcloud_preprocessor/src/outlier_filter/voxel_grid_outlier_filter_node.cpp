@@ -75,7 +75,7 @@ void VoxelGridOutlierFilterComponent::filter(
   }
 #pragma GCC diagnostic pop
 
-  utils::copy_points(*input, kept_indices, output);
+  output = utils::copy_points(*input, kept_indices);
 }
 
 rcl_interfaces::msg::SetParametersResult VoxelGridOutlierFilterComponent::param_callback(

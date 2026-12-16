@@ -24,9 +24,8 @@ namespace autoware::pointcloud_preprocessor::utils
 /** \brief Copy the points at the given indices of the input, with all their fields.
  * The output is unorganized and has the fields, point step and header of the input.
  */
-void copy_points(
-  const sensor_msgs::msg::PointCloud2 & input, const pcl::Indices & indices,
-  sensor_msgs::msg::PointCloud2 & output);
+sensor_msgs::msg::PointCloud2 copy_points(
+  const sensor_msgs::msg::PointCloud2 & input, const pcl::Indices & indices);
 }  // namespace autoware::pointcloud_preprocessor::utils
 
 #endif  // AUTOWARE__POINTCLOUD_PREPROCESSOR__UTILITY__POINT_CLOUD_HPP_

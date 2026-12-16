@@ -104,7 +104,7 @@ void ApproximateDownsampleFilterComponent::filter(
   for (const auto & p : pcl_output.points) {
     kept_indices.push_back(static_cast<pcl::index_t>(p.label));
   }
-  utils::copy_points(*input, kept_indices, output);
+  output = utils::copy_points(*input, kept_indices);
 }
 
 rcl_interfaces::msg::SetParametersResult ApproximateDownsampleFilterComponent::param_callback(

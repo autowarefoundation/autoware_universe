@@ -22,6 +22,7 @@
 #include "autoware/pointcloud_preprocessor/pointcloud_accumulator/pointcloud_accumulator_node.hpp"
 #include "autoware/pointcloud_preprocessor/polygon_remover/polygon_remover.hpp"
 #include "autoware/pointcloud_preprocessor/utility/geometry.hpp"
+#include "autoware/pointcloud_preprocessor/utility/point_cloud.hpp"
 
 #include <rclcpp/rclcpp.hpp>
 
@@ -32,9 +33,13 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstdint>
 #include <cstring>
+#include <functional>
 #include <memory>
+#include <optional>
+#include <string>
 #include <vector>
 
 using sensor_msgs::msg::PointCloud2;
@@ -42,15 +47,6 @@ namespace pp = autoware::pointcloud_preprocessor;
 
 namespace
 {
-// Exposes the protected filter() of a node.
-template <class NodeT>
-class Public : public NodeT
-{
-public:
-  using NodeT::filter;
-  explicit Public(const rclcpp::NodeOptions & options) : NodeT(options) {}
-};
-
 // x, y, z, intensity and a channel that is the index of the point plus first_channel.
 PointCloud2 make_cloud(const std::vector<std::array<float, 3>> & points, uint16_t first_channel = 0)
 {
@@ -101,79 +97,137 @@ void expect_input_points(const PointCloud2 & output, const PointCloud2 & input)
   }
 }
 
+// Publishes the inputs one by one on the "input" topic of a new node, waits for each output on its
+// "output" topic, and returns the last output. Each call uses its own namespace, so that the tests
+// cannot receive each other's messages.
 template <class NodeT>
-PointCloud2 run(const rclcpp::NodeOptions & options, const PointCloud2 & input)
+std::optional<PointCloud2> run_through_topics(
+  rclcpp::NodeOptions options, const std::vector<PointCloud2> & inputs)
 {
-  Public<NodeT> node(options);
-  PointCloud2 output;
-  node.filter(std::make_shared<PointCloud2>(input), nullptr, output);
+  static int run_count = 0;
+  const std::string ns = "/keep_input_fields_" + std::to_string(run_count++);
+  options.arguments({"--ros-args", "-r", "__ns:=" + ns});
+  auto node = std::make_shared<NodeT>(options);
+  auto io = std::make_shared<rclcpp::Node>("test_io", ns);
+  std::optional<PointCloud2> output;
+  auto sub = io->create_subscription<PointCloud2>(
+    "output", rclcpp::SensorDataQoS(), [&](const PointCloud2 & msg) { output = msg; });
+  auto pub = io->create_publisher<PointCloud2>("input", rclcpp::SensorDataQoS());
+
+  rclcpp::executors::SingleThreadedExecutor executor;
+  executor.add_node(node);
+  executor.add_node(io);
+  const auto spin_until = [&](const std::function<bool()> & done) {
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+    while (!done() && std::chrono::steady_clock::now() < deadline) {
+      executor.spin_some(std::chrono::milliseconds(10));
+    }
+    return done();
+  };
+  // A message published before the node is discovered would be lost.
+  if (!spin_until(
+        [&] { return pub->get_subscription_count() > 0 && sub->get_publisher_count() > 0; })) {
+    return std::nullopt;
+  }
+  for (const auto & input : inputs) {
+    output.reset();
+    pub->publish(input);
+    if (!spin_until([&] { return output.has_value(); })) {
+      return std::nullopt;
+    }
+  }
   return output;
+}
+
+template <class NodeT>
+std::optional<PointCloud2> run_through_topics(
+  const rclcpp::NodeOptions & options, const PointCloud2 & input)
+{
+  return run_through_topics<NodeT>(options, std::vector<PointCloud2>{input});
 }
 }  // namespace
 
-TEST(KeepInputFieldsTest, RadiusSearch2DOutlierFilter)
+TEST(CopyPointsTest, CopiesSelectedPointsWithAllFieldsInIndexOrder)
+{
+  const auto input = make_cloud({{0, 0, 0}, {1, 0, 0}, {2, 0, 0}, {3, 0, 0}});
+  const auto output = pp::utils::copy_points(input, {3, 1});
+  EXPECT_EQ(output.header, input.header);
+  EXPECT_EQ(output.height, 1U);
+  EXPECT_EQ(output.width, 2U);
+  EXPECT_EQ(output.row_step, 2U * input.point_step);
+  EXPECT_EQ(channels(output), (std::vector<uint16_t>{3, 1}));
+  expect_input_points(output, input);
+}
+
+TEST(RadiusSearch2DOutlierFilterTest, KeepsAllFieldsOfPointsWithEnoughNeighbors)
 {
   const auto input = make_cloud({{0, 0, 0}, {0.1F, 0, 0}, {0, 0.1F, 0}, {5, 5, 0}});
-  const auto output = run<pp::RadiusSearch2DOutlierFilterComponent>(
+  const auto output = run_through_topics<pp::RadiusSearch2DOutlierFilterComponent>(
     rclcpp::NodeOptions()
       .append_parameter_override("min_neighbors", 2)
       .append_parameter_override("search_radius", 0.5),
     input);
-  EXPECT_EQ(channels(output), (std::vector<uint16_t>{0, 1, 2}));
-  expect_input_points(output, input);
+  ASSERT_TRUE(output.has_value());
+  EXPECT_EQ(channels(*output), (std::vector<uint16_t>{0, 1, 2}));
+  expect_input_points(*output, input);
 }
 
-TEST(KeepInputFieldsTest, VoxelGridOutlierFilter)
+TEST(VoxelGridOutlierFilterTest, KeepsAllFieldsOfPointsInVoxelsReachingThreshold)
 {
   const auto input = make_cloud({{0.1F, 0.1F, 0.1F}, {0.2F, 0.2F, 0.2F}, {5.5F, 5.5F, 5.5F}});
-  const auto output = run<pp::VoxelGridOutlierFilterComponent>(
+  const auto output = run_through_topics<pp::VoxelGridOutlierFilterComponent>(
     rclcpp::NodeOptions()
       .append_parameter_override("voxel_size_x", 1.0)
       .append_parameter_override("voxel_size_y", 1.0)
       .append_parameter_override("voxel_size_z", 1.0)
       .append_parameter_override("voxel_points_threshold", 2),
     input);
-  EXPECT_EQ(channels(output), (std::vector<uint16_t>{0, 1}));
-  expect_input_points(output, input);
+  ASSERT_TRUE(output.has_value());
+  EXPECT_EQ(channels(*output), (std::vector<uint16_t>{0, 1}));
+  expect_input_points(*output, input);
 }
 
-TEST(KeepInputFieldsTest, RandomDownsampleFilter)
+TEST(RandomDownsampleFilterTest, OutputsSampleNumInputPointsWithAllFields)
 {
   const auto input = make_cloud({{0, 0, 0}, {1, 0, 0}, {2, 0, 0}, {3, 0, 0}, {4, 0, 0}});
-  const auto output = run<pp::RandomDownsampleFilterComponent>(
+  const auto output = run_through_topics<pp::RandomDownsampleFilterComponent>(
     rclcpp::NodeOptions().append_parameter_override("sample_num", 3), input);
-  EXPECT_EQ(output.width, 3U);
-  expect_input_points(output, input);
+  ASSERT_TRUE(output.has_value());
+  EXPECT_EQ(output->width, 3U);
+  expect_input_points(*output, input);
 }
 
-TEST(KeepInputFieldsTest, ApproximateDownsampleFilter)
+TEST(ApproximateDownsampleFilterTest, OutputsOneInputPointPerVoxelWithAllFields)
 {
   // two points in one voxel and one in another
   const auto input = make_cloud({{0.1F, 0.1F, 0.1F}, {0.2F, 0.2F, 0.2F}, {5.5F, 5.5F, 5.5F}});
-  const auto output = run<pp::ApproximateDownsampleFilterComponent>(
+  const auto output = run_through_topics<pp::ApproximateDownsampleFilterComponent>(
     rclcpp::NodeOptions()
       .append_parameter_override("voxel_size_x", 1.0)
       .append_parameter_override("voxel_size_y", 1.0)
       .append_parameter_override("voxel_size_z", 1.0),
     input);
-  EXPECT_EQ(output.width, 2U);
-  expect_input_points(output, input);
+  ASSERT_TRUE(output.has_value());
+  EXPECT_EQ(output->width, 2U);
+  expect_input_points(*output, input);
 }
 
-TEST(KeepInputFieldsTest, PolygonRemover)
+TEST(PolygonRemoverTest, KeepsAllFieldsOfPointsOutsidePolygon)
 {
   // the unit square removes the first point
   const auto input = make_cloud({{0.5F, 0.5F, 0}, {2, 2, 0}, {-1, 0.5F, 0}});
-  const auto output = run<pp::PolygonRemoverComponent>(
+  const auto output = run_through_topics<pp::PolygonRemoverComponent>(
     rclcpp::NodeOptions()
       .append_parameter_override("polygon_vertices", std::vector<double>{0, 0, 1, 0, 1, 1, 0, 1})
       .append_parameter_override("will_visualize", false),
     input);
-  EXPECT_EQ(channels(output), (std::vector<uint16_t>{1, 2}));
-  expect_input_points(output, input);
+  ASSERT_TRUE(output.has_value());
+  EXPECT_EQ(channels(*output), (std::vector<uint16_t>{1, 2}));
+  expect_input_points(*output, input);
 }
 
-TEST(KeepInputFieldsTest, RemovePolygonsUsedByVectorMapInsideAreaFilter)
+// The vector map inside area filter needs a lanelet map, so its polygon removal is tested directly.
+TEST(RemovePolygonCgalFromCloudTest, KeepsAllFieldsOfPointsOutsidePolygons)
 {
   PolygonCgal square{PointCgal(0, 0), PointCgal(1, 0), PointCgal(1, 1), PointCgal(0, 1)};
   const auto input = make_cloud({{0.5F, 0.5F, 0}, {2, 2, 0}, {-1, 0.5F, 0}});
@@ -183,46 +237,46 @@ TEST(KeepInputFieldsTest, RemovePolygonsUsedByVectorMapInsideAreaFilter)
   expect_input_points(output, input);
 }
 
-TEST(KeepInputFieldsTest, PointcloudAccumulator)
+namespace
 {
-  Public<pp::PointcloudAccumulatorComponent> node(
-    rclcpp::NodeOptions()
-      .append_parameter_override("accumulation_time_sec", 1.0)
-      .append_parameter_override("pointcloud_buffer_size", 5));
+rclcpp::NodeOptions accumulator_options()
+{
+  return rclcpp::NodeOptions()
+    .append_parameter_override("accumulation_time_sec", 1.0)
+    .append_parameter_override("pointcloud_buffer_size", 5);
+}
+}  // namespace
+
+TEST(PointcloudAccumulatorTest, ConcatenatesCloudsNewestFirstWithAllFields)
+{
   const auto first = make_cloud({{0, 0, 0}, {1, 0, 0}});
   auto second = make_cloud({{2, 0, 0}}, 100);
   second.header.stamp.nanosec = 100000000;
 
-  PointCloud2 output;
-  node.filter(std::make_shared<PointCloud2>(first), nullptr, output);
-  node.filter(std::make_shared<PointCloud2>(second), nullptr, output);
+  const auto output = run_through_topics<pp::PointcloudAccumulatorComponent>(
+    accumulator_options(), std::vector<PointCloud2>{first, second});
 
-  // the newest cloud comes first
-  EXPECT_EQ(channels(output), (std::vector<uint16_t>{100, 0, 1}));
+  ASSERT_TRUE(output.has_value());
+  EXPECT_EQ(channels(*output), (std::vector<uint16_t>{100, 0, 1}));
   auto both = first;
   both.data.insert(both.data.end(), second.data.begin(), second.data.end());
-  expect_input_points(output, both);
+  expect_input_points(*output, both);
 }
 
-TEST(KeepInputFieldsTest, PointcloudAccumulatorKeepsNonDenseFlag)
+TEST(PointcloudAccumulatorTest, OutputIsNotDenseWhenAnyBufferedCloudIsNotDense)
 {
-  Public<pp::PointcloudAccumulatorComponent> node(
-    rclcpp::NodeOptions()
-      .append_parameter_override("accumulation_time_sec", 1.0)
-      .append_parameter_override("pointcloud_buffer_size", 5));
   auto first = make_cloud({{0, 0, 0}});
   first.is_dense = false;
   auto second = make_cloud({{1, 0, 0}}, 100);
   second.header.stamp.nanosec = 100000000;
   second.is_dense = true;
 
-  PointCloud2 output;
-  node.filter(std::make_shared<PointCloud2>(first), nullptr, output);
-  node.filter(std::make_shared<PointCloud2>(second), nullptr, output);
+  const auto output = run_through_topics<pp::PointcloudAccumulatorComponent>(
+    accumulator_options(), std::vector<PointCloud2>{first, second});
 
-  // a non-dense cloud in the buffer makes the output non-dense, even if the newest cloud is dense
-  EXPECT_EQ(output.width, 2u);
-  EXPECT_FALSE(output.is_dense);
+  ASSERT_TRUE(output.has_value());
+  EXPECT_EQ(output->width, 2U);
+  EXPECT_FALSE(output->is_dense);
 }
 
 int main(int argc, char ** argv)

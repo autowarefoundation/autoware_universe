@@ -18,10 +18,10 @@
 
 namespace autoware::pointcloud_preprocessor::utils
 {
-void copy_points(
-  const sensor_msgs::msg::PointCloud2 & input, const pcl::Indices & indices,
-  sensor_msgs::msg::PointCloud2 & output)
+sensor_msgs::msg::PointCloud2 copy_points(
+  const sensor_msgs::msg::PointCloud2 & input, const pcl::Indices & indices)
 {
+  sensor_msgs::msg::PointCloud2 output;
   output.header = input.header;
   output.fields = input.fields;
   output.is_bigendian = input.is_bigendian;
@@ -36,5 +36,6 @@ void copy_points(
     std::memcpy(
       &output.data[i * input.point_step], &input.data[index * input.point_step], input.point_step);
   }
+  return output;
 }
 }  // namespace autoware::pointcloud_preprocessor::utils

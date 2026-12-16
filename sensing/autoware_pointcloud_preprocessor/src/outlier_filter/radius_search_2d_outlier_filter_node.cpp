@@ -69,7 +69,7 @@ void RadiusSearch2DOutlierFilterComponent::filter(
       kept_indices.push_back(static_cast<pcl::index_t>(i));
     }
   }
-  utils::copy_points(*input, kept_indices, output);
+  output = utils::copy_points(*input, kept_indices);
 }
 
 rcl_interfaces::msg::SetParametersResult RadiusSearch2DOutlierFilterComponent::param_callback(

@@ -65,7 +65,7 @@ void remove_polygon_cgal_from_cloud(
     }
   }
 
-  copy_points(cloud_in, kept_indices, cloud_out);
+  cloud_out = copy_points(cloud_in, kept_indices);
 }
 
 void remove_polygon_cgal_from_cloud(
@@ -112,7 +112,7 @@ void remove_polygon_cgal_from_cloud(
     kept_indices.push_back(index);
   }
 
-  copy_points(cloud_in, kept_indices, cloud_out);
+  cloud_out = copy_points(cloud_in, kept_indices);
 }
 
 void remove_polygon_cgal_from_cloud(

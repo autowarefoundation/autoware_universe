@@ -83,7 +83,7 @@ void RandomDownsampleFilterComponent::filter(
   pcl::Indices kept_indices;
   filter.filter(kept_indices);
 
-  utils::copy_points(*input, kept_indices, output);
+  output = utils::copy_points(*input, kept_indices);
 }
 
 rcl_interfaces::msg::SetParametersResult RandomDownsampleFilterComponent::param_callback(
