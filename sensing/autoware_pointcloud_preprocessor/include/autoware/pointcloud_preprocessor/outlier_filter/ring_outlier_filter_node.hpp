@@ -56,6 +56,7 @@ protected:
   void faster_filter(
     const PointCloud2ConstPtr & input, const IndicesPtr & indices, PointCloud2 & output,
     const TransformInfo & transform_info) override;
+  bool applies_transform_info() const override { return true; }
 
   float calculate_visibility_score(const PointCloud2 & input) const;
 

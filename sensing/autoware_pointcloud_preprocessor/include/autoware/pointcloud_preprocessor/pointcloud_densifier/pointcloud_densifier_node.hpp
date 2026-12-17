@@ -38,6 +38,8 @@ protected:
   void faster_filter(
     const PointCloud2ConstPtr & input, const IndicesPtr & indices, PointCloud2 & output,
     const TransformInfo & transform_info) override;
+  // It ignores transform_info and works in the frame of the input, so it needs no transform.
+  bool applies_transform_info() const override { return true; }
 
 private:
   sensor_msgs::msg::PointCloud2::SharedPtr filterPointCloudByROI(
