@@ -166,34 +166,49 @@ The following information are used to calculate metrics:
 - the trajectory `T(0)`.
 - the set of objects in the environment.
 
-By default, metrics are published for each object individually using the object's UUID as the identifier,
-along with the worst value across all objects. You can set `obstacle.worst_only` to `true` to publish only the worst value.
+The default output is `/worst` across objects. Set `obstacle.worst_only` to `false` to also publish
+`/{object_uuid}`. Only applicable values enter the aggregate. The output file summarizes `/worst`
+with `/mean`, `/min` and `/max`.
+
+TTC, PET and DRAC use the same sampled encounter. The ego timeline starts at the measured speed and
+uses the planned speed profile by default, with the configured deceleration limit. For each
+sampled segment of length `ds`, elapsed time is `2 ds / |v_start + v_end|`. The sum of these
+segment lengths gives distance along the path, including through a turn. Set
+`obstacle.use_ego_traj_vel` to `false` for constant ego speed. Predictions use the highest-confidence
+path at its own time step. With no usable timed path the object moves at its initial velocity.
+Evaluation ends at the first ego stop, trajectory end or end of the timed prediction, whichever
+comes first. Neither participant reacts to the other in this prediction.
+
+- `obstacle.stop_velocity_mps` suppresses future encounter metrics at or below this ego speed
+  (default 0.2777 m/s). PET checks object motion at the relevant entry or exit too.
+- `obstacle.collision_thr_m` expands the ego footprint in the road plane.
+- `obstacle.min_time_interval_s` and `obstacle.min_spatial_interval_m` control sampling.
+  Short encounters between samples can be missed.
 
 #### Implemented metrics
 
-- **`obstacle_distance`**: Distance from the object's center point to the ego's future trajectory (closest point).
-  - Parameters: None.
-  - Sub-metrics to publish (per object): `/{object_uuid}` or `/worst` (worst value across all objects).
-  - Sub-metrics to output: `/mean`, `/min`, `/max` for the published data.
-
-- **`obstacle_ttc`**: Time To Collision (TTC) with the target object. Considers predicted paths of objects and ego trajectory.
-  - TTC is calculated for objects that will actually collide with ego (overlap at the same time).
-  - Parameters:
-    - `obstacle.collision_thr_m`: distance margin to consider a collision occurs between object footprints and ego trajectory footprints.
-    - `obstacle.use_ego_traj_vel`: if true, use planned trajectory velocity; otherwise use current ego velocity.
-    - `obstacle.stop_velocity_mps`: velocity threshold to consider the object or ego as static.
-    - `obstacle.min_time_interval_s`: minimum time interval for ego trajectory resampling.
-    - `obstacle.min_spatial_interval_m`: minimum spatial interval for ego trajectory resampling.
-  - Sub-metrics to publish (per object): `/{object_uuid}` or `/worst` (worst value across all objects).
-  - Sub-metrics to output: `/mean`, `/min`, `/max` for the published data.
-
-- **`obstacle_pet`**: Post Encroachment Time (PET) with the target object.
-  - PET is the time difference between the target object leaving the overlap region and ego entering it.
-  - Only calculated for objects whose future trajectory overlaps with ego's but do not collide at the same time.
-  - An object cannot have both TTC and PET simultaneously (if TTC exists, PET is zero).
-  - Parameters: Same as `obstacle_ttc`.
-  - Sub-metrics to publish (per object): `/{object_uuid}` or `/worst` (worst value across all objects).
-  - Sub-metrics to output: `/mean`, `/min`, `/max` for the published data.
+- **`obstacle_distance`** measures the minimum distance in meters from the current object center to
+  a sampled ego path point, including geometry beyond a planned stop.
+- **`obstacle_overlap_count/worst`** counts objects already overlapping the ego footprint in this
+  frame, including while stopped. An empty object array gives zero. This count measures geometric
+  overlap and cannot establish physical contact. These objects are excluded from future encounters.
+- **`obstacle_ttc`** gives the first positive sample time in seconds when both footprints overlap.
+  It excludes rear impacts if the object was entirely behind ego just before contact and its
+  forward motion exceeded its lateral motion. Side entry by either participant keeps the conflict,
+  including when ego changes lanes in front of a faster vehicle.
+- **`obstacle_pet`** estimates the positive time in seconds between the first vehicle clearing
+  a conflict area and the other entering it. Either vehicle can go first. A predicted collision
+  anywhere in that object's samples excludes it even when TTC publication is disabled. The first
+  vehicle needs a confirmed exit. Both TTC and PET use the minimum valid value for `/worst`.
+  - Crossings use the full spatial overlap of the swept footprints, including oblique approaches.
+    Overlapping occupancy intervals and ordinary longitudinal following have no PET.
+  - A merge starts with lateral entry into the other path. To distinguish a shared lane from a
+    truncated crossing, the object center must follow the ego corridor downstream for at least
+    one ego vehicle length, with lateral offset within 0.10 m of its terminal offset. This is
+    a heuristic and may omit short or noisy merges. There is no minimum approach angle.
+  - At a merge, freeze the later participant's footprint at the nearest matching position to
+    the earlier participant's first intrusion. Measure when the earlier participant clears that
+    footprint. This keeps the common lane downstream outside the local conflict area.
 
 - **`obstacle_drac`**: Deceleration Rate to Avoid Collision (DRAC) with the target object.
   - The minimum deceleration required to avoid collision with the target object.
