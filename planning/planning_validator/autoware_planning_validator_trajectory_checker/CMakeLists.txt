@@ -34,6 +34,7 @@ if(BUILD_TESTING AND NOT "$ENV{ENABLE_AGNOCAST}" STREQUAL "1")
   target_link_libraries(test_autoware_planning_validator
     ${PROJECT_NAME}
     ${autoware_planning_validator_test_utils_LIBRARIES}
+    ${autoware_utils_system_TARGETS}
   )
   set_tests_properties(test_autoware_planning_validator PROPERTIES TIMEOUT 120)
 endif()

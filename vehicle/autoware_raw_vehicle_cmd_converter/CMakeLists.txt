@@ -34,7 +34,7 @@ autoware_agnocast_wrapper_register_node(autoware_raw_vehicle_cmd_converter_node_
 )
 
 if(BUILD_TESTING)
-  find_package(ament_index_cpp REQUIRED)
+  find_package(autoware_utils_system REQUIRED)
   set(TEST_SOURCES
     test/test_autoware_raw_vehicle_cmd_converter.cpp
   )
@@ -44,8 +44,8 @@ if(BUILD_TESTING)
     actuation_map_converter
     vehicle_adaptor
     autoware_raw_vehicle_cmd_converter_node_component
+    ${autoware_utils_system_TARGETS}
   )
-  ament_target_dependencies(${TEST_RAW_VEHICLE_CMD_CONVERTER_EXE} ament_index_cpp)
 endif()
 
 ament_auto_package(INSTALL_TO_SHARE

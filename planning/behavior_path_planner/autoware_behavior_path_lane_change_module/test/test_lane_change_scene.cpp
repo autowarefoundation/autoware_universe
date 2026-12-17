@@ -19,7 +19,7 @@
 #include "autoware_test_utils/autoware_test_utils.hpp"
 #include "autoware_test_utils/mock_data_parser.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 
 #include <autoware_perception_msgs/msg/predicted_objects.hpp>
 
@@ -69,7 +69,8 @@ public:
     ego_pose_ = autoware::test_utils::createPose(-50.0, 1.75, 0.0, 0.0, 0.0, 0.0);
     planner_data_->self_odometry = set_odometry(ego_pose_);
     const auto objects_file =
-      ament_index_cpp::get_package_share_directory("autoware_behavior_path_lane_change_module") +
+      autoware_utils_system::get_package_share_path("autoware_behavior_path_lane_change_module")
+        .string() +
       "/test_data/test_object_filter.yaml";
 
     YAML::Node yaml_node = YAML::LoadFile(objects_file);

@@ -13,9 +13,9 @@
 // limitations under the License.
 
 #include "../src/ransac_ground_filter/node.hpp"
-#include "ament_index_cpp/get_package_share_directory.hpp"
 #include "tf2_ros/transform_broadcaster.hpp"
 
+#include <autoware_utils_system/get_package_share_path.hpp>
 #include <experimental/random>
 
 #include "geometry_msgs/msg/transform_stamped.hpp"
@@ -134,7 +134,7 @@ void convertPCL2PointCloud2(
 TEST_F(RansacGroundFilterTestSuite, TestCase1)
 {
   const auto share_dir =
-    ament_index_cpp::get_package_share_directory("autoware_ground_segmentation");
+    autoware_utils_system::get_package_share_path("autoware_ground_segmentation").string();
   const auto config_path = share_dir + "/config/ransac_ground_filter.param.yaml";
   YAML::Node config = YAML::LoadFile(config_path);
   auto params = config["/**"]["ros__parameters"];

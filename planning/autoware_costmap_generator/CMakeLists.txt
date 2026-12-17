@@ -71,6 +71,7 @@ if(BUILD_TESTING)
   target_link_libraries(test_${PROJECT_NAME}
     costmap_generator_node
     costmap_generator_node_parameters
+    ${autoware_utils_system_TARGETS}
   )
   target_compile_options(test_${PROJECT_NAME} PUBLIC
     -Wno-error=deprecated-declarations

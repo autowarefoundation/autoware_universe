@@ -18,6 +18,7 @@
 #include <QHBoxLayout>
 #include <QPushButton>
 #include <QTimer>
+#include <rclcpp/executors/single_threaded_executor.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <rviz_common/panel.hpp>
 
@@ -39,6 +40,7 @@ private:
   QPushButton * auto_button_;
   QPushButton * right_button_;
   rclcpp::Node::SharedPtr node_;
+  rclcpp::executors::SingleThreadedExecutor executor_;
   rclcpp::Client<tier4_external_api_msgs::srv::SetPreferredLane>::SharedPtr client_;
   QTimer * timer_;
 };

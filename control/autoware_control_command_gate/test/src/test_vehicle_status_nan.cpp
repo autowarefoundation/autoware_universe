@@ -14,6 +14,8 @@
 
 #include "command/filter.hpp"
 
+#include <rclcpp/executors/single_threaded_executor.hpp>
+
 #include <gtest/gtest.h>
 
 #include <chrono>
@@ -147,10 +149,11 @@ protected:
 
 TEST_P(VehicleStatusNanTest, OutputIsFinite)
 {
+  rclcpp::executors::SingleThreadedExecutor executor;
   const auto & c = GetParam();
   for (int i = 0; i < 10; ++i) {
     publish_status(c);
-    rclcpp::spin_some(node_);
+    executor.spin_node_some(node_);
     filter_->on_control(create_command());
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
   }
