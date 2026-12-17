@@ -517,6 +517,10 @@ private:
     typename Callback>
   std::shared_ptr<SyncPolicy<Policy, AgnocastPolicy>> make_sync(Callback callback);
 
+  /** \brief Bring the input of faster_filter() to input_frame: transform the cloud, or for a
+   * filter that applies transform_info itself, set transform_info. */
+  bool prepare_input_frame(PointCloud2ConstPtr & cloud, TransformInfo & transform_info /*output*/);
+
   /** \brief Get a matrix for conversion from the original frame to the target frame */
   bool calculate_transform_matrix(
     const std::string & target_frame, const sensor_msgs::msg::PointCloud2 & from,
