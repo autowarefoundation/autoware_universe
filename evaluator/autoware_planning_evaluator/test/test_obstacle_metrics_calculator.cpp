@@ -35,8 +35,9 @@ protected:
   ObstacleMetrics()
   {
     // Both vehicles are 4 x 2 m with their reference points at the center.
-    calculator.setVehicleInfo(autoware::vehicle_info_utils::createVehicleInfo(
-      0.3, 0.2, 1.5, 1.6, 0.5, 2.0, 0.2, 0.2, 1.5, 0.5));
+    calculator.setVehicleInfo(
+      autoware::vehicle_info_utils::createVehicleInfo(
+        0.3, 0.2, 1.5, 1.6, 0.5, 2.0, 0.2, 0.2, 1.5, 0.5));
     calculator.parameters.worst_only = false;
     for (const auto metric : ObstacleMetricsCalculator::obstacle_metric_types) {
       calculator.setMetricNeed(metric, true);

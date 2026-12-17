@@ -121,8 +121,9 @@ bool lateral_entry(
   if (begin > 0) {
     const auto & host = ego[object[begin].first_overlapping_ego_trajectory_index];
     object[begin - 1].setPolygon(shape);
-    if (laterally_separated(
-          *host.polygon, *object[begin - 1].polygon, tf2::getYaw(host.pose.orientation))) {
+    if (
+      laterally_separated(
+        *host.polygon, *object[begin - 1].polygon, tf2::getYaw(host.pose.orientation))) {
       return true;
     }
   }
@@ -634,9 +635,10 @@ void ObstacleMetricsCalculator::PreprocessEgoTrajectory()
 
     if (parameters.use_ego_traj_vel) {
       vel_curr = p_curr.longitudinal_velocity_mps;
-      const double vel_lower_bound = std::sqrt(std::max(
-        0.0, trajectory_point_prev.velocity_mps * trajectory_point_prev.velocity_mps +
-               2.0 * parameters.limit_min_accel * segment_dist));
+      const double vel_lower_bound = std::sqrt(
+        std::max(
+          0.0, trajectory_point_prev.velocity_mps * trajectory_point_prev.velocity_mps +
+                 2.0 * parameters.limit_min_accel * segment_dist));
       vel_curr = std::copysign(
         std::max(std::abs(vel_curr), vel_lower_bound),
         vel_curr == 0.0 ? trajectory_point_prev.velocity_mps : vel_curr);
