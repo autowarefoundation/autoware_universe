@@ -28,4 +28,10 @@ param_values:
     default: ""
 
 # processes
-processes: []
+processes:
+  # detects once at start-up, writes or shows the result and shuts down
+  - name: detect_image
+    trigger_conditions:
+      - once: null
+    outcomes:
+      - terminal: null
