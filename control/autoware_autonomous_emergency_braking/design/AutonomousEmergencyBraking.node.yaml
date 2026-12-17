@@ -25,8 +25,15 @@ subscribers:
     message_type: autoware_planning_msgs/msg/Trajectory
   - name: autoware/state
     message_type: autoware_system_msgs/msg/AutowareState
+    remap_target: /autoware/state
 
 publishers:
+  - name: diagnostics
+    message_type: diagnostic_msgs/msg/DiagnosticArray
+    global: /diagnostics
+  - name: metrics
+    message_type: tier4_metric_msgs/msg/MetricArray
+    remap_target: ~/metrics
   - name: debug_marker
     message_type: visualization_msgs/msg/MarkerArray
     remap_target: ~/debug/markers
@@ -34,6 +41,18 @@ publishers:
   - name: virtual_wall
     message_type: visualization_msgs/msg/MarkerArray
     remap_target: ~/virtual_wall
+    debug: true
+  - name: obstacle_pointcloud
+    message_type: sensor_msgs/msg/PointCloud2
+    remap_target: ~/debug/obstacle_pointcloud
+    debug: true
+  - name: rss_distance
+    message_type: tier4_debug_msgs/msg/Float32Stamped
+    remap_target: ~/debug/rss_distance
+    debug: true
+  - name: processing_time_detail
+    message_type: autoware_internal_debug_msgs/msg/ProcessingTimeTree
+    remap_target: ~/debug/processing_time_detail_ms
     debug: true
 
 # parameters
@@ -44,4 +63,16 @@ param_files:
 param_values: []
 
 # processes
-processes: []
+processes:
+  # the inputs are polled at each check
+  - name: check_collision
+    trigger_conditions:
+      - periodic: ${parameter aeb_hz}
+    outcomes:
+      - to_output: diagnostics
+      - to_output: metrics
+      - to_output: debug_marker
+      - to_output: virtual_wall
+      - to_output: obstacle_pointcloud
+      - to_output: rss_distance
+      - to_output: processing_time_detail
