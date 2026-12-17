@@ -787,88 +787,52 @@ TEST_F(EvalTest, WorstPetIncludesShallowCutInWithSharedDownstreamPath)
 
 TEST_F(EvalTest, TestObstacleDRAC)
 {
-  // Scenario: Both ego and obstacle moving in same direction, ego needs to decelerate to avoid
-  // collision Initial setup
-  const double ego_velocity = 10.0;
-  const double obj_velocity = 5.0;
-  const double ego_initial_x = 0.0;
-  const double obj_initial_x = 20.0;
-
-  // ego/obj dimensions
-  const double ego_baselink_to_front = vehicle_info_.max_longitudinal_offset_m;
-  const double obj_length = 1.0;
-  const double obj_width = 1.0;
-
-  const double initial_gap =
-    obj_initial_x - obj_length / 2.0 - ego_initial_x - ego_baselink_to_front;
-  const double t_collision = initial_gap / (ego_velocity - obj_velocity);
-
-  // At collision, ego baselink would be at:
-  const double ego_baselink_at_collision = ego_initial_x + ego_velocity * t_collision;
-  const double ego_travel_distance = ego_baselink_at_collision - ego_initial_x;
-
-  const double expected_drac =
-    std::abs(std::pow(obj_velocity - ego_velocity, 2) / (2.0 * ego_travel_distance));
-
-  // Create a moving obstacle (same direction as ego, but slower)
+  constexpr double ego_speed = 10.0;
+  constexpr double lead_speed = 5.0;
+  constexpr double lead_x = 20.0;
+  const auto lead = planning_diagnostics::test::makeObstacle(1, lead_x, 0.0, 0.0, lead_speed);
+  const auto rear = planning_diagnostics::test::makeObstacle(2, -8.0, 0.0, 0.0, 20.0);
+  const auto farther_lead = planning_diagnostics::test::makeObstacle(3, 30.0, 0.0, 0.0, lead_speed);
   Objects objs;
-  autoware_perception_msgs::msg::PredictedObject obj;
-  obj.kinematics.initial_pose_with_covariance.pose.position.x = obj_initial_x;
-  obj.kinematics.initial_pose_with_covariance.pose.position.y = 0.0;
-  tf2::Quaternion q;
-  q.setRPY(0.0, 0.0, 0.0);  // Same direction as ego
-  obj.kinematics.initial_pose_with_covariance.pose.orientation.x = q.x();
-  obj.kinematics.initial_pose_with_covariance.pose.orientation.y = q.y();
-  obj.kinematics.initial_pose_with_covariance.pose.orientation.z = q.z();
-  obj.kinematics.initial_pose_with_covariance.pose.orientation.w = q.w();
+  objs.header.frame_id = "map";
+  objs.objects = {rear, lead, farther_lead};
 
-  obj.shape.type = autoware_perception_msgs::msg::Shape::BOUNDING_BOX;
-  obj.shape.dimensions.x = obj_length;
-  obj.shape.dimensions.y = obj_width;
-  obj.shape.dimensions.z = 1.0;
-
-  obj.kinematics.initial_twist_with_covariance.twist.linear.x = obj_velocity;
-  obj.kinematics.initial_twist_with_covariance.twist.linear.y = 0.0;
-
-  // Add predicted path for the moving obstacle
-  autoware_perception_msgs::msg::PredictedPath path;
-  const double path_duration = t_collision + 5.0;
-  const double path_distance = obj_velocity * path_duration;
-  for (double dist = 0.0; dist <= path_distance; dist += 0.5) {
-    geometry_msgs::msg::Pose pose;
-    pose.position.x = obj_initial_x + dist;
-    pose.position.y = 0.0;
-    pose.position.z = 0.0;
-    pose.orientation = obj.kinematics.initial_pose_with_covariance.pose.orientation;
-    path.path.push_back(pose);
-  }
-  path.confidence = 1.0;
-  obj.kinematics.predicted_paths.push_back(path);
-
-  objs.objects.push_back(obj);
-
-  // Create ego trajectory with dense sampling
-  Trajectory t;
-  t.header.frame_id = "map";
-  tf2::Quaternion q_ego;
-  q_ego.setRPY(0.0, 0.0, 0.0);  // heading along x-axis
-  const double trajectory_length = ego_baselink_at_collision + 10.0;
-  for (double x = ego_initial_x; x <= trajectory_length; x += 0.1) {
-    TrajectoryPoint p;
-    p.pose.position.x = x;
-    p.pose.position.y = 0.0;
-    p.pose.orientation.x = q_ego.x();
-    p.pose.orientation.y = q_ego.y();
-    p.pose.orientation.z = q_ego.z();
-    p.pose.orientation.w = q_ego.w();
-    p.longitudinal_velocity_mps = ego_velocity;
-    t.points.push_back(p);
-  }
+  // The rear car catches ego first, but only the lead cars require ego to brake.
+  // DRAC uses the initial distance between the two bumpers.
+  const double initial_gap =
+    lead_x - lead.shape.dimensions.x / 2.0 - vehicle_info_.max_longitudinal_offset_m;
+  const double expected_drac = std::pow(ego_speed - lead_speed, 2) / (2.0 * initial_gap);
 
   setTargetMetric(planning_diagnostics::Metric::obstacle_drac, "/worst");
-  publishEgoPose(ego_initial_x, 0.0, 0.0, ego_velocity, 0.0);
+  publishEgoPose(0.0, 0.0, 0.0, ego_speed, 0.0);
   publishObjects(objs);
-  EXPECT_NEAR(publishTrajectoryAndGetMetric(t), expected_drac, 0.1);
+  EXPECT_NEAR(
+    publishTrajectoryAndGetMetric(makeStraightTrajectory(ego_speed)), expected_drac, 0.01);
+}
+
+TEST_F(EvalTest, WorstDracIncludesTheLastPartialPredictionStep)
+{
+  constexpr double speed = 10.0;
+  constexpr double entry = 20.0;
+  const double x = entry + vehicle_info_.max_longitudinal_offset_m + 1.0;
+  auto crossing = planning_diagnostics::test::makeObstacle(1, x, -22.0, M_PI_2, speed);
+  auto & path = crossing.kinematics.predicted_paths.front();
+  path.time_step.nanosec = 487000000;
+  path.path.resize(6);
+  for (size_t i = 0; i < path.path.size(); ++i) {
+    path.path[i].position.y = -22.0 + 4.87 * i;
+  }
+  Objects objs;
+  objs.header.frame_id = "map";
+  objs.objects = {
+    planning_diagnostics::test::makeObstacle(2, 20.0, 0.0, 0.0, 5.0), crossing,
+    planning_diagnostics::test::makeObstacle(3, -8.0, 0.0, 0.0, 20.0)};
+  setTargetMetric(planning_diagnostics::Metric::obstacle_drac, "/worst");
+  publishEgoPose(0.0, 0.0, 0.0, speed, 0.0);
+  publishObjects(objs);
+  constexpr double end = 2.435;
+  const double expected = 2.0 * (speed * end - entry) / (end * end);
+  EXPECT_NEAR(publishTrajectoryAndGetMetric(makeStraightTrajectory(speed)), expected, 0.001);
 }
 
 TEST_F(EvalTest, TestModifiedGoalLongitudinalDeviation)

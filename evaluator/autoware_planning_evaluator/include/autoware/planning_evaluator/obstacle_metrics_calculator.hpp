@@ -111,11 +111,10 @@ struct ObstacleTrajectoryPoint
 
   Pose pose;
   double time_from_start_s;
-  double velocity_mps;
   std::optional<Polygon2d> polygon;
 
-  ObstacleTrajectoryPoint(const Pose & pose, double time_from_start_s, double velocity_mps)
-  : pose(pose), time_from_start_s(time_from_start_s), velocity_mps(velocity_mps)
+  ObstacleTrajectoryPoint(const Pose & pose, double time_from_start_s)
+  : pose(pose), time_from_start_s(time_from_start_s)
   {
   }
 

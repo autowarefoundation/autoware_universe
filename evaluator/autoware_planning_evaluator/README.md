@@ -177,7 +177,9 @@ segment lengths gives distance along the path, including through a turn. Set
 `obstacle.use_ego_traj_vel` to `false` for constant ego speed. Predictions use the highest-confidence
 path at its own time step. With no usable timed path the object moves at its initial velocity.
 Evaluation ends at the first ego stop, trajectory end or end of the timed prediction, whichever
-comes first. Neither participant reacts to the other in this prediction.
+comes first. When a prediction ends between two ego samples, the final check uses the ego
+position at that exact time, assuming constant acceleration within the segment. Neither
+participant reacts to the other in this prediction.
 
 - `obstacle.stop_velocity_mps` suppresses future encounter metrics at or below this ego speed
   (default 0.2777 m/s). PET checks object motion at the relevant entry or exit too.
@@ -210,12 +212,45 @@ comes first. Neither participant reacts to the other in this prediction.
     the earlier participant's first intrusion. Measure when the earlier participant clears that
     footprint. This keeps the common lane downstream outside the local conflict area.
 
-- **`obstacle_drac`**: Deceleration Rate to Avoid Collision (DRAC) with the target object.
-  - The minimum deceleration required to avoid collision with the target object.
-  - Published alongside TTC for potential collision targets.
-  - Parameters: Same as `obstacle_ttc`.
-  - Sub-metrics to publish (per object): `/{object_uuid}` or `/worst` (worst value across all objects).
-  - Sub-metrics to output: `/mean`, `/min`, `/max` for the published data.
+- **`obstacle_drac`** estimates the positive braking magnitude in m/s² that ego would need
+  starting now for a predicted collision target. The largest finite per-object value is `/worst`.
+
+#### Braking model
+
+The plan determines which objects have a predicted collision. For each such object the braking
+calculation starts from measured speed `v` and follows the same geometric path with constant
+longitudinal deceleration `b` until rest. At time `t`, distance along that path is
+`vt - bt²/2` while moving and `v²/(2b)` after stopping. The object's speed and direction may
+vary throughout its prediction. A plan that accelerates into a
+collision can therefore have a TTC even when maintaining the current speed requires no braking.
+
+All targets use the same finite horizon. For a collision target, the braking check includes
+the ego sample times, original prediction knots and final time. It subdivides each ego time
+interval with a target spacing of 20 ms, capped at 64 subdivisions per interval. This denser
+check only runs after a predicted collision has been identified.
+
+At each time `t`, the evaluator finds contiguous stretches of the ego path where the two
+footprints would intersect. A bus spanning both legs of a U-turn can occupy two separate
+stretches while the bend between them remains clear. Footprint transitions are refined by
+interpolation. An occupied path endpoint provides no evidence that ego can pass the object.
+The braking magnitude to reach distance `s` is `2 (vt - s) / t²` while moving and `v² / (2s)`
+if already stopped. Applying this inverse to each stretch gives an interval of braking
+magnitudes that cause contact. The upper end of the union component containing zero is the
+critical threshold. Stronger braking can cause another conflict later.
+
+For a constant-speed leader on a straight path, the result approaches the
+[classical following DRAC](https://sumo.dlr.de/docs/Simulation/Output/SSM_Device.html#drac)
+`(v - v_lead)² / (2 gap)` when ego is faster and the prediction covers the critical time
+`2 gap / (v - v_lead)`. The gap is the current path distance to footprint contact.
+For a 10 m gap and a 2 m/s closing speed, a 6 s horizon gives 0.111 m/s² and a horizon
+of at least 10 s gives 0.200 m/s². Predictions are never extended to reach this limit.
+
+These values are critical thresholds without reaction delay or a vehicle braking limit. If
+coasting suffices or braking alone cannot prevent contact, the node omits the object's DRAC
+and retains TTC. A missing DRAC does not establish safety. Aggregating individual requirements
+does not establish that a single braking maneuver avoids all objects. The model uses planar
+footprints. Sparse samples can miss a brief contact or a gap between occupied stretches.
+Use caution on grade-separated roads and with truncated predictions.
 
 ### Modified Goal Metrics
 
