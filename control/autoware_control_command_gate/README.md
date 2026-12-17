@@ -181,7 +181,7 @@ The limitation values are calculated based on the 1D interpolation of the limita
 
 ![filter-example](./image/filter.png)
 
-Notation: the nominal filter is not designed to enhance ride comfort. Its main purpose is to detect and remove abnormal values in the control outputs during the final stages of Autoware. If this filter is frequently active, it implies the control module may need tuning. If you're aiming to smoothen the signal via a low-pass filter or similar techniques, that should be handled in the control module. When the filter is enabled by `enable_command_limit_filter`, the filter activation status is published to `~/is_filter_activated` for each control command.
+Notation: the nominal filter is not designed to enhance ride comfort. Its main purpose is to detect and remove abnormal values in the control outputs during the final stages of Autoware. If this filter is frequently active, it implies the control module may need tuning. If you're aiming to smoothen the signal via a low-pass filter or similar techniques, that should be handled in the control module. When the filter is activated, the topic `~/is_filter_activated` flags are set to true.
 
 Notation 2: If you use vehicles in which the driving force is controlled by the accelerator/brake pedal, the jerk limit, denoting the pedal rate limit, must be sufficiently relaxed at low speeds.
 Otherwise, quick pedal changes at start/stop will not be possible, resulting in slow starts and creep down on hills.
@@ -192,7 +192,7 @@ This functionality for starting/stopping was embedded in the source code but was
 ### External Emergency
 
 An external emergency can be requested via the `/api/autoware/set/emergency` service and is kept until it is released by the same service.
-Unlike `vehicle_cmd_gate`, heartbeat monitoring of the external module is not performed.
+Unlike `vehicle_cmd_gate`, heartbeat monitoring of the external module is not performed. Instead, all input control command topics are checked.
 While the emergency is requested, the selected control command is overridden to stop with `emergency_acceleration`.
 
 ### Command Source Timeout
@@ -202,7 +202,7 @@ A request to select a command source that is in timeout is rejected.
 
 ### Commands on Source Changes
 
-When the command source is changed, the last `gear`, `turn_indic- This node depends on the Operation Mode Transition Manager for Engage state transitions at the design level.ators` and `hazard_lights` commands received from the new source are published immediately.
+When the command source is changed, the last `gear`, `turn_indicators` and `hazard_lights` commands received from the new source are published immediately.
 If the new source has not received them yet, the previous output is kept until the new source receives them.
 When the builtin source is selected, the gear is kept (`NONE`), the turn indicators are disabled, and the hazard lights are enabled.
 
