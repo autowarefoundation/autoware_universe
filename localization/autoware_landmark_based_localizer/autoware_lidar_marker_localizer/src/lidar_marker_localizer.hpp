@@ -48,6 +48,21 @@
 namespace autoware::lidar_marker_localizer
 {
 
+// The correction of the self pose by the markers in the map, i.e. the difference from self_pose to
+// the new self pose, on base_link of self_pose (x: longitudinal, y: lateral).
+struct CorrectionCheckResult
+{
+  double distance;    // the norm of the xy correction on map [m]
+  double distance_x;  // the absolute longitudinal correction [m]
+  double distance_y;  // the absolute lateral correction [m]
+  // true if distance_x < limit_x and distance_y < limit_y
+  bool is_within_limit;
+};
+
+CorrectionCheckResult check_correction(
+  const geometry_msgs::msg::Pose & self_pose, const geometry_msgs::msg::Pose & new_self_pose,
+  const double limit_x, const double limit_y);
+
 class LidarMarkerLocalizer : public rclcpp::Node
 {
   using HADMapBin = autoware_map_msgs::msg::LaneletMapBin;
@@ -78,7 +93,8 @@ class LidarMarkerLocalizer : public rclcpp::Node
 
     double limit_distance_from_self_pose_to_nearest_marker;
     double limit_distance_from_self_pose_to_nearest_marker_y;
-    double limit_distance_from_self_pose_to_marker;
+    double limit_distance_from_self_pose_to_marker_x;
+    double limit_distance_from_self_pose_to_marker_y;
     std::array<double, 36> base_covariance;
 
     bool enable_save_log;

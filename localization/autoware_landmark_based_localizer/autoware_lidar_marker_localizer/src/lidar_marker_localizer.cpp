@@ -93,6 +93,28 @@ void validate_ring_parameters(const DetectionParam & param)
 }
 }  // namespace
 
+CorrectionCheckResult check_correction(
+  const geometry_msgs::msg::Pose & self_pose, const geometry_msgs::msg::Pose & new_self_pose,
+  const double limit_x, const double limit_y)
+{
+  const double diff_x = new_self_pose.position.x - self_pose.position.x;
+  const double diff_y = new_self_pose.position.y - self_pose.position.y;
+
+  // rotate the correction on map by -yaw of self_pose into base_link
+  const double yaw = autoware_utils::get_rpy(self_pose.orientation).z;
+  const double cos_yaw = std::cos(yaw);
+  const double sin_yaw = std::sin(yaw);
+  const double diff_x_on_base_link = cos_yaw * diff_x + sin_yaw * diff_y;
+  const double diff_y_on_base_link = -sin_yaw * diff_x + cos_yaw * diff_y;
+
+  CorrectionCheckResult result{};
+  result.distance = std::hypot(diff_x, diff_y);
+  result.distance_x = std::abs(diff_x_on_base_link);
+  result.distance_y = std::abs(diff_y_on_base_link);
+  result.is_within_limit = result.distance_x < limit_x && result.distance_y < limit_y;
+  return result;
+}
+
 LidarMarkerLocalizer::LidarMarkerLocalizer(const rclcpp::NodeOptions & node_options)
 : Node("lidar_marker_localizer", node_options), is_activated_(false)
 {
@@ -132,8 +154,10 @@ LidarMarkerLocalizer::LidarMarkerLocalizer(const rclcpp::NodeOptions & node_opti
     this->declare_parameter<double>("limit_distance_from_self_pose_to_nearest_marker");
   param_.limit_distance_from_self_pose_to_nearest_marker_y =
     this->declare_parameter<double>("limit_distance_from_self_pose_to_nearest_marker_y");
-  param_.limit_distance_from_self_pose_to_marker =
-    this->declare_parameter<double>("limit_distance_from_self_pose_to_marker");
+  param_.limit_distance_from_self_pose_to_marker_x =
+    this->declare_parameter<double>("limit_distance_from_self_pose_to_marker_x");
+  param_.limit_distance_from_self_pose_to_marker_y =
+    this->declare_parameter<double>("limit_distance_from_self_pose_to_marker_y");
   param_.detection.reference_ring_number =
     this->declare_parameter<int64_t>("reference_ring_number");
   validate_ring_parameters(param_.detection);
@@ -222,9 +246,14 @@ void LidarMarkerLocalizer::initialize_diagnostics()
     "limit_distance_from_self_pose_to_nearest_marker",
     param_.limit_distance_from_self_pose_to_nearest_marker);
   diagnostics_interface_->add_key_value("distance_lanelet2_marker_to_detected_marker", 0.0);
+  diagnostics_interface_->add_key_value("distance_lanelet2_marker_to_detected_marker_x", 0.0);
+  diagnostics_interface_->add_key_value("distance_lanelet2_marker_to_detected_marker_y", 0.0);
   diagnostics_interface_->add_key_value(
-    "limit_distance_from_lanelet2_marker_to_detected_marker",
-    param_.limit_distance_from_self_pose_to_marker);
+    "limit_distance_from_lanelet2_marker_to_detected_marker_x",
+    param_.limit_distance_from_self_pose_to_marker_x);
+  diagnostics_interface_->add_key_value(
+    "limit_distance_from_lanelet2_marker_to_detected_marker_y",
+    param_.limit_distance_from_self_pose_to_marker_y);
 }
 
 void LidarMarkerLocalizer::map_bin_callback(const HADMapBin::ConstSharedPtr & map_bin_msg_ptr)
@@ -384,18 +413,24 @@ void LidarMarkerLocalizer::main_process(const PointCloud2::ConstSharedPtr & poin
   const Pose new_self_pose =
     landmark_manager_.calculate_new_self_pose(detected_landmarks, self_pose, false);
 
-  const double diff_x = new_self_pose.position.x - self_pose.position.x;
-  const double diff_y = new_self_pose.position.y - self_pose.position.y;
+  // The longitudinal and the lateral corrections are checked separately, so that a longer
+  // longitudinal correction can be allowed than the lateral one.
+  const CorrectionCheckResult correction = check_correction(
+    self_pose, new_self_pose, param_.limit_distance_from_self_pose_to_marker_x,
+    param_.limit_distance_from_self_pose_to_marker_y);
 
-  const double diff_norm = std::hypot(diff_x, diff_y);
-  const bool is_exist_marker_within_lanelet2_map =
-    diff_norm < param_.limit_distance_from_self_pose_to_marker;
-
-  diagnostics_interface_->add_key_value("distance_lanelet2_marker_to_detected_marker", diff_norm);
-  if (!is_exist_marker_within_lanelet2_map) {
+  diagnostics_interface_->add_key_value(
+    "distance_lanelet2_marker_to_detected_marker", correction.distance);
+  diagnostics_interface_->add_key_value(
+    "distance_lanelet2_marker_to_detected_marker_x", correction.distance_x);
+  diagnostics_interface_->add_key_value(
+    "distance_lanelet2_marker_to_detected_marker_y", correction.distance_y);
+  if (!correction.is_within_limit) {
     std::stringstream message;
-    message << "The distance from lanelet2 to the detect marker is too far(" << diff_norm
-            << " [m]). The limit is " << param_.limit_distance_from_self_pose_to_marker << ".";
+    message << "The distance from lanelet2 to the detect marker is too far (x: "
+            << correction.distance_x << " [m], y: " << correction.distance_y
+            << " [m]). The limit is x: " << param_.limit_distance_from_self_pose_to_marker_x
+            << " [m], y: " << param_.limit_distance_from_self_pose_to_marker_y << " [m].";
     RCLCPP_INFO_STREAM_THROTTLE(this->get_logger(), *this->get_clock(), 1000, message.str());
     diagnostics_interface_->update_level_and_message(
       diagnostic_msgs::msg::DiagnosticStatus::WARN, message.str());
