@@ -493,6 +493,38 @@ TEST(LidarMarkerLocalizer, RejectRingIdOutOfRange)
   EXPECT_NO_THROW(std::make_shared<LidarMarkerLocalizer>(make_node_options(0, 65535, -1)));
 }
 
+// The last element of the namespace distinguishes the instances with the same node name.
+TEST(MakeDiagnosticName, PrefixLastElementOfNamespace)
+{
+  EXPECT_EQ(
+    make_diagnostic_name(
+      "/localization/pose_estimator/lidar_marker_localizer/left_upper", "lidar_marker_localizer",
+      "marker_detection_status"),
+    "left_upper/marker_detection_status");
+  EXPECT_EQ(
+    make_diagnostic_name("/a/b/right_upper", "lidar_marker_localizer", "status"),
+    "right_upper/status");
+  EXPECT_EQ(make_diagnostic_name("/left_upper", "node", "status"), "left_upper/status");
+  // a trailing slash is ignored
+  EXPECT_EQ(make_diagnostic_name("/a/left_upper/", "node", "status"), "left_upper/status");
+  // a relative namespace
+  EXPECT_EQ(make_diagnostic_name("left_upper", "node", "status"), "left_upper/status");
+}
+
+// A single instance keeps the name, e.g. the node lidar_marker_localizer in the namespace
+// /localization/pose_estimator/lidar_marker_localizer.
+TEST(MakeDiagnosticName, KeepNameForSingleInstance)
+{
+  EXPECT_EQ(
+    make_diagnostic_name(
+      "/localization/pose_estimator/lidar_marker_localizer", "lidar_marker_localizer",
+      "marker_detection_status"),
+    "marker_detection_status");
+  EXPECT_EQ(make_diagnostic_name("/", "node", "status"), "status");
+  EXPECT_EQ(make_diagnostic_name("", "node", "status"), "status");
+  EXPECT_EQ(make_diagnostic_name("//", "node", "status"), "status");
+}
+
 }  // namespace autoware::lidar_marker_localizer
 
 int main(int argc, char ** argv)

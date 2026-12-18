@@ -18,10 +18,12 @@
 
 #### Output
 
-| Name                            | Type                                            | Description         |
-| :------------------------------ | :---------------------------------------------- | :------------------ |
-| `~/output/pose_with_covariance` | `geometry_msgs::msg::PoseWithCovarianceStamped` | Estimated pose      |
-| `/diagnostics`                  | `diagnostic_msgs::msg::DiagnosticArray`         | Diagnostics outputs |
+| Name                            | Type                                            | Description             |
+| :------------------------------ | :---------------------------------------------- | :---------------------- |
+| `~/output/pose_with_covariance` | `geometry_msgs::msg::PoseWithCovarianceStamped` | Estimated pose          |
+| `/diagnostics`                  | `diagnostic_msgs::msg::DiagnosticArray`         | Diagnostics outputs[^2] |
+
+[^2]: The status name is `lidar_marker_localizer: marker_detection_status`. When the last element of the namespace is not the node name, e.g. one instance per LiDAR in `.../lidar_marker_localizer/left_upper`, it is prefixed as `lidar_marker_localizer: left_upper/marker_detection_status`.
 
 ##### For debug
 
