@@ -69,4 +69,4 @@ if(BUILD_TESTING)
   endif()
 endif()
 
-ament_auto_package()
+autoware_ament_auto_package(EXPORT_LIBRARY_TARGETS)

@@ -24,7 +24,8 @@ if(BUILD_TESTING)
   target_link_libraries(${TEST_LONGITUDINAL_CONTROLLER_EXE} ${PID_LON_CON_LIB})
 endif()
 
-ament_auto_package(
+autoware_ament_auto_package(
+  EXPORT_LIBRARY_TARGETS
   INSTALL_TO_SHARE
   config
 )

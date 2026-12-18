@@ -43,4 +43,5 @@ if(BUILD_TESTING)
   endif()
 endif()
 
-ament_auto_package()
+list(APPEND ${PROJECT_NAME}_TARGETS ${PROJECT_NAME}_param)
+autoware_ament_auto_package(EXPORT_LIBRARY_TARGETS)

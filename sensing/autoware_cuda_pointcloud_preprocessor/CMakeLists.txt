@@ -2,6 +2,7 @@ cmake_minimum_required(VERSION 3.14)
 project(autoware_cuda_pointcloud_preprocessor)
 
 find_package(ament_cmake_auto REQUIRED)
+find_package(autoware_cmake REQUIRED)
 find_package(CUDA)
 
 if("$ENV{ENABLE_AGNOCAST}")
@@ -217,12 +218,8 @@ if(BUILD_TESTING)
   )
 endif()
 
-install(
-  TARGETS cuda_pointcloud_preprocessor_lib
-  LIBRARY DESTINATION lib
-)
-
-ament_auto_package()
+list(APPEND ${PROJECT_NAME}_TARGETS cuda_pointcloud_preprocessor_lib)
+autoware_ament_auto_package(EXPORT_LIBRARY_TARGETS)
 
 # Set ROS_DISTRO macros
 set(ROS_DISTRO $ENV{ROS_DISTRO})
