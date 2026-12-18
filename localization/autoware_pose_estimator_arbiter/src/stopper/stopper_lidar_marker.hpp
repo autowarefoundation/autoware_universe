@@ -42,8 +42,8 @@ public:
     }
   }
 
-  // Called every timer cycle. Send the request only when the state changes, because
-  // lidar_marker_localizer clears its pose buffer every time it is enabled.
+  // Called every timer cycle. Send the request only when the state changes, so as not to call the
+  // service every cycle.
   // Do not wait for the service, so as not to block the relay of the other pose estimators.
   // An instance whose service is not ready yet gets the request in a later cycle.
   void set_enable(bool enabled) override

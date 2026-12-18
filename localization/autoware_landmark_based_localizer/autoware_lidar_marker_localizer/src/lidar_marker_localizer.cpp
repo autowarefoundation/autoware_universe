@@ -94,7 +94,7 @@ void validate_ring_parameters(const DetectionParam & param)
 }  // namespace
 
 LidarMarkerLocalizer::LidarMarkerLocalizer(const rclcpp::NodeOptions & node_options)
-: Node("lidar_marker_localizer", node_options), is_activated_(false)
+: Node("lidar_marker_localizer", node_options), is_activated_(true)
 {
   using std::placeholders::_1;
   using std::placeholders::_2;
@@ -241,11 +241,14 @@ void LidarMarkerLocalizer::map_bin_callback(const HADMapBin::ConstSharedPtr & ma
 void LidarMarkerLocalizer::self_pose_callback(
   const PoseWithCovarianceStamped::ConstSharedPtr & self_pose_msg_ptr)
 {
-  // TODO(YamatoAndo)
-  // if (!is_activated_) return;
-
   if (self_pose_msg_ptr->header.frame_id == "map") {
+    // Keep buffering while deactivated, so that the point cloud right after the activation can be
+    // interpolated. main_process() does not run while deactivated, so drop the poses too old to be
+    // used here to bound the buffer.
     ekf_pose_buffer_->push_back(self_pose_msg_ptr);
+    ekf_pose_buffer_->pop_old(
+      rclcpp::Time(self_pose_msg_ptr->header.stamp) -
+      rclcpp::Duration::from_seconds(param_.self_pose_timeout_sec));
   } else {
     RCLCPP_ERROR_STREAM_THROTTLE(
       get_logger(), *this->get_clock(), 1000,
@@ -259,7 +262,20 @@ void LidarMarkerLocalizer::points_callback(const PointCloud2::ConstSharedPtr & p
 {
   const auto sensor_ros_time = points_msg_ptr->header.stamp;
 
+  // The trigger service is in the same mutually exclusive callback group, so is_activated_ does not
+  // change during this callback.
+  if (!is_activated_) {
+    // Publish only is_activated, so that the checks skipped while deactivated do not look failed.
+    // Keep the level OK. Being deactivated is normal, e.g. while the pose estimator arbiter uses
+    // another estimator, so WARN would last as long as the node is deactivated.
+    diagnostics_interface_->clear();
+    diagnostics_interface_->add_key_value("is_activated", false);
+    diagnostics_interface_->publish(sensor_ros_time);
+    return;
+  }
+
   initialize_diagnostics();
+  diagnostics_interface_->add_key_value("is_activated", true);
 
   main_process(points_msg_ptr);
 
@@ -448,10 +464,9 @@ void LidarMarkerLocalizer::main_process(const PointCloud2::ConstSharedPtr & poin
 void LidarMarkerLocalizer::service_trigger_node(
   const SetBool::Request::SharedPtr req, SetBool::Response::SharedPtr res)
 {
+  // The EKF pose buffer is not cleared, because it keeps only the recent poses even while
+  // deactivated (see self_pose_callback()).
   is_activated_ = req->data;
-  if (is_activated_) {
-    ekf_pose_buffer_->clear();
-  }
   res->success = true;
 }
 
