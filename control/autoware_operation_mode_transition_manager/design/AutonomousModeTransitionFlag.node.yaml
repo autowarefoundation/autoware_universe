@@ -29,12 +29,6 @@ subscribers:
       reliability: reliable
       durability: transient_local
 publishers:
-  - name: transition_available
-    message_type: tier4_system_msgs/msg/ModeChangeAvailable
-    remap_target: /system/command_mode/transition/available
-  - name: transition_completed
-    message_type: tier4_system_msgs/msg/ModeChangeAvailable
-    remap_target: /system/command_mode/transition/completed
   - name: driving_mode_stable
     message_type: tier4_system_msgs/msg/DrivingModeFlag
     remap_target: /system/driving_mode/stable
@@ -56,8 +50,6 @@ processes:
     trigger_conditions:
       - periodic: 10.0
     outcomes:
-      - to_output: transition_available
-      - to_output: transition_completed
       - to_output: driving_mode_stable
       - to_output: diagnostics
       - to_output: debug_info
