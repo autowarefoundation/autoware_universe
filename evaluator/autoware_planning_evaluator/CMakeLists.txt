@@ -26,6 +26,7 @@ if(BUILD_TESTING)
   if(NOT (DEFINED ENV{ENABLE_AGNOCAST} AND "$ENV{ENABLE_AGNOCAST}" STREQUAL "1"))
     ament_add_ros_isolated_gtest(test_planning_evaluator
       test/test_planning_evaluator_node.cpp
+      test/test_obstacle_metrics_calculator.cpp
     )
     target_link_libraries(test_planning_evaluator
       planning_evaluator_node
