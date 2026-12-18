@@ -4,7 +4,11 @@
 
 This package provides the `autonomous_mode_transition_flag_node`, which decides whether the transition to the autonomous mode is available and whether it is completed.
 
-The node only determines the transition conditions. The operation mode itself (state management, mode change requests, and vehicle control mode requests) is managed by the `autoware_driving_mode_manager` package, which uses the flags published by this node as the driving mode flags of the `autonomous` driving mode.
+Note that the package name is a remnant of the former functionality. This package used to provide a node that managed the operation mode transitions, but that functionality has been moved to the `autoware_driving_mode_manager` package, and only the transition condition check remains here. The `autoware_driving_mode_manager` uses the flags published by this node as the driving mode flags of the `autonomous` driving mode.
+
+These flags are additional flags intended for switching to the autonomous mode while the vehicle is being driven manually.
+They check that the vehicle state is consistent with the trajectory and the control command so that the switch does not cause sudden motion.
+The basic availability of the autonomous mode (e.g. whether the planning and control components are working) is expected to be determined by diagnostics.
 
 ### Features
 
