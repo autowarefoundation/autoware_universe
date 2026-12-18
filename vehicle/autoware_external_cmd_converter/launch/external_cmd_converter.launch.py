@@ -28,6 +28,12 @@ def _create_mapping_tuple(name):
 
 def generate_launch_description():
     arguments = [
+        # node name
+        DeclareLaunchArgument(
+            "node_name",
+            default_value="external_cmd_converter",
+            description="node name",
+        ),
         # map file
         DeclareLaunchArgument(
             "csv_path_accel_map",
@@ -89,10 +95,6 @@ def generate_launch_description():
             default_value="/external/selected/heartbeat",
         ),
         DeclareLaunchArgument(
-            "in/current_gate_mode",
-            default_value="/control/current_gate_mode",
-        ),
-        DeclareLaunchArgument(
             "in/odometry",
             default_value="/localization/kinematic_state",
         ),
@@ -120,7 +122,6 @@ def generate_launch_description():
         _create_mapping_tuple("in/steering_cmd"),
         _create_mapping_tuple("in/gear_cmd"),
         _create_mapping_tuple("in/heartbeat"),
-        _create_mapping_tuple("in/current_gate_mode"),
         _create_mapping_tuple("in/odometry"),
         _create_mapping_tuple("out/control_cmd"),
     ]
@@ -142,7 +143,7 @@ def generate_launch_description():
     node = Node(
         package="autoware_external_cmd_converter",
         executable="external_cmd_converter_node",
-        name="external_cmd_converter",
+        name=LaunchConfiguration("node_name"),
         remappings=remappings,
         parameters=parameters,
         output="screen",

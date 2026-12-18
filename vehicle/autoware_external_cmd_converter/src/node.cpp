@@ -26,13 +26,19 @@ namespace autoware::external_cmd_converter
 ExternalCmdConverterNode::ExternalCmdConverterNode(const rclcpp::NodeOptions & node_options)
 : Node("external_cmd_converter", node_options)
 {
+  using autoware::agnocast_wrapper::polling::create_polling_subscriber;
   using std::placeholders::_1;
 
   cmd_pub_ = create_publisher<Control>("out/control_cmd", rclcpp::QoS{1});
+
   pedals_cmd_sub_ = create_subscription<PedalsCommand>(
     "in/pedals_cmd", 1, std::bind(&ExternalCmdConverterNode::on_pedals_cmd, this, _1));
   heartbeat_sub_ = create_subscription<ManualOperatorHeartbeat>(
     "in/heartbeat", 1, std::bind(&ExternalCmdConverterNode::on_heartbeat, this, _1));
+
+  steering_cmd_sub_ = create_polling_subscriber<SteeringCommand>(this, "in/steering_cmd");
+  gear_cmd_sub_ = create_polling_subscriber<GearCommand>(this, "in/gear_cmd");
+  velocity_sub_ = create_polling_subscriber<Odometry>(this, "in/odometry");
 
   // Parameter
   ref_vel_gain_ = declare_parameter<double>("ref_vel_gain");
@@ -74,21 +80,16 @@ void ExternalCmdConverterNode::on_timer()
   updater_.force_update();
 }
 
-void ExternalCmdConverterNode::on_heartbeat(
-  const AUTOWARE_MESSAGE_CONST_SHARED_PTR(ManualOperatorHeartbeat) & msg)
+void ExternalCmdConverterNode::on_heartbeat(const ManualOperatorHeartbeat & msg)
 {
-  if (msg->ready) {
+  if (msg.ready) {
     latest_heartbeat_received_time_ = std::make_shared<rclcpp::Time>(this->now());
   }
   updater_.force_update();
 }
 
-void ExternalCmdConverterNode::on_pedals_cmd(
-  const AUTOWARE_MESSAGE_CONST_SHARED_PTR(PedalsCommand) & pedals)
+void ExternalCmdConverterNode::on_pedals_cmd(const PedalsCommand & pedals)
 {
-  // Save received time for rate check
-  latest_cmd_received_time_ = std::make_shared<rclcpp::Time>(this->now());
-
   // take data from subscribers
   current_velocity_ptr_ = velocity_sub_->take_data();
   current_gear_cmd_ = gear_cmd_sub_->take_data();
@@ -99,10 +100,13 @@ void ExternalCmdConverterNode::on_pedals_cmd(
     return;
   }
 
+  // Save received time for rate check
+  latest_cmd_received_time_ = std::make_shared<rclcpp::Time>(this->now());
+
   // Calculate reference velocity and acceleration
   const double sign = get_gear_velocity_sign(*current_gear_cmd_);
   const double ref_acceleration =
-    calculate_acc(*pedals, std::fabs(current_velocity_ptr_->twist.twist.linear.x));
+    calculate_acc(pedals, std::fabs(current_velocity_ptr_->twist.twist.linear.x));
 
   if (ref_acceleration > 0.0 && sign == 0.0) {
     RCLCPP_WARN_THROTTLE(
@@ -126,7 +130,7 @@ void ExternalCmdConverterNode::on_pedals_cmd(
 
   // Publish ControlCommand
   auto output = ALLOCATE_OUTPUT_MESSAGE_UNIQUE(cmd_pub_);
-  output->stamp = pedals->stamp;
+  output->stamp = pedals.stamp;
   output->lateral.steering_tire_angle = steering->steering_tire_angle;
   output->lateral.steering_tire_rotation_rate = steering->steering_tire_velocity;
   output->longitudinal.velocity = static_cast<float>(ref_velocity);
@@ -180,8 +184,6 @@ void ExternalCmdConverterNode::check_topic_status(
   using diagnostic_msgs::msg::DiagnosticStatus;
   DiagnosticStatus status;
 
-  current_gate_mode_ = gate_mode_sub_->take_data();
-
   if (!check_emergency_stop_topic_timeout()) {
     status.level = DiagnosticStatus::ERROR;
     status.message = "emergency stop topic is timeout";
@@ -198,43 +200,22 @@ void ExternalCmdConverterNode::check_topic_status(
 
 bool ExternalCmdConverterNode::check_emergency_stop_topic_timeout()
 {
-  if (!current_gate_mode_) {
-    return true;
-  }
-
-  if (current_gate_mode_->data == tier4_control_msgs::msg::GateMode::AUTO) {
-    latest_heartbeat_received_time_ = nullptr;
-  }
-
   if (!latest_heartbeat_received_time_) {
     return wait_for_first_topic_;
   }
-
   const auto duration = (this->now() - *latest_heartbeat_received_time_);
   return duration.seconds() <= emergency_stop_timeout_;
 }
 
 bool ExternalCmdConverterNode::check_remote_topic_rate()
 {
-  if (!current_gate_mode_) {
-    return true;
-  }
-
   if (!latest_cmd_received_time_) {
     return wait_for_first_topic_;
   }
-
-  if (current_gate_mode_->data == tier4_control_msgs::msg::GateMode::EXTERNAL) {
-    const auto duration = (this->now() - *latest_cmd_received_time_);
-    if (duration.seconds() > control_command_timeout_) {
-      return false;
-    }
-  } else {
-    latest_cmd_received_time_ = nullptr;  // reset;
-  }
-
-  return true;
+  const auto duration = (this->now() - *latest_cmd_received_time_);
+  return duration.seconds() <= control_command_timeout_;
 }
+
 }  // namespace autoware::external_cmd_converter
 
 #include <rclcpp_components/register_node_macro.hpp>
