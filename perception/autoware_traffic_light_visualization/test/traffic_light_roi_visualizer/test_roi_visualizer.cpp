@@ -18,7 +18,7 @@
 
 #include "traffic_light_roi_visualizer/roi_visualizer.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 
 #include <sensor_msgs/msg/image.hpp>
 #include <tier4_perception_msgs/msg/traffic_light_array.hpp>
@@ -84,7 +84,8 @@ constexpr Pixel label_icon_rgb{0, 0, 0};  // the shape icon inside the label box
 
 std::string shape_image_dir()
 {
-  return ament_index_cpp::get_package_share_directory("autoware_traffic_light_visualization") +
+  return autoware_utils_system::get_package_share_path("autoware_traffic_light_visualization")
+           .string() +
          "/images/";
 }
 

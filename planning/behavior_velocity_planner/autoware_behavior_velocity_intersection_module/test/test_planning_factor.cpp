@@ -14,6 +14,7 @@
 
 #include <autoware/behavior_velocity_planner/test_utils.hpp>
 #include <autoware_test_utils/mock_data_parser.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 
 #include <autoware_internal_planning_msgs/msg/planning_factor_array.hpp>
 #include <autoware_planning_msgs/msg/path.hpp>
@@ -30,7 +31,7 @@ namespace autoware::test_utils
 std::string get_absolute_path_to_test_data(
   const std::string & package_name, const std::string & config_filename)
 {
-  const auto dir = ament_index_cpp::get_package_share_directory(package_name);
+  const auto dir = autoware_utils_system::get_package_share_path(package_name).string();
   return dir + "/test_data/" + config_filename;
 }
 

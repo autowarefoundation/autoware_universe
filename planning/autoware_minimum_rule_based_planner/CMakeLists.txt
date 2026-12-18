@@ -30,8 +30,15 @@ target_link_libraries(${PROJECT_NAME}_lib
   minimum_rule_based_planner_parameters
 )
 
-# Suppress deprecated-declarations warning from parameter_traits library
+# Keep warnings from the deprecated Lanelet2 API local to the library.
 target_compile_options(${PROJECT_NAME}_lib PRIVATE -Wno-deprecated-declarations)
+
+# Older generate_parameter_library versions expose a deprecated constant in parameter_traits.
+if(TARGET parameter_traits::parameter_traits)
+  target_include_directories(${PROJECT_NAME}_lib SYSTEM PUBLIC
+    $<TARGET_PROPERTY:parameter_traits::parameter_traits,INTERFACE_INCLUDE_DIRECTORIES>
+  )
+endif()
 
 autoware_agnocast_wrapper_register_node(${PROJECT_NAME}_lib
   PLUGIN "autoware::minimum_rule_based_planner::MinimumRuleBasedPlannerNode"

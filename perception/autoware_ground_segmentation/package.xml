@@ -19,7 +19,6 @@
   <buildtool_depend>ament_cmake_auto</buildtool_depend>
   <buildtool_depend>autoware_cmake</buildtool_depend>
 
-  <depend>ament_index_cpp</depend>
   <depend>autoware_agnocast_wrapper</depend>
   <depend>autoware_pointcloud_preprocessor</depend>
   <depend>autoware_utils</depend>
@@ -40,6 +39,7 @@
 
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>autoware_lint_common</test_depend>
+  <test_depend>autoware_utils_system</test_depend>
 
   <export>
     <build_type>ament_cmake</build_type>

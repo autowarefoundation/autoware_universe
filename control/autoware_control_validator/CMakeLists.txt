@@ -55,12 +55,10 @@ if(BUILD_TESTING AND NOT "$ENV{ENABLE_AGNOCAST}" STREQUAL "1")
   ament_add_gtest(test_autoware_control_validator
     ${TEST_SOURCES}
   )
-  ament_target_dependencies(test_autoware_control_validator
-    ament_index_cpp
-  )
   target_link_libraries(test_autoware_control_validator
     autoware_control_validator_component
     control_validator_parameters
+    ${autoware_utils_system_TARGETS}
   )
 endif()
 

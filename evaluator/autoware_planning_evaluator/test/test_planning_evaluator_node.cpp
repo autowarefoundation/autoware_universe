@@ -12,8 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include "ament_index_cpp/get_package_share_directory.hpp"
 #include "gtest/gtest.h"
+#include "rclcpp/executors/single_threaded_executor.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp/time.hpp"
 #include "tf2_ros/transform_broadcaster.hpp"
@@ -26,6 +26,7 @@
 #include <autoware_trajectory_validator/msg/risk_level.hpp>
 #include <autoware_trajectory_validator/msg/validation_report.hpp>
 #include <autoware_trajectory_validator/msg/validation_report_array.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 
 #include "autoware_perception_msgs/msg/predicted_objects.hpp"
 #include "autoware_planning_msgs/msg/trajectory.hpp"
@@ -66,12 +67,13 @@ protected:
   void SetUp() override
   {
     rclcpp::init(0, nullptr);
+    executor_ = std::make_unique<rclcpp::executors::SingleThreadedExecutor>();
 
     rclcpp::NodeOptions options;
     const auto share_dir =
-      ament_index_cpp::get_package_share_directory("autoware_planning_evaluator");
+      autoware_utils_system::get_package_share_path("autoware_planning_evaluator").string();
     const auto autoware_test_utils_dir =
-      ament_index_cpp::get_package_share_directory("autoware_test_utils");
+      autoware_utils_system::get_package_share_path("autoware_test_utils").string();
     options.arguments(
       {"--ros-args", "-p", "output_metrics:=true", "--params-file",
        share_dir + "/config/planning_evaluator.param.yaml", "--params-file",
@@ -115,7 +117,11 @@ protected:
     publishEgoPose(0.0, 0.0, 0.0, 0.0, 0.0);
   }
 
-  ~EvalTest() override { rclcpp::shutdown(); }
+  ~EvalTest() override
+  {
+    executor_.reset();
+    rclcpp::shutdown();
+  }
 
   void setTargetMetric(planning_diagnostics::Metric metric, const std::string & postfix = "/mean")
   {
@@ -166,25 +172,28 @@ protected:
     return t;
   }
 
+  void spinSome()
+  {
+    executor_->spin_node_some(eval_node->get_node_base_interface());
+    executor_->spin_node_some(dummy_node);
+  }
+
   void publishTrajectory(const Trajectory & traj)
   {
     traj_pub_->publish(traj);
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
+    spinSome();
     rclcpp::sleep_for(std::chrono::milliseconds(100));
   }
   void publishReferenceTrajectory(const Trajectory & traj)
   {
     ref_traj_pub_->publish(traj);
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
+    spinSome();
     rclcpp::sleep_for(std::chrono::milliseconds(100));
   }
   void publishObjects(const Objects & obj)
   {
     objects_pub_->publish(obj);
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
+    spinSome();
     rclcpp::sleep_for(std::chrono::milliseconds(100));
   }
   double publishTrajectoryAndGetMetric(const Trajectory & traj)
@@ -192,8 +201,7 @@ protected:
     metric_updated_ = false;
     traj_pub_->publish(traj);
     while (!metric_updated_) {
-      rclcpp::spin_some(eval_node->get_node_base_interface());
-      rclcpp::spin_some(dummy_node);
+      spinSome();
       rclcpp::sleep_for(std::chrono::milliseconds(100));
     }
     return metric_value_;
@@ -218,8 +226,7 @@ protected:
     modified_goal_pub_->publish(goal);
 
     while (!metric_updated_) {
-      rclcpp::spin_some(eval_node->get_node_base_interface());
-      rclcpp::spin_some(dummy_node);
+      spinSome();
       rclcpp::sleep_for(std::chrono::milliseconds(100));
     }
     return metric_value_;
@@ -245,8 +252,7 @@ protected:
     odom.twist.twist.linear.y = y_vel;
 
     odom_pub_->publish(odom);
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
+    spinSome();
     rclcpp::sleep_for(std::chrono::milliseconds(100));
   }
 
@@ -262,8 +268,7 @@ protected:
       distance, stop_point, PlanningFactor::STOP, SafetyFactorArray({}));
     planning_factor_interface_->publish();
 
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
+    spinSome();
     rclcpp::sleep_for(std::chrono::milliseconds(sleep_time));
   }
 
@@ -276,8 +281,7 @@ protected:
              : TurnIndicatorsReport::DISABLE;
     blinker_pub_->publish(msg);
 
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
+    spinSome();
     rclcpp::sleep_for(std::chrono::milliseconds(sleep_time));
   }
 
@@ -287,8 +291,7 @@ protected:
     msg.stamp = dummy_node->now();
     msg.steering_tire_angle = angle;
     steering_pub_->publish(msg);
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
+    spinSome();
     rclcpp::sleep_for(std::chrono::milliseconds(sleep_time));
   }
 
@@ -298,6 +301,7 @@ protected:
   // Node
   rclcpp::Node::SharedPtr dummy_node;
   EvalNode::SharedPtr eval_node;
+  std::unique_ptr<rclcpp::executors::SingleThreadedExecutor> executor_;
   // Trajectory publishers
   rclcpp::Publisher<Trajectory>::SharedPtr traj_pub_;
   rclcpp::Publisher<Trajectory>::SharedPtr ref_traj_pub_;
@@ -838,8 +842,7 @@ TEST_F(EvalTest, TestStopDecisionDistance)
   publishEgoPose(0.0, 0.0, 0.0, 2.0, 0.0);
   publishStopPlanningFactor(10.0, 10.0, 0.0);
   while (!metric_updated_) {
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
+    spinSome();
     rclcpp::sleep_for(std::chrono::milliseconds(100));
   }
   EXPECT_DOUBLE_EQ(metric_value_, 10.0);
@@ -854,8 +857,7 @@ TEST_F(EvalTest, TestStopDecisionDuration)
   publishEgoPose(0.0, 0.0, 0.0, 2.0, 0.0);
   publishStopPlanningFactor(10.0, 10.0, 0.0, 500);
   while (!metric_updated_) {
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
+    spinSome();
     rclcpp::sleep_for(std::chrono::milliseconds(100));
   }
   EXPECT_NEAR(metric_value_, 0.1, 0.1);
@@ -864,8 +866,7 @@ TEST_F(EvalTest, TestStopDecisionDuration)
   publishStopPlanningFactor(100.0, 100.0, 0.0, 500);
   publishStopPlanningFactor(100.0, 100.0, 0.0);
   while (!metric_updated_) {
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
+    spinSome();
     rclcpp::sleep_for(std::chrono::milliseconds(100));
   }
   EXPECT_NEAR(metric_value_, 0.5, 0.1);
@@ -883,8 +884,7 @@ TEST_F(EvalTest, TestStopDecisionChange)
   publishStopPlanningFactor(5.0, 5.0, 0.0, 1000);
   publishStopPlanningFactor(5.0, 5.0, 0.0);
   while (!metric_updated_) {
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
+    spinSome();
     rclcpp::sleep_for(std::chrono::milliseconds(100));
   }
   EXPECT_NEAR(metric_value_, 1.0, 0.1);
@@ -899,8 +899,7 @@ TEST_F(EvalTest, TestAbnormalStopDecisionDistance)
   publishEgoPose(0.0, 0.0, 0.0, 10.0, 0.0);
   publishStopPlanningFactor(5.0, 5.0, 0.0);
   while (!metric_updated_) {
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
+    spinSome();
     rclcpp::sleep_for(std::chrono::milliseconds(100));
   }
   EXPECT_DOUBLE_EQ(metric_value_, 5.0);
@@ -915,8 +914,7 @@ TEST_F(EvalTest, TestAbnormalStopDecisionDuration)
   publishEgoPose(0.0, 0.0, 0.0, 10.0, 0.0);
   publishStopPlanningFactor(15.0, 15.0, 0.0, 500);
   while (!metric_updated_) {
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
+    spinSome();
     rclcpp::sleep_for(std::chrono::milliseconds(100));
   }
   EXPECT_NEAR(metric_value_, 0.1, 0.1);
@@ -925,8 +923,7 @@ TEST_F(EvalTest, TestAbnormalStopDecisionDuration)
   publishStopPlanningFactor(5.0, 5.0, 0.0, 1000);
   publishStopPlanningFactor(5.0, 5.0, 0.0);
   while (!metric_updated_) {
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
+    spinSome();
     rclcpp::sleep_for(std::chrono::milliseconds(100));
   }
   EXPECT_NEAR(metric_value_, 1.0, 0.1);
@@ -942,8 +939,7 @@ TEST_F(EvalTest, TestBlinkerChangeCount)
   publishTurnIndicatorsReport(true, true);    // keep left blinker
   publishTurnIndicatorsReport(false, false);  // no blinker
   while (!metric_updated_) {
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
+    spinSome();
     rclcpp::sleep_for(std::chrono::milliseconds(100));
   }
   EXPECT_DOUBLE_EQ(metric_value_, 1.0);
@@ -958,8 +954,7 @@ TEST_F(EvalTest, TestBlinkerChangeCount)
   publishTurnIndicatorsReport(true, false);   // right blinker
   publishTurnIndicatorsReport(false, false);  // no blinker
   while (!metric_updated_) {
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
+    spinSome();
     rclcpp::sleep_for(std::chrono::milliseconds(100));
   }
   EXPECT_DOUBLE_EQ(metric_value_, 5.0);
@@ -977,8 +972,7 @@ TEST_F(EvalTest, TestBlinkerChangeCountTimeOut)
   rclcpp::sleep_for(std::chrono::milliseconds(10000));  // wait for 10 seconds to time out
   publishTurnIndicatorsReport(false, false);            // no blinker
   while (!metric_updated_) {
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
+    spinSome();
     rclcpp::sleep_for(std::chrono::milliseconds(100));
   }
   EXPECT_DOUBLE_EQ(metric_value_, 0.0);
@@ -998,8 +992,7 @@ TEST_F(EvalTest, TestSteeringChangeCount)
   publishSteeringAngle(0.0, 100);   // steer_rate around 0
 
   while (!metric_updated_) {
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
+    spinSome();
     rclcpp::sleep_for(std::chrono::milliseconds(100));
   }
   EXPECT_DOUBLE_EQ(metric_value_, 2.0);
@@ -1020,8 +1013,7 @@ TEST_F(EvalTest, TestSteeringChangeCountTimeOut)
   publishSteeringAngle(0.05, 100);                      // steer_rate around 0
 
   while (!metric_updated_) {
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
+    spinSome();
     rclcpp::sleep_for(std::chrono::milliseconds(100));
   }
   EXPECT_DOUBLE_EQ(metric_value_, 1.0);
@@ -1060,8 +1052,7 @@ TEST_F(EvalTest, TestTrajectoryValidationNoReaggregationWithoutNewMessage)
 
   // Spin across multiple timer cycles (timer period is 100ms) without publishing new reports
   for (int i = 0; i < 5; ++i) {
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
+    spinSome();
     rclcpp::sleep_for(std::chrono::milliseconds(110));
   }
 
@@ -1120,8 +1111,7 @@ TEST_F(EvalTest, TestTrajectoryValidationSafeToErrorToSafe)
 
     const size_t prev_size = observed_states.size();
     for (int i = 0; i < 10 && observed_states.size() == prev_size; ++i) {
-      rclcpp::spin_some(eval_node->get_node_base_interface());
-      rclcpp::spin_some(dummy_node);
+      spinSome();
       rclcpp::sleep_for(std::chrono::milliseconds(50));
     }
   };

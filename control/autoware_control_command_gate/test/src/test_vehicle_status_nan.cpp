@@ -14,6 +14,8 @@
 
 #include "command/filter.hpp"
 
+#include <rclcpp/executors/single_threaded_executor.hpp>
+
 #include <gtest/gtest.h>
 
 #include <chrono>
@@ -147,10 +149,11 @@ protected:
 
 TEST_P(VehicleStatusNanTest, OutputIsFinite)
 {
+  rclcpp::executors::SingleThreadedExecutor executor;
   const auto & c = GetParam();
   for (int i = 0; i < 10; ++i) {
     publish_status(c);
-    rclcpp::spin_some(node_);
+    executor.spin_node_some(node_);
     filter_->on_control(create_command());
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
   }
@@ -184,12 +187,3 @@ INSTANTIATE_TEST_SUITE_P(
   [](const ::testing::TestParamInfo<TestCase> & info) { return info.param.name; });
 
 }  // namespace autoware::control_command_gate
-
-int main(int argc, char ** argv)
-{
-  ::testing::InitGoogleTest(&argc, argv);
-  rclcpp::init(argc, argv);
-  const auto result = RUN_ALL_TESTS();
-  rclcpp::shutdown();
-  return result;
-}
