@@ -187,12 +187,3 @@ INSTANTIATE_TEST_SUITE_P(
   [](const ::testing::TestParamInfo<TestCase> & info) { return info.param.name; });
 
 }  // namespace autoware::control_command_gate
-
-int main(int argc, char ** argv)
-{
-  ::testing::InitGoogleTest(&argc, argv);
-  rclcpp::init(argc, argv);
-  const auto result = RUN_ALL_TESTS();
-  rclcpp::shutdown();
-  return result;
-}
