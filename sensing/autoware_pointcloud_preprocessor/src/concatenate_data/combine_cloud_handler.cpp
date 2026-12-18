@@ -105,18 +105,15 @@ void CombineCloudHandler<sensor_msgs::msg::PointCloud2>::convert_to_output_cloud
 }
 
 void CombineCloudHandler<sensor_msgs::msg::PointCloud2>::transform_pointcloud(
-  const Eigen::Matrix4f & transform, const sensor_msgs::msg::PointCloud2 & in,
-  sensor_msgs::msg::PointCloud2 & out)
+  const Eigen::Matrix4f & transform, sensor_msgs::msg::PointCloud2 & cloud)
 {
   // Same as pcl_ros::transformPointCloud: a point with a non-finite coordinate is left unchanged
   // instead of having the NaN/Inf spread to its other coordinates by the matrix product.
-  out = in;
+  if (cloud.data.empty()) return;
 
-  if (out.data.empty()) return;
-
-  sensor_msgs::PointCloud2Iterator<float> it_x(out, "x");
-  sensor_msgs::PointCloud2Iterator<float> it_y(out, "y");
-  sensor_msgs::PointCloud2Iterator<float> it_z(out, "z");
+  sensor_msgs::PointCloud2Iterator<float> it_x(cloud, "x");
+  sensor_msgs::PointCloud2Iterator<float> it_y(cloud, "y");
+  sensor_msgs::PointCloud2Iterator<float> it_z(cloud, "z");
   for (; it_x != it_x.end(); ++it_x, ++it_y, ++it_z) {
     if (!std::isfinite(*it_x) || !std::isfinite(*it_y) || !std::isfinite(*it_z)) continue;
 
@@ -137,14 +134,13 @@ void CombineCloudHandler<sensor_msgs::msg::PointCloud2>::append_pointcloud(
 }
 
 void CombineCloudHandler<sensor_msgs::msg::PointCloud2>::correct_pointcloud_motion(
-  const std::unique_ptr<sensor_msgs::msg::PointCloud2> & transformed_cloud_ptr,
+  sensor_msgs::msg::PointCloud2 & cloud,
   const std::vector<builtin_interfaces::msg::Time> & pc_stamps,
   std::unordered_map<builtin_interfaces::msg::Time, Eigen::Matrix4f, TimeHash> & transform_memo,
-  std::unique_ptr<sensor_msgs::msg::PointCloud2> & transformed_delay_compensated_cloud_ptr,
   MotionCompensationStatus * status)
 {
   Eigen::Matrix4f adjust_to_old_data_transform = Eigen::Matrix4f::Identity();
-  builtin_interfaces::msg::Time current_cloud_stamp = transformed_cloud_ptr->header.stamp;
+  builtin_interfaces::msg::Time current_cloud_stamp = cloud.header.stamp;
   for (const auto & stamp : pc_stamps) {
     if (!is_earlier(stamp, current_cloud_stamp)) continue;
 
@@ -159,8 +155,7 @@ void CombineCloudHandler<sensor_msgs::msg::PointCloud2>::correct_pointcloud_moti
     adjust_to_old_data_transform = new_to_old_transform * adjust_to_old_data_transform;
     current_cloud_stamp = stamp;
   }
-  transform_pointcloud(
-    adjust_to_old_data_transform, *transformed_cloud_ptr, *transformed_delay_compensated_cloud_ptr);
+  transform_pointcloud(adjust_to_old_data_transform, cloud);
 }
 
 std::vector<builtin_interfaces::msg::Time>
@@ -259,19 +254,14 @@ void CombineCloudHandler<sensor_msgs::msg::PointCloud2>::store_synchronized_clou
       std::unordered_map<std::string, sensor_msgs::msg::PointCloud2::UniquePtr>();
   }
 
-  // convert to original sensor frame if necessary
-  const bool need_transform_to_sensor_frame = (input_frame_id != output_frame_);
-  if (keep_input_frame_in_synchronized_pointcloud_ && need_transform_to_sensor_frame) {
-    auto cloud_in_sensor_frame = std::make_unique<sensor_msgs::msg::PointCloud2>();
-    transform_pointcloud(sensor_to_output.inverse(), *compensated_cloud, *cloud_in_sensor_frame);
-    cloud_in_sensor_frame->header.stamp = oldest_stamp;
-    cloud_in_sensor_frame->header.frame_id = input_frame_id;
-    (*result.topic_to_transformed_cloud_map)[topic] = std::move(cloud_in_sensor_frame);
-  } else {
-    compensated_cloud->header.stamp = oldest_stamp;
-    compensated_cloud->header.frame_id = output_frame_;
-    (*result.topic_to_transformed_cloud_map)[topic] = std::move(compensated_cloud);
+  const bool restore_sensor_frame =
+    keep_input_frame_in_synchronized_pointcloud_ && input_frame_id != output_frame_;
+  if (restore_sensor_frame) {
+    transform_pointcloud(sensor_to_output.inverse(), *compensated_cloud);
   }
+  compensated_cloud->header.stamp = oldest_stamp;
+  compensated_cloud->header.frame_id = restore_sensor_frame ? input_frame_id : output_frame_;
+  (*result.topic_to_transformed_cloud_map)[topic] = std::move(compensated_cloud);
 }
 
 void CombineCloudHandler<sensor_msgs::msg::PointCloud2>::process_input_cloud(
@@ -297,26 +287,17 @@ void CombineCloudHandler<sensor_msgs::msg::PointCloud2>::process_input_cloud(
     return;
   }
 
-  auto transformed_cloud_ptr = std::make_unique<sensor_msgs::msg::PointCloud2>();
-  transform_pointcloud(*sensor_to_output, *converted_cloud, *transformed_cloud_ptr);
-  transformed_cloud_ptr->header.frame_id = output_frame_;
+  // Conversion creates a private cloud. The shared sensor input can still have other readers.
+  transform_pointcloud(*sensor_to_output, *converted_cloud);
+  converted_cloud->header.frame_id = output_frame_;
 
-  // compensate pointcloud
-  std::unique_ptr<sensor_msgs::msg::PointCloud2> transformed_delay_compensated_cloud_ptr;
   if (is_motion_compensated_) {
-    transformed_delay_compensated_cloud_ptr = std::make_unique<sensor_msgs::msg::PointCloud2>();
     correct_pointcloud_motion(
-      transformed_cloud_ptr, pc_stamps, transform_memo, transformed_delay_compensated_cloud_ptr,
-      &result.motion_compensation_status);
-  } else {
-    transformed_delay_compensated_cloud_ptr = std::move(transformed_cloud_ptr);
+      *converted_cloud, pc_stamps, transform_memo, &result.motion_compensation_status);
   }
 
-  if (
-    transformed_delay_compensated_cloud_ptr->width *
-      transformed_delay_compensated_cloud_ptr->height >
-    0) {
-    append_pointcloud(*transformed_delay_compensated_cloud_ptr, *result.concatenate_cloud_ptr);
+  if (converted_cloud->width * converted_cloud->height > 0) {
+    append_pointcloud(*converted_cloud, *result.concatenate_cloud_ptr);
     // Fold this source cloud's density into the running output density (uses the original cloud's
     // is_dense, which the output conversion does not carry over).
     result.concatenate_cloud_ptr->is_dense =
@@ -325,13 +306,13 @@ void CombineCloudHandler<sensor_msgs::msg::PointCloud2>::process_input_cloud(
 
   // update concatenation info
   concatenation_info_manager_.update_source_from_point_cloud(
-    *transformed_delay_compensated_cloud_ptr, topic,
-    autoware_sensing_msgs::msg::SourcePointCloudInfo::STATUS_OK, *result.concatenation_info_ptr);
+    *converted_cloud, topic, autoware_sensing_msgs::msg::SourcePointCloudInfo::STATUS_OK,
+    *result.concatenation_info_ptr);
 
   if (publish_synchronized_pointcloud_) {
     store_synchronized_cloud(
-      topic, cloud->header.frame_id, *sensor_to_output, oldest_stamp,
-      std::move(transformed_delay_compensated_cloud_ptr), result);
+      topic, cloud->header.frame_id, *sensor_to_output, oldest_stamp, std::move(converted_cloud),
+      result);
   }
 }
 

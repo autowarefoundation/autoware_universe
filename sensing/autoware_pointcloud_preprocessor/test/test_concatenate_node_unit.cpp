@@ -372,6 +372,54 @@ TEST_F(ConcatenateCloudTest, TestConcatenateClouds)
   EXPECT_FLOAT_EQ(right_timestamp.seconds(), topic_to_original_stamp_map["lidar_right"]);
 }
 
+TEST_F(ConcatenateCloudTest, AppliesMotionInOutputFrameWithoutChangingSensorInput)
+{
+  using Cloud = sensor_msgs::msg::PointCloud2;
+  const rclcpp::Time oldest(10, 100'000'000, RCL_ROS_TIME);
+  const rclcpp::Time newer(10, 150'000'000, RCL_ROS_TIME);
+  const double half_sqrt_two = std::sqrt(0.5);
+  ASSERT_TRUE(combine_cloud_handler_->set_transform(generate_transform_msg(
+    "base_link", "rotated", 1.0, 2.0, 3.0, 0.0, 0.0, half_sqrt_two, half_sqrt_two)));
+
+  auto twist = std::make_shared<geometry_msgs::msg::TwistWithCovarianceStamped>();
+  twist->header.stamp = newer;
+  twist->twist.twist.linear.x = 2.0;
+  combine_cloud_handler_->process_twist(twist);
+
+  auto sensor = std::make_shared<Cloud>(generate_pointcloud_msg(true, true, "rotated", newer));
+  sensor_msgs::PointCloud2Iterator<std::uint8_t> intensity(*sensor, "intensity");
+  *intensity = 42;
+  const auto original = *sensor;
+  std::unordered_map<std::string, Cloud::ConstSharedPtr> inputs{
+    {"lidar_top", std::make_shared<Cloud>(generate_pointcloud_msg(true, false, "", oldest))},
+    {"lidar_left", sensor}};
+
+  const auto result = combine_cloud_handler_->combine_pointclouds(inputs, nullptr);
+  EXPECT_EQ(*sensor, original);
+  ASSERT_NE(result.concatenate_cloud_ptr, nullptr);
+  const auto & output = *result.concatenate_cloud_ptr;
+  ASSERT_EQ(output.width, 2 * number_of_points);
+
+  // Locate the marked point independently of the order in which the two clouds were appended.
+  sensor_msgs::PointCloud2ConstIterator<std::uint8_t> marker(output, "intensity");
+  sensor_msgs::PointCloud2ConstIterator<float> x(output, "x"), y(output, "y"), z(output, "z");
+  for (; marker != marker.end() && *marker != 42; ++marker, ++x, ++y, ++z) {
+  }
+  ASSERT_TRUE(marker != marker.end());
+  // A quarter turn and translation take (10, 0, 0) to (1, 12, 3). Motion adds 0.1 m in base X.
+  EXPECT_NEAR(*x, 1.1, standard_tolerance);
+  EXPECT_NEAR(*y, 12.0, standard_tolerance);
+  EXPECT_NEAR(*z, 3.0, standard_tolerance);
+
+  ASSERT_TRUE(result.topic_to_transformed_cloud_map.has_value());
+  const auto & synced = *result.topic_to_transformed_cloud_map->at("lidar_left");
+  EXPECT_EQ(synced.header.frame_id, "rotated");
+  EXPECT_EQ(rclcpp::Time(synced.header.stamp), oldest);
+  ASSERT_EQ(synced.width, number_of_points);
+  EXPECT_NEAR(*sensor_msgs::PointCloud2ConstIterator<float>(synced, "x"), 10.0, standard_tolerance);
+  EXPECT_NEAR(*sensor_msgs::PointCloud2ConstIterator<float>(synced, "y"), -0.1, standard_tolerance);
+}
+
 TEST_F(ConcatenateCloudTest, TestConcatenateCloudsLeavesNonFinitePointsUnchanged)
 {
   // Like pcl_ros::transformPointCloud, a point with a non-finite coordinate must pass through every
