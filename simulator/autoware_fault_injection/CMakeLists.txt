@@ -45,6 +45,11 @@ if(BUILD_TESTING)
   )
 endif()
 
+install(PROGRAMS
+  scripts/fault_injector.py
+  DESTINATION lib/${PROJECT_NAME}
+)
+
 ament_auto_package(
   INSTALL_TO_SHARE
     config
