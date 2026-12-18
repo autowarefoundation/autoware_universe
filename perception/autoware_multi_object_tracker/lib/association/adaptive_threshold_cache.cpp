@@ -15,6 +15,7 @@
 #include "autoware/multi_object_tracker/association/adaptive_threshold_cache.hpp"
 
 #include <algorithm>
+#include <cmath>
 
 namespace autoware::multi_object_tracker
 {
@@ -35,8 +36,9 @@ void AdaptiveThresholdCache::initializeDistanceInfluenceTable()
 
   distance_influence_table_.resize(DISTANCE_BIN_NUM);
   for (size_t i = 0; i < DISTANCE_BIN_NUM; ++i) {
-    double distance = static_cast<double>(i) * DISTANCE_BIN;
-    distance_influence_table_[i] = K0 * distance * distance + K1 * distance + OFFSET;
+    const double distance_sq = static_cast<double>(i) * DISTANCE_SQ_BIN;
+    const double distance = std::sqrt(distance_sq);
+    distance_influence_table_[i] = K0 * distance_sq + K1 * distance + OFFSET;
   }
 }
 
