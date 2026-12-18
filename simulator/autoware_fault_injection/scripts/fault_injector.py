@@ -79,107 +79,153 @@ def load_event_names(path):
 
     with open(path) as f:
         data = yaml.safe_load(f)
-    for value in data.values():
-        if isinstance(value, dict) and "ros__parameters" in value:
-            return set(value["ros__parameters"].get("event_diag_list", {}).keys())
-    return set()
+    params = [
+        v["ros__parameters"]
+        for v in data.values()
+        if isinstance(v, dict) and "ros__parameters" in v
+    ]
+    return set(params[0].get("event_diag_list", {})) if params else set()
 
 
 def parse_events(tokens):
     """Parse "EVENT LEVEL [EVENT LEVEL ...]" into a list of (name, level)."""
     if not tokens or len(tokens) % 2:
         raise ValueError("usage: EVENT LEVEL [EVENT LEVEL ...]")
-    events = []
-    for name, level in zip(tokens[0::2], tokens[1::2]):
-        if level not in LEVELS:
-            raise ValueError(f"level must be 0 (OK) to 3 (STALE): {level}")
-        events.append((name, int(level)))
-    return events
+    invalid = [level for level in tokens[1::2] if level not in LEVELS]
+    if invalid:
+        raise ValueError(f"level must be 0 (OK) to 3 (STALE): {' '.join(invalid)}")
+    return [(name, int(level)) for name, level in zip(tokens[0::2], tokens[1::2])]
 
 
-def serve(config):
-    import rclpy
-    from rclpy.qos import DurabilityPolicy
-    from rclpy.qos import HistoryPolicy
-    from rclpy.qos import QoSProfile
-    from rclpy.qos import ReliabilityPolicy
-    from tier4_simulation_msgs.msg import FaultInjectionEvent
-    from tier4_simulation_msgs.msg import SimulationEvents
+def is_server_alive(path):
+    try:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
+            client.connect(path)
+        return True
+    except OSError:
+        return False
 
-    known = load_event_names(config) if config else None
 
-    rclpy.init()
-    node = rclpy.create_node("fault_injector")
-    # Same QoS as the subscription of the fault injection node (reliable, volatile, keep last 10).
-    qos = QoSProfile(
-        history=HistoryPolicy.KEEP_LAST,
-        depth=10,
-        reliability=ReliabilityPolicy.RELIABLE,
-        durability=DurabilityPolicy.VOLATILE,
-    )
-    pub = node.create_publisher(SimulationEvents, topic(), qos)
-    threading.Thread(target=rclpy.spin, args=(node,), daemon=True).start()
-
-    path = sock_path()
+def bind_socket(path):
+    """Listen on the Unix socket, removing the socket of a server that died."""
+    if os.path.exists(path) and is_server_alive(path):
+        raise RuntimeError(f"already running: {path}")
     if os.path.exists(path):
-        try:
-            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as client:
-                client.connect(path)
-            print(f"already running: {path}", file=sys.stderr)
-            return 1
-        except OSError:
-            os.unlink(path)  # The socket of a server that died.
+        os.unlink(path)
     server = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
     server.bind(path)
     os.chmod(path, 0o600)
     server.listen(8)
-    event_list = f"{len(known)} events in {config}" if known is not None else "not checked"
-    print(
-        f"[{time.strftime('%T')}] started: domain {domain()}, topic {topic()}, "
-        f"socket {path}, event names {event_list}",
-        flush=True,
-    )
+    return server
 
-    try:
-        while True:
-            conn, _ = server.accept()
-            with conn:
-                request = conn.recv(65536).decode().split()
-                if not request:
-                    continue
-                if request[0] == "ping":
-                    reply = f"OK subscribers {pub.get_subscription_count()}"
-                elif request[0] == "stop":
-                    conn.sendall(b"OK stop\n")
-                    break
-                else:
-                    try:
-                        events = parse_events(request)
-                        unknown = [n for n, _ in events if known is not None and n not in known]
-                        if unknown:
-                            raise ValueError(f"not in event_diag_list: {' '.join(unknown)}")
-                        if pub.get_subscription_count() == 0:
-                            raise ValueError(f"no subscriber of {topic()}")
-                        msg = SimulationEvents()
-                        msg.stamp = node.get_clock().now().to_msg()
-                        msg.fault_injection_events = [
-                            FaultInjectionEvent(name=n, level=lv) for n, lv in events
-                        ]
-                        pub.publish(msg)
-                        reply = "OK " + " ".join(f"{n}={lv}" for n, lv in events)
-                    except ValueError as e:
-                        reply = f"NG {e}"
-                if request[0] != "ping":
-                    print(f"[{time.strftime('%T')}] {' '.join(request)} -> {reply}", flush=True)
-                conn.sendall((reply + "\n").encode())
-    except KeyboardInterrupt:
-        pass
-    finally:
-        server.close()
-        if os.path.exists(path):
-            os.unlink(path)
+
+class Server:
+    """Publish the events that clients send over the Unix socket."""
+
+    def __init__(self, config):
+        import rclpy
+        from rclpy.qos import DurabilityPolicy
+        from rclpy.qos import HistoryPolicy
+        from rclpy.qos import QoSProfile
+        from rclpy.qos import ReliabilityPolicy
+        from tier4_simulation_msgs.msg import FaultInjectionEvent
+        from tier4_simulation_msgs.msg import SimulationEvents
+
+        self.event_type = FaultInjectionEvent
+        self.message_type = SimulationEvents
+        self.known = load_event_names(config) if config else None
+        self.path = sock_path()
+        self.server = bind_socket(self.path)
+        self.running = True
+
+        rclpy.init()
+        self.node = rclpy.create_node("fault_injector")
+        # Same QoS as the subscription of the fault injection node (reliable, volatile, keep last 10).
+        qos = QoSProfile(
+            history=HistoryPolicy.KEEP_LAST,
+            depth=10,
+            reliability=ReliabilityPolicy.RELIABLE,
+            durability=DurabilityPolicy.VOLATILE,
+        )
+        self.pub = self.node.create_publisher(SimulationEvents, topic(), qos)
+        threading.Thread(target=rclpy.spin, args=(self.node,), daemon=True).start()
+
+        event_list = f"{len(self.known)} events in {config}" if config else "not checked"
+        self.log(
+            f"started: domain {domain()}, topic {topic()}, socket {self.path}, "
+            f"event names {event_list}"
+        )
+
+    @staticmethod
+    def log(text):
+        print(f"[{time.strftime('%T')}] {text}", flush=True)
+
+    def ping(self, _tokens):
+        return f"OK subscribers {self.pub.get_subscription_count()}"
+
+    def stop(self, _tokens):
+        self.running = False
+        return "OK stop"
+
+    def check_events(self, events):
+        unknown = [name for name, _ in events if self.known is not None and name not in self.known]
+        if unknown:
+            raise ValueError(f"not in event_diag_list: {' '.join(unknown)}")
+        if self.pub.get_subscription_count() == 0:
+            raise ValueError(f"no subscriber of {topic()}")
+
+    def inject(self, tokens):
+        events = parse_events(tokens)
+        self.check_events(events)
+        msg = self.message_type()
+        msg.stamp = self.node.get_clock().now().to_msg()
+        msg.fault_injection_events = [self.event_type(name=n, level=lv) for n, lv in events]
+        self.pub.publish(msg)
+        return "OK " + " ".join(f"{n}={lv}" for n, lv in events)
+
+    def reply_to(self, tokens):
+        handler = {"ping": self.ping, "stop": self.stop}.get(tokens[0], self.inject)
+        try:
+            return handler(tokens)
+        except ValueError as e:
+            return f"NG {e}"
+
+    def serve_one(self, conn):
+        with conn:
+            tokens = conn.recv(65536).decode().split()
+            if not tokens:
+                return
+            reply = self.reply_to(tokens)
+            if tokens[0] != "ping":
+                self.log(f"{' '.join(tokens)} -> {reply}")
+            conn.sendall((reply + "\n").encode())
+
+    def run(self):
+        try:
+            while self.running:
+                conn, _ = self.server.accept()
+                self.serve_one(conn)
+        except KeyboardInterrupt:
+            pass
+        finally:
+            self.close()
+
+    def close(self):
+        self.server.close()
+        if os.path.exists(self.path):
+            os.unlink(self.path)
         # The spin thread keeps the process alive after rclpy shuts down, so exit right away.
         os._exit(0)
+
+
+def serve(config):
+    try:
+        server = Server(config)
+    except RuntimeError as e:
+        print(e, file=sys.stderr)
+        return 1
+    server.run()
+    return 0
 
 
 def request(text):
@@ -196,72 +242,90 @@ def request(text):
         return "NG server does not respond"
 
 
+def spawn_server(config):
+    """Start the server in the background. Return an error message, or None on success."""
+    if "AMENT_PREFIX_PATH" not in os.environ:
+        return "NG source the setup.bash of your workspace first"
+    command = [sys.executable, os.path.abspath(__file__), "serve"]
+    command += ["--config", config] if config else []
+    with open(log_path(), "a") as log:
+        subprocess.Popen(
+            command, stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True
+        )
+    return None
+
+
+def has_subscriber(reply):
+    return reply.startswith("OK") and not reply.endswith(" 0")
+
+
+def wait_for_subscriber(wait_sec):
+    """Wait until the server sees a subscriber, and return its last reply to ping."""
+    end = time.time() + wait_sec
+    reply = request("ping")
+    while not has_subscriber(reply) and time.time() < end:
+        time.sleep(0.1)
+        reply = request("ping")
+    if reply.startswith("NG"):
+        return f"NG failed to start (see {log_path()})"
+    return reply  # When it has no subscriber yet, the reply says so.
+
+
 def start(config, wait_sec=5.0):
     """Start the server in the background unless it runs, and wait until it has a subscriber."""
-    reply = request("ping")
-    if reply.startswith(NOT_RUNNING):
-        if "AMENT_PREFIX_PATH" not in os.environ:
-            return "NG source the setup.bash of your workspace first"
-        command = [sys.executable, os.path.abspath(__file__), "serve"]
-        if config:
-            command += ["--config", config]
-        with open(log_path(), "a") as log:
-            subprocess.Popen(
-                command,
-                stdin=subprocess.DEVNULL,
-                stdout=log,
-                stderr=log,
-                start_new_session=True,
-            )
-    end = time.time() + wait_sec
-    while True:
-        reply = request("ping")
-        if reply.startswith("OK") and not reply.endswith(" 0"):
-            return reply
-        if time.time() > end:
-            if reply.startswith("NG"):
-                return f"NG failed to start (see {log_path()})"
-            return reply  # Running, but no subscriber yet.
-        time.sleep(0.1)
+    if request("ping").startswith(NOT_RUNNING):
+        error = spawn_server(config)
+        if error:
+            return error
+    return wait_for_subscriber(wait_sec)
 
 
-def main():
+def send(args):
+    """Send events, starting the server first if it does not run."""
+    try:
+        parse_events(args.tokens)
+    except ValueError as e:
+        return f"NG {e}"
+    text = " ".join(args.tokens)
+    reply = request(text)
+    if not reply.startswith(NOT_RUNNING):
+        return reply
+    started = start(args.config)
+    if started.startswith("NG"):
+        return started
+    print(f"fault_injector: {started}", file=sys.stderr)
+    return request(text)
+
+
+COMMANDS = {
+    "send": send,
+    "start": lambda args: start(args.config),
+    "ping": lambda args: request("ping"),
+    "stop": lambda args: request("stop"),
+}
+
+
+def build_parser():
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     sub = parser.add_subparsers(dest="cmd", required=True)
-    config_help = "parameter file of the fault injection node, to check event names"
-    for name in ("serve", "start"):
-        sub.add_parser(name).add_argument(
-            "--config", default=os.environ.get("FAULT_INJECTOR_CONFIG"), help=config_help
+    commands = {name: sub.add_parser(name) for name in ("serve", "start", "send", "ping", "stop")}
+    commands["send"].add_argument("tokens", nargs="+", metavar="EVENT LEVEL")
+    for name in ("serve", "start", "send"):
+        commands[name].add_argument(
+            "--config",
+            default=os.environ.get("FAULT_INJECTOR_CONFIG"),
+            help="parameter file of the fault injection node, to check event names",
         )
-    send = sub.add_parser("send")
-    send.add_argument("tokens", nargs="+", metavar="EVENT LEVEL")
-    send.add_argument("--config", default=os.environ.get("FAULT_INJECTOR_CONFIG"), help=config_help)
-    sub.add_parser("ping")
-    sub.add_parser("stop")
-    args = parser.parse_args()
+    return parser
 
+
+def main():
+    args = build_parser().parse_args()
     if args.cmd == "serve":
         return serve(args.config)
-    if args.cmd == "send":
-        try:
-            parse_events(args.tokens)
-        except ValueError as e:
-            print(f"NG {e}")
-            return 2
-        reply = request(" ".join(args.tokens))
-        if reply.startswith(NOT_RUNNING):
-            started = start(args.config)
-            if started.startswith("NG"):
-                print(started)
-                return 1
-            print(f"fault_injector: {started}", file=sys.stderr)
-            reply = request(" ".join(args.tokens))
-    elif args.cmd == "start":
-        reply = start(args.config)
-    else:
-        reply = request(args.cmd)
+    reply = COMMANDS[args.cmd](args)
     print(reply)
     return 0 if reply.startswith("OK") else 1
 
