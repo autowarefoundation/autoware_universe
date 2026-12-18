@@ -8,7 +8,6 @@ package:
   provider: autoware
 
 launch:
-  package: autoware_image_projection_based_fusion
   plugin: autoware::image_projection_based_fusion::PointPaintingFusionNode
   executable: pointpainting_fusion_node
   node_output: screen

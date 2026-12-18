@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 # node information
 name: TrajectoryOptimizer.node
 package:
@@ -19,9 +19,11 @@ publishers:
   - name: processing_time_detail
     message_type: autoware_internal_debug_msgs/msg/ProcessingTimeTree
     remap_target: ~/debug/processing_time_detail_ms
+    debug: true
   - name: processing_time
     message_type: autoware_internal_debug_msgs/msg/Float64Stamped
     remap_target: ~/debug/processing_time_ms
+    debug: true
 # parameters
 param_files:
   - name: trajectory_optimizer_param

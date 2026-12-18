@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 # node information
 name: SphericCollisionDetector.node
 package:
@@ -31,9 +31,11 @@ publishers:
   - name: marker_array
     message_type: visualization_msgs/msg/MarkerArray
     remap_target: debug/marker/marker_array
+    debug: true
   - name: processing_time_ms
     message_type: diagnostic_msgs/msg/DiagnosticStatus
     remap_target: ~/debug/processing_time_ms
+    debug: true
 # parameters
 param_files:
   - name: spheric_collision_detector_param

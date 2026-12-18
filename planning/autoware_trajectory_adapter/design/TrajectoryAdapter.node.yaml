@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 # node information
 name: TrajectoryAdapter.node
 package:
@@ -17,6 +17,7 @@ publishers:
   - name: processing_time_detail
     message_type: autoware_internal_debug_msgs/msg/ProcessingTimeTree
     remap_target: ~/debug/processing_time_detail_ms/trajectory_adapter
+    debug: true
 # parameters
 param_files: []
 param_values: []

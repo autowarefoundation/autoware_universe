@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 
 # node information
 name: ControlEvaluator.node
@@ -11,6 +11,8 @@ launch:
   plugin: control_diagnostics::ControlEvaluatorNode
   executable: control_evaluator
   node_output: screen
+
+debug: true
 
 # interfaces
 subscribers:

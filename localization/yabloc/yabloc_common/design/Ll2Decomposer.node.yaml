@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 # node information
 name: Ll2Decomposer.node
 package:
@@ -21,6 +21,7 @@ publishers:
   - name: sign_board_marker
     message_type: visualization_msgs/msg/MarkerArray
     remap_target: ~/debug/sign_board_marker
+    debug: true
 # parameters
 param_files:
   - name: ll2_decomposer_param

@@ -40,6 +40,6 @@ param_values: []
 processes:
   - name: publish
     trigger_conditions:
-      - on_timer: true
+      - periodic: 10.0 # Hz
     outcomes:
       - to_output: state_array

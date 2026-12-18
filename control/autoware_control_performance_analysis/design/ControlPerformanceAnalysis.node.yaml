@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 # node information
 name: ControlPerformanceAnalysis.node
 package:
@@ -7,6 +7,7 @@ package:
 launch:
   plugin: autoware::control_performance_analysis::ControlPerformanceAnalysisNode
   executable: autoware_control_performance_analysis_node
+debug: true
 # interfaces
 subscribers:
   - name: reference_trajectory
