@@ -17,6 +17,8 @@
 #include "autoware/point_types/types.hpp"
 #include "autoware/pointcloud_preprocessor/outlier_filter/dual_return_outlier_filter_utils.hpp"
 
+#include <autoware_utils_image_transport/image_transport.hpp>
+
 #include <std_msgs/msg/header.hpp>
 
 #include <pcl/kdtree/kdtree_flann.h>
@@ -160,8 +162,8 @@ DualReturnOutlierFilterComponent::DualReturnOutlierFilterComponent(
     &DualReturnOutlierFilterComponent::onVisibilityChecker);
   updater_.setPeriod(0.1);
 
-  image_pub_ =
-    image_transport::create_publisher(this, "dual_return_outlier_filter/debug/frequency_image");
+  image_pub_ = autoware_utils_image_transport::create_publisher(
+    *this, "dual_return_outlier_filter/debug/frequency_image");
   visibility_pub_ = create_publisher<autoware_internal_debug_msgs::msg::Float32Stamped>(
     "dual_return_outlier_filter/debug/visibility", rclcpp::SensorDataQoS());
   {

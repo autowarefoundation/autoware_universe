@@ -15,6 +15,8 @@
 
   <buildtool_export_depend>tensorrt_cmake_module</buildtool_export_depend>
 
+  <build_depend>autoware_utils_image_transport</build_depend>
+
   <depend>autoware_cuda_dependency_meta</depend>
   <depend>autoware_cuda_utils</depend>
   <depend>autoware_kalman_filter</depend>
