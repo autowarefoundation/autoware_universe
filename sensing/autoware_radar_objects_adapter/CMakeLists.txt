@@ -40,12 +40,10 @@ if(BUILD_TESTING)
     )
     target_link_libraries(test_radar_objects_adapter_node
       ${PROJECT_NAME}
-    )
-    ament_target_dependencies(test_radar_objects_adapter_node
-      autoware_agnocast_wrapper
-      autoware_perception_msgs
-      autoware_sensing_msgs
-      rclcpp
+      ${autoware_agnocast_wrapper_TARGETS}
+      ${autoware_perception_msgs_TARGETS}
+      ${autoware_sensing_msgs_TARGETS}
+      ${rclcpp_TARGETS}
     )
   endif()
 endif()

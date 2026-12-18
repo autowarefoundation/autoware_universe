@@ -35,10 +35,6 @@ target_link_libraries(${PROJECT_NAME}
   ${PCL_LIBRARIES}
 )
 
-ament_target_dependencies(${PROJECT_NAME}
-  autoware_agnocast_wrapper
-)
-
 if(OPENMP_FOUND)
   set_target_properties(${PROJECT_NAME} PROPERTIES
     COMPILE_FLAGS ${OpenMP_CXX_FLAGS}

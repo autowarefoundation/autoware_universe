@@ -33,9 +33,11 @@ add_library(${PROJECT_NAME} SHARED
 )
 
 target_link_libraries(${PROJECT_NAME}
-  rviz_common::rviz_common
+  ${rclcpp_TARGETS}
+  ${rviz_common_TARGETS}
+  ${autoware_vehicle_msgs_TARGETS}
+  ${pluginlib_TARGETS}
   Qt${QT_VERSION_MAJOR}::Widgets
-  ${pluginlib_LIBRARIES}
 )
 
 target_include_directories(${PROJECT_NAME} PUBLIC
@@ -43,13 +45,6 @@ target_include_directories(${PROJECT_NAME} PUBLIC
   $<INSTALL_INTERFACE:include>
   ${Qt${QT_VERSION_MAJOR}Widgets_INCLUDE_DIRS}
   ${rviz_common_INCLUDE_DIRS}
-)
-
-ament_target_dependencies(${PROJECT_NAME}
-  rclcpp
-  rviz_common
-  autoware_vehicle_msgs
-  pluginlib
 )
 
 install(
