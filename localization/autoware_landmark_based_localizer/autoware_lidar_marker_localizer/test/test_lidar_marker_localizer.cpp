@@ -99,6 +99,9 @@ TEST(DetectLandmarks, DetectMarkerOnVerticalSurface)
   // the smallest y of the points in the bin, which is ring 0
   EXPECT_DOUBLE_EQ(position.y, 2.0);
   EXPECT_DOUBLE_EQ(position.z, 0.5);
+  // all the 3 rings vote at the marker
+  EXPECT_EQ(result.max_vote, 3);
+  EXPECT_DOUBLE_EQ(result.max_vote_x, 5.0);
 }
 
 TEST(DetectLandmarks, DetectMarkerOnRoadSurface)
@@ -124,6 +127,7 @@ TEST(DetectLandmarks, NoMarkerOnUniformIntensity)
 
   EXPECT_EQ(result.status, DetectionStatus::ok);
   EXPECT_TRUE(result.landmarks.empty());
+  EXPECT_EQ(result.max_vote, 0);
 }
 
 TEST(DetectLandmarks, BinNumTooSmall)
