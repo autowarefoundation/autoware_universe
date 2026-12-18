@@ -6,12 +6,6 @@
     "operation_mode_transition_manager": {
       "type": "object",
       "properties": {
-        "transition_timeout": {
-          "type": "number",
-          "description": "If the state transition is not completed within this time, it is considered a transition failure.",
-          "default": "10.0",
-          "minimum": 0.0
-        },
         "frequency_hz": {
           "type": "number",
           "description": "running hz",
@@ -142,7 +136,6 @@
         }
       },
       "required": [
-        "transition_timeout",
         "frequency_hz",
         "enable_engage_on_driving",
         "check_engage_condition",
