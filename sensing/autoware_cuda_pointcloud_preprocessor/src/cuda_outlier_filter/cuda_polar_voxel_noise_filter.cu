@@ -504,6 +504,13 @@ CudaPolarVoxelNoiseFilter::~CudaPolarVoxelNoiseFilter()
   }
   primary_return_type_dev_.reset();
 
+  // Free the pooled temporary storage before the stream and the pool it was allocated from are
+  // destroyed.
+  cub_executor_.release_temp_storage();
+  if (stream_) {
+    cudaStreamSynchronize(stream_);
+  }
+
   if (mem_pool_) {
     cudaMemPoolDestroy(mem_pool_);
     mem_pool_ = nullptr;
