@@ -25,6 +25,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <iterator>
 #include <limits>
 #include <vector>
@@ -112,6 +113,82 @@ Projection project(const Polygon2d & polygon, double nx, double ny)
   }
   return {lo, hi};
 }
+
+// Small rings are cheaper to scan. For larger closed rings, require strictly
+// clockwise turns and a single sweep of edge directions. This excludes stars.
+bool has_convex_order(const Polygon2d & polygon)
+{
+  const auto & ring = polygon.outer();
+  constexpr size_t direct_scan_vertices = 16;
+  if (
+    ring.size() <= direct_scan_vertices + 1 || ring.front().x() != ring.back().x() ||
+    ring.front().y() != ring.back().y()) {
+    return false;
+  }
+  size_t wraps = 0;
+  const auto * prev = &ring[ring.size() - 2];
+  for (size_t i = 0; i + 1 < ring.size(); ++i) {
+    const auto & a = ring[i];
+    const auto & b = ring[i + 1];
+    const double cross =
+      (a.x() - prev->x()) * (b.y() - a.y()) - (a.y() - prev->y()) * (b.x() - a.x());
+    if (!(cross < 0.0)) {
+      return false;
+    }
+    // Each full turn crosses from an upward to a non-upward edge once.
+    if (prev->y() < a.y() && b.y() <= a.y()) {
+      ++wraps;
+    }
+    prev = &a;
+  }
+  return wraps == 1;
+}
+
+// On a strictly convex ring a local projection extreme is global. Start
+// each search at the previous supporting vertex as the axis rotates.
+struct Support
+{
+  const Polygon2d & polygon;
+  bool convex = has_convex_order(polygon);
+  size_t lo = 0;
+  size_t hi = 0;
+
+  Projection operator()(double nx, double ny)
+  {
+    if (!convex) {
+      return project(polygon, nx, ny);
+    }
+    const auto & ring = polygon.outer();
+    const size_t n = ring.size() - 1;
+    const auto dot = [&](size_t i) { return nx * ring[i].x() + ny * ring[i].y(); };
+    const auto extreme = [&](size_t & i, auto better) {
+      const auto improves = [&](size_t j) {
+        const double candidate = dot(j);
+        const double current = dot(i);
+        if (candidate != current) {
+          return better(candidate, current);
+        }
+        // Large map coordinates can round distinct projections to the
+        // same value. Project the local edge to resolve the tie.
+        const double dx = ring[j].x() - ring[i].x();
+        const double dy = ring[j].y() - ring[i].y();
+        return better(nx * dx + ny * dy, 0.0);
+      };
+      while (true) {
+        const size_t next = i + 1 == n ? 0 : i + 1;
+        const size_t prev = i == 0 ? n - 1 : i - 1;
+        if (improves(next)) {
+          i = next;
+        } else if (improves(prev)) {
+          i = prev;
+        } else {
+          return dot(i);
+        }
+      }
+    };
+    return {extreme(lo, std::less<>{}), extreme(hi, std::greater<>{})};
+  }
+};
 
 // Project both footprints on the local lateral axis. A longitudinal gap alone
 // says nothing about whether a vehicle enters the other's path from the side.
@@ -201,6 +278,8 @@ double signed_time_gap(
   const double object_dt = o1.time_from_start_s - o0.time_from_start_s;
   const double end = std::min(1.0, (horizon - e0.time_from_start_s) / ego_dt);
   TimePairs pairs{{0.0, 0.0}, {end, 0.0}, {end, 1.0}, {0.0, 1.0}};
+  Support start{*o0.polygon};
+  Support finish{*o1.polygon};
   for (const auto * polygon : {&*e0.polygon, &*e1.polygon, &*o0.polygon, &*o1.polygon}) {
     const auto & ring = polygon->outer();
     for (size_t k = 0; k < ring.size(); ++k) {
@@ -213,8 +292,8 @@ double signed_time_gap(
       }
       const auto ego_start = project(*e0.polygon, nx, ny);
       const auto ego_end = project(*e1.polygon, nx, ny);
-      const auto object_start = project(*o0.polygon, nx, ny);
-      const auto object_end = project(*o1.polygon, nx, ny);
+      const auto object_start = start(nx, ny);
+      const auto object_end = finish(nx, ny);
       clip_times(pairs, [&](TimePair t) {
         const double ego_min = ego_start.min + t.ego * (ego_end.min - ego_start.min);
         const double object_max = object_start.max + t.object * (object_end.max - object_start.max);

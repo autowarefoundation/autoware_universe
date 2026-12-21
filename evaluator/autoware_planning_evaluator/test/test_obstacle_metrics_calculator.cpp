@@ -284,6 +284,33 @@ TEST_F(ObstacleMetrics, PetCannotUseEgoArrivalBeyondThePredictionHorizon)
   EXPECT_TRUE(calculator.getMetric(Metric::obstacle_pet).empty());
 }
 
+TEST_F(ObstacleMetrics, PetAtTheEdgeOfADensePolygon)
+{
+  // The closest point inside ego's corridor is the ellipse vertex at
+  // (-sqrt(2), -1/sqrt(2)), not the rearmost vertex at (-2, 0).
+  auto lead = planning_diagnostics::test::makeObstacle(1, 10, 1 + 1 / std::sqrt(2.0), 0, 10);
+  lead.shape.type = Shape::POLYGON;
+  auto & vertices = lead.shape.footprint.points;
+  constexpr size_t count = 64;
+  for (size_t i = 0; i < count; ++i) {
+    const double angle = -2.0 * M_PI * i / count;
+    auto & p = vertices.emplace_back();
+    p.x = static_cast<float>(2.0 * std::cos(angle));
+    p.y = static_cast<float>(std::sin(angle));
+  }
+  // A repeated vertex changes neither the outline nor the clearance time.
+  objects.objects.push_back(lead);
+  lead.object_id.uuid.front() = 2;
+  vertices.insert(vertices.begin() + 4, vertices[4]);
+  objects.objects.push_back(lead);
+  evaluate();
+  const auto pet = calculator.getMetric(Metric::obstacle_pet);
+  ASSERT_EQ(pet.size(), 3U);
+  for (const auto & [id, value] : pet) {
+    EXPECT_NEAR(value.min(), (10.0 - 2.0 - std::sqrt(2.0)) / 10.0, 1e-5) << id;
+  }
+}
+
 TEST_F(ObstacleMetrics, PetIncludesTheLeadVehicleButNotACloserRearFollower)
 {
   objects.objects.push_back(planning_diagnostics::test::makeObstacle(1, -5, 0, 0, 10));
