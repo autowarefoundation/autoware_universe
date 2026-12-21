@@ -171,6 +171,16 @@ if(BUILD_TESTING)
   # (GTEST_SKIP) when the GPU or model is unavailable. The TIMEOUT covers the first-time TensorRT
   # engine build (a few minutes) on machines without a cached engine.
   if(TRT_AVAIL AND CUDA_AVAIL)
+    # Test of the image resizing on the GPU, without a model; self-skips without a GPU.
+    ament_auto_add_gtest(test_preprocess
+      test/test_preprocess.cpp
+    )
+    target_include_directories(test_preprocess PRIVATE ${CUDA_INCLUDE_DIRS})
+    target_link_libraries(test_preprocess
+      ${PROJECT_NAME}_gpu_preprocess
+      ${CUDA_LIBRARIES}
+    )
+
     ament_auto_add_gtest(test_tensorrt_yolox_node
       test/test_tensorrt_yolox_node.cpp
       TIMEOUT 600

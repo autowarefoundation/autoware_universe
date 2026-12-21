@@ -68,6 +68,16 @@ list(APPEND ${PROJECT_NAME}_LIBRARIES "${PROJECT_NAME}")
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
   ament_lint_auto_find_test_dependencies()
+
+  # Test of the image resizing on the GPU, without a model; self-skips without a GPU.
+  ament_auto_add_gtest(test_preprocess
+    test/test_preprocess.cpp
+  )
+  target_include_directories(test_preprocess PRIVATE ${CUDA_INCLUDE_DIRS})
+  target_link_libraries(test_preprocess
+    ${PROJECT_NAME}_gpu_preprocess
+    ${CUDA_LIBRARIES}
+  )
 endif()
 
 ament_export_include_directories(include)
