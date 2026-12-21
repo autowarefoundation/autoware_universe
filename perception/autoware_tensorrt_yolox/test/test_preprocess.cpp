@@ -17,7 +17,8 @@
 #include <gtest/gtest.h>
 
 #include <algorithm>
-#include <cstdlib>
+#include <cmath>
+#include <optional>
 #include <vector>
 
 using autoware::tensorrt_yolox::multi_scale_resize_bilinear_letterbox_nhwc_to_nchw32_batch_gpu;
@@ -45,12 +46,19 @@ std::vector<unsigned char> make_ramp(int width, int height)
   return image;
 }
 
-// The ramp at the center of an output pixel, held beyond the centers of the outermost pixels
-float ramp_at(const Roi & roi, float scale, int out_x, int out_y, int c)
+struct OutputPixel
 {
-  const float x = std::clamp((out_x + 0.5F) / scale - 0.5F, 0.0F, roi.w - 1.0F);
-  const float y = std::clamp((out_y + 0.5F) / scale - 0.5F, 0.0F, roi.h - 1.0F);
-  return step_x * (roi.x + x) + step_y * (roi.y + y) + c;
+  int x;
+  int y;
+  int c;
+};
+
+// The ramp at the center of an output pixel, held beyond the centers of the outermost pixels
+float ramp_at(const Roi & roi, float scale, const OutputPixel & pixel)
+{
+  const float x = std::clamp((pixel.x + 0.5F) / scale - 0.5F, 0.0F, roi.w - 1.0F);
+  const float y = std::clamp((pixel.y + 0.5F) / scale - 0.5F, 0.0F, roi.h - 1.0F);
+  return step_x * (roi.x + x) + step_y * (roi.y + y) + pixel.c;
 }
 
 class PreprocessTest : public ::testing::Test
@@ -64,9 +72,10 @@ protected:
     }
   }
 
-  // Resize roi of the image, or the whole image without the crop, and compare with the ramp
-  void expect_ramp(int width, int height, Roi roi, bool crop, int out_size)
+  // Resize the crop of the image, or the whole image without a crop, and compare with the ramp
+  void expect_ramp(int width, int height, const std::optional<Roi> & crop, int out_size)
   {
+    const Roi roi = crop.value_or(Roi{0, 0, width, height});
     const auto image = make_ramp(width, height);
     const size_t out_elements = out_size * out_size * channels;
     std::vector<float> out(out_elements);
@@ -106,7 +115,7 @@ protected:
       for (int y = 0; y < static_cast<int>(scale * roi.h); ++y) {
         for (int x = 0; x < static_cast<int>(scale * roi.w); ++x) {
           const float value = out[(c * out_size + y) * out_size + x];
-          worst = std::max(worst, std::abs(value - ramp_at(roi, scale, x, y, c)));
+          worst = std::max(worst, std::abs(value - ramp_at(roi, scale, {x, y, c})));
         }
       }
     }
@@ -119,15 +128,15 @@ protected:
 // A small region of interest, as of a distant traffic light, is enlarged several times
 TEST_F(PreprocessTest, EnlargesRoiLinearly)
 {
-  expect_ramp(48, 40, Roi{8, 4, 16, 32}, true, 256);
+  expect_ramp(48, 40, Roi{8, 4, 16, 32}, 256);
 }
 
 TEST_F(PreprocessTest, EnlargesImageLinearly)
 {
-  expect_ramp(32, 32, Roi{0, 0, 32, 32}, false, 256);
+  expect_ramp(32, 32, std::nullopt, 256);
 }
 
 TEST_F(PreprocessTest, HalvesImageLinearly)
 {
-  expect_ramp(32, 32, Roi{0, 0, 32, 32}, false, 16);
+  expect_ramp(32, 32, std::nullopt, 16);
 }

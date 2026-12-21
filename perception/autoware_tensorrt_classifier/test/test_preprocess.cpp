@@ -41,12 +41,19 @@ std::vector<unsigned char> make_ramp(int width, int height)
   return image;
 }
 
-// The ramp at the center of an output pixel, held beyond the centers of the outermost pixels
-float ramp_at(const Roi & roi, float scale, int out_x, int out_y, int c)
+struct OutputPixel
 {
-  const float x = std::clamp((out_x + 0.5F) / scale - 0.5F, 0.0F, roi.w - 1.0F);
-  const float y = std::clamp((out_y + 0.5F) / scale - 0.5F, 0.0F, roi.h - 1.0F);
-  return step_x * (roi.x + x) + step_y * (roi.y + y) + c;
+  int x;
+  int y;
+  int c;
+};
+
+// The ramp at the center of an output pixel, held beyond the centers of the outermost pixels
+float ramp_at(const Roi & roi, float scale, const OutputPixel & pixel)
+{
+  const float x = std::clamp((pixel.x + 0.5F) / scale - 0.5F, 0.0F, roi.w - 1.0F);
+  const float y = std::clamp((pixel.y + 0.5F) / scale - 0.5F, 0.0F, roi.h - 1.0F);
+  return step_x * (roi.x + x) + step_y * (roi.y + y) + pixel.c;
 }
 
 class PreprocessTest : public ::testing::Test
@@ -103,7 +110,7 @@ protected:
       for (int y = 0; y < static_cast<int>(scale * roi.h); ++y) {
         for (int x = 0; x < static_cast<int>(scale * roi.w); ++x) {
           const float value = out[(c * out_size + y) * out_size + x];
-          worst = std::max(worst, std::abs(value - ramp_at(roi, scale, x, y, c)));
+          worst = std::max(worst, std::abs(value - ramp_at(roi, scale, {x, y, c})));
         }
       }
     }
