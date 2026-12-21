@@ -51,7 +51,7 @@ cuda_add_library(${PROJECT_NAME}_gpu_preprocess
 target_include_directories(${PROJECT_NAME}_gpu_preprocess
   PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include/${PROJECT_NAME}>
+    $<INSTALL_INTERFACE:include>
     ${TENSORRT_INCLUDE_DIRS}
 )
 
@@ -59,11 +59,6 @@ target_link_libraries(${PROJECT_NAME}
   ${TENSORRT_LIBRARIES}
   ${PROJECT_NAME}_gpu_preprocess
   stdc++fs
-)
-
-install(
-  TARGETS ${PROJECT_NAME}_gpu_preprocess
-  LIBRARY DESTINATION lib
 )
 
 target_compile_definitions(${PROJECT_NAME} PRIVATE
@@ -82,4 +77,5 @@ ament_export_dependencies(CUDA)
 ament_export_dependencies(tensorrt_cmake_module)
 ament_export_dependencies(TENSORRT)
 
-ament_auto_package()
+list(APPEND ${PROJECT_NAME}_TARGETS ${PROJECT_NAME}_gpu_preprocess)
+autoware_ament_auto_package(EXPORT_LIBRARY_TARGETS)

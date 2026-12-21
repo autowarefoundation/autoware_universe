@@ -8,7 +8,7 @@ autoware_package()
 # Suppress CGAL warning
 set(CGAL_DATA_DIR ".")
 
-find_package(OpenCV REQUIRED)
+find_package(OpenCV REQUIRED COMPONENTS core imgproc)
 find_package(Eigen3 REQUIRED)
 find_package(Sophus REQUIRED)
 find_package(Boost REQUIRED)
@@ -22,7 +22,6 @@ include_directories(
   ${Boost_INCLUDE_DIRS}
   ${PCL_INCLUDE_DIRS}
   ${EIGEN3_INCLUDE_DIRS}
-  ${Sophus_INCLUDE_DIRS}
   ${OpenCV_INCLUDE_DIRS}
 )
 
@@ -154,7 +153,9 @@ target_include_directories(distortion_corrector_core SYSTEM PUBLIC
   ${autoware_point_types_INCLUDE_DIRS}
   ${tf2_INCLUDE_DIRS}
 )
+target_link_libraries(distortion_corrector_core PRIVATE Sophus::Sophus)
 target_link_libraries(distortion_corrector_core PUBLIC
+  Eigen3::Eigen
   ${sensor_msgs_TARGETS}
   ${geometry_msgs_TARGETS}
   ${autoware_utils_math_LIBRARIES}
@@ -200,8 +201,8 @@ target_link_libraries(pointcloud_preprocessor_filter
   faster_voxel_grid_downsample_filter
   concatenate_data
   ${Boost_LIBRARIES}
-  ${OpenCV_LIBRARIES}
-  ${Sophus_LIBRARIES}
+  opencv_core
+  opencv_imgproc
   ${PCL_LIBRARIES}
   ${tf2_sensor_msgs_LIBRARIES}
   gmp
@@ -393,6 +394,7 @@ install(
   DESTINATION include/${PROJECT_NAME}
 )
 
+ament_export_dependencies(Eigen3 CGAL)
 ament_export_targets(export_${PROJECT_NAME})
 
 # Off by default so release builds don't pay for it: enable with -DBUILD_EXAMPLES=ON.
@@ -427,7 +429,10 @@ install(TARGETS _concatenate_pointclouds_pybind _distortion_corrector_pybind
 )
 ament_python_install_package(${PROJECT_NAME} PACKAGE_DIR python/${PROJECT_NAME})
 
-ament_auto_package(INSTALL_TO_SHARE
+autoware_ament_auto_package(
+  EXPORT_LIBRARY_TARGETS
+  CONFIG_EXTRAS cmake/find_dependencies.cmake
+  INSTALL_TO_SHARE
   launch
   config
 )
