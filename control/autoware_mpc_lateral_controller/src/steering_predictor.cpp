@@ -22,10 +22,25 @@ SteeringPredictor::SteeringPredictor(const double steer_tau, const double steer_
 {
 }
 
-double SteeringPredictor::calcSteerPrediction()
+void SteeringPredictor::updateModel(const double steer_tau, const double input_delay)
+{
+  m_steer_tau = steer_tau;
+  if (input_delay != m_input_delay) {
+    // Each stamp is the issue time plus the delay. Convert each delay separately
+    // so changing back to zero exactly recovers the original issue time.
+    const auto shift =
+      rclcpp::Duration::from_seconds(input_delay) - rclcpp::Duration::from_seconds(m_input_delay);
+    for (auto & cmd : m_ctrl_cmd_vec) {
+      cmd.stamp = rclcpp::Time(cmd.stamp) + shift;
+    }
+    m_input_delay = input_delay;
+  }
+}
+
+double SteeringPredictor::calcSteerPrediction(const rclcpp::Time & now)
 {
   auto t_start = m_time_prev;
-  auto t_end = m_clock->now();
+  auto t_end = now;
   m_time_prev = t_end;
 
   const double duration = (t_end - t_start).seconds();
@@ -44,9 +59,9 @@ double SteeringPredictor::calcSteerPrediction()
   return predicted_steering;
 }
 
-void SteeringPredictor::storeSteerCmd(const double steer)
+void SteeringPredictor::storeSteerCmd(const double steer, const rclcpp::Time & now)
 {
-  const auto time_delayed = m_clock->now() + rclcpp::Duration::from_seconds(m_input_delay);
+  const auto time_delayed = now + rclcpp::Duration::from_seconds(m_input_delay);
   Lateral cmd;
   cmd.stamp = time_delayed;
   cmd.steering_tire_angle = static_cast<float>(steer);

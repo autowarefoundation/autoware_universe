@@ -14,6 +14,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+import math
+import queue
 import random
 import signal
 import time
@@ -42,6 +44,7 @@ class SensorLoop(object):
         self.running = False
         self.timestamp_last_run = 0.0
         self.timeout = 20.0
+        self.tick_follower = False
 
     def _stop_loop(self):
         self.running = False
@@ -56,8 +59,12 @@ class SensorLoop(object):
             except SensorReceivedNoData as e:
                 raise RuntimeError(e)
             self.ego_actor.apply_control(ego_action)
-        if self.running:
+        if self.running and not self.tick_follower:
             CarlaDataProvider.get_world().tick()
+
+
+# libcarla warns unless max_substeps is in [1-16].
+MAX_SUBSTEPS = 16
 
 
 class InitializeInterface(object):
@@ -83,10 +90,12 @@ class InitializeInterface(object):
         self.spawn_point = self.param_["spawn_point"]
         self.use_traffic_manager = self.param_["use_traffic_manager"]
         self.max_real_delta_seconds = self.param_["max_real_delta_seconds"]
+        self.tick_follower = self.param_["tick_follower"]
         self.spawn_point_ground_snap = self.param_["spawn_point_ground_snap"]
         self.spawn_point_ground_offset_z = self.param_["spawn_point_ground_offset_z"]
         self.force_load_world = self.param_["force_load_world"]
         self.no_rendering_mode = self.param_["no_rendering_mode"]
+        self.max_substep_delta_time = self.param_["max_substep_delta_time"]
 
     def _parse_spawn_point(self):
         """Parse spawn point string and return transform with randomize flag."""
@@ -153,10 +162,11 @@ class InitializeInterface(object):
         """Replace the vehicle's speed-based steering curve with an identity curve.
 
         CARLA 0.10 ships corrupt steering-curve data (duplicated, unsorted
-        points such as (10 m/s, 0.5)) which the simulator applies internally,
-        attenuating the achievable steering angle at driving speeds. Writing a
-        flat curve back removes the server-side attenuation so the commanded
-        steer fraction maps directly to the wheel angle.
+        points such as (10, 0.5); the curve's speed axis is mph on Chaos) which
+        the simulator applies internally, attenuating the achievable steering
+        angle at driving speeds. Writing a flat curve back removes the
+        server-side attenuation so the commanded steer fraction maps directly to
+        the wheel angle.
         """
         try:
             physics = self.ego_actor.get_physics_control()
@@ -278,6 +288,27 @@ class InitializeInterface(object):
 
         return self._verify_world_loaded(client, load_error)
 
+    def _force_green_traffic_lights(self):
+        """Set every CARLA traffic light to green and freeze it there.
+
+        No-op unless ``traffic_light.force_green`` is enabled (the check lives here so
+        the caller stays a single unconditional call). Camera-less closed-loop runs
+        have no traffic-light recognition, so the planner would otherwise hold
+        indefinitely at every signalized stop line. Freezing all lights green lets the
+        ego proceed while still exercising the rest of the stack. When
+        traffic_light.publish is also enabled, carla_ros publishes these frozen green
+        states on /perception/traffic_light_recognition/traffic_signals.
+        """
+        if not self.interface.param_values.get("traffic_light.force_green", False):
+            return
+        traffic_lights = self.world.get_actors().filter("*traffic_light*")
+        count = 0
+        for traffic_light in traffic_lights:
+            traffic_light.set_state(carla.TrafficLightState.Green)
+            traffic_light.freeze(True)
+            count += 1
+        print(f"INFO: Forced {count} traffic lights to green and froze them.", flush=True)
+
     def _setup_traffic_manager(self, client):
         """Configure traffic manager with NPC vehicles."""
         spawn_points_tm = self._get_map_spawn_points()
@@ -328,23 +359,14 @@ class InitializeInterface(object):
         for vehicle in vehicles:
             vehicle.set_autopilot(True)
 
-    def load_world(self):
+    def _connect_client(self):
+        """Open a CARLA client on the configured host/port with the configured timeout."""
         client = carla.Client(self.local_host, self.port)
         client.set_timeout(self.timeout)
-        map_verified = self._load_carla_world(client)
-        if not map_verified:
-            # After a failed OpenDRIVE parse, libcarla keeps serving the previous
-            # episode's cached map through this client, so world.get_map() would
-            # return a stale (wrong) map instead of raising. Reconnect with a fresh
-            # client so the mapless world reports honestly downstream
-            # (CarlaDataProvider.set_world then runs its map-optional fallbacks).
-            self.logger.warning(
-                "Reconnecting the CARLA client to discard the stale map cache "
-                "of the previous episode."
-            )
-            client = carla.Client(self.local_host, self.port)
-            client.set_timeout(self.timeout)
+        return client
 
+    def _wait_for_world(self, client):
+        """Fetch the world once it is loaded and confirm it can be ticked."""
         # Wait for the world to be fully loaded
         # This is critical for non-default maps that need time to load
         time.sleep(2.0)
@@ -360,27 +382,106 @@ class InitializeInterface(object):
             # In this case, just wait a bit more
             time.sleep(1.0)
 
+    def _apply_world_settings(self):
+        """Push the configured simulation settings onto the loaded world."""
         settings = self.world.get_settings()
         settings.fixed_delta_seconds = self.fixed_delta_seconds
         settings.synchronous_mode = self.sync_mode
         settings.no_rendering_mode = self.no_rendering_mode
+        self._apply_substepping(settings)
         self.world.apply_settings(settings)
-        CarlaDataProvider.set_world(self.world)
-        CarlaDataProvider.set_client(client)
 
+    def _apply_substepping(self, settings):
+        """Bound the physics substep so the vehicle's reported state stays consistent.
+
+        CARLA integrates the physics in substeps of at most
+        max_substep_delta_time, which it defaults to 0.01 s. At that resolution
+        the angular velocity the vehicle reports stops integrating to the
+        rotation its own transform performs: driving straight for 27.8 s at a
+        1/60 s step, the reported yaw rate integrated to 9.41 deg against the
+        0.03 deg the vehicle actually turned. The IMU is faithful to the body --
+        its gyroscope matches get_angular_velocity() to seven significant
+        figures -- so the error is in the rigid body's own state and every
+        recording carries a phantom yaw rate of up to 0.9 deg/s. It is
+        deterministic and depends on where the vehicle is, which is why some
+        runs carry it and others do not.
+
+        At a 2 ms substep the same drive mismatches by 0.005 deg, and across an
+        eleven-drive bench set the worst phantom rate went from 0.90212 to
+        0.00348 deg/s. Only the substep changes: the simulation step itself is
+        untouched, so the wall-clock pacing of a run stays as it was, at the
+        cost of more physics iterations inside each step.
+
+        libcarla imposes two constraints on the settings, and warns unless both
+        hold: fixed_delta_seconds <= max_substep_delta_time * max_substeps, and
+        max_substeps in [1-16]. The count is therefore derived from the step
+        rather than configured separately, and when the requested substep would
+        need more than 16 of them to fill a step, the substep is lengthened to
+        exactly fill it with 16. Capping the count alone would break the first
+        constraint instead of the second.
+        """
+        if self.max_substep_delta_time <= 0.0:
+            return
+        substep = self.max_substep_delta_time
+        substeps = max(1, math.ceil(self.fixed_delta_seconds / substep))
+        if substeps > MAX_SUBSTEPS:
+            substeps = MAX_SUBSTEPS
+            substep = self.fixed_delta_seconds / MAX_SUBSTEPS
+            self.logger.info(
+                f"Physics substep raised to {substep} s: "
+                f"{self.max_substep_delta_time} s would need more than "
+                f"{MAX_SUBSTEPS} substeps per {self.fixed_delta_seconds} s step"
+            )
+        settings.substepping = True
+        settings.max_substep_delta_time = substep
+        settings.max_substeps = substeps
+        self.logger.info(
+            f"Physics substepping: max {substeps} substeps of "
+            f"{substep} s per {self.fixed_delta_seconds} s step"
+        )
+
+    def _spawn_ego_actor(self):
+        """Spawn the ego vehicle at the configured (optionally ground-snapped) spawn point."""
         spawn_point, randomize = self._parse_spawn_point()
         if not randomize:
             spawn_point = self._snap_spawn_point_to_ground(spawn_point)
-        self.ego_actor = CarlaDataProvider.request_new_actor(
+        ego_actor = CarlaDataProvider.request_new_actor(
             self.vehicle_type, spawn_point, self.agent_role_name, random_location=randomize
         )
-        if self.ego_actor is None:
+        if ego_actor is None:
             raise RuntimeError(
                 f"Failed to spawn ego vehicle '{self.vehicle_type}' at "
                 f"({spawn_point.location.x:.1f}, {spawn_point.location.y:.1f}, "
                 f"{spawn_point.location.z:.1f}); the spawn point may be occupied "
                 "or invalid for this map"
             )
+        return ego_actor
+
+    def load_world(self):
+        client = self._connect_client()
+        map_verified = self._load_carla_world(client)
+        if not map_verified:
+            # After a failed OpenDRIVE parse, libcarla keeps serving the previous
+            # episode's cached map through this client, so world.get_map() would
+            # return a stale (wrong) map instead of raising. Reconnect with a fresh
+            # client so the mapless world reports honestly downstream
+            # (CarlaDataProvider.set_world then runs its map-optional fallbacks).
+            self.logger.warning(
+                "Reconnecting the CARLA client to discard the stale map cache "
+                "of the previous episode."
+            )
+            client = self._connect_client()
+
+        self._wait_for_world(client)
+        self._apply_world_settings()
+        CarlaDataProvider.set_world(self.world)
+        CarlaDataProvider.set_client(client)
+        # Vehicle physics differ between CARLA 0.9.x and 0.10 (Chaos); let the
+        # interface derive its capability flags (e.g. whether the wheel steer
+        # angle is reported) from the server version.
+        self.interface.set_carla_version(client.get_server_version())
+
+        self.ego_actor = self._spawn_ego_actor()
         self.interface.ego_actor = self.ego_actor  # TODO improve design
         self.interface.physics_control = self.ego_actor.get_physics_control()
         if self.interface.param_values.get("flatten_steering_curve", False):
@@ -388,6 +489,14 @@ class InitializeInterface(object):
 
         self.sensor_wrapper = SensorWrapper(self.interface)
         self.sensor_wrapper.setup_sensors(self.ego_actor, False)
+
+        # World, map and ego are now all confirmed loaded: resolve the map
+        # origin from the final map and apply any initial pose that arrived
+        # (and was buffered) during startup.
+        self.interface.on_world_ready()
+
+        # No-op unless traffic_light.force_green is enabled.
+        self._force_green_traffic_lights()
 
         if self.use_traffic_manager:
             self._setup_traffic_manager(client)
@@ -398,7 +507,11 @@ class InitializeInterface(object):
         self.bridge_loop.ego_actor = self.ego_actor
         self.bridge_loop.start_system_time = time.time()
         self.bridge_loop.start_game_time = GameTime.get_time()
+        self.bridge_loop.tick_follower = self.tick_follower
         self.bridge_loop.running = True
+        if self.tick_follower:
+            self._run_bridge_follower()
+            return
         while self.bridge_loop.running:
             timestamp = None
             world = CarlaDataProvider.get_world()
@@ -413,6 +526,54 @@ class InitializeInterface(object):
                     time.sleep(self.max_real_delta_seconds - delta_step)
                 self.prev_tick_wall_time = time.time()
                 self.bridge_loop._tick_sensor(timestamp)
+
+    @staticmethod
+    def _next_frame(frame_queue):
+        """Block for the next frame; drain to the newest one if several queued.
+
+        Returns (timestamp, skipped) where timestamp is None when no frame
+        arrived within the timeout (the tick owner is not running yet, or has
+        stopped). Skipped frames are dropped because sensor data is perishable.
+        """
+        try:
+            timestamp = frame_queue.get(timeout=1.0)
+        except queue.Empty:
+            return None, 0
+        skipped = 0
+        while not frame_queue.empty():  # single consumer: get_nowait cannot fail
+            timestamp = frame_queue.get_nowait()
+            skipped += 1
+        return timestamp, skipped
+
+    def _run_bridge_follower(self):
+        """Consume the frames another client ticks, without ticking the world.
+
+        Frames arrive through world.on_tick() rather than wait_for_tick(),
+        which only reports the frames that arrive while it is being awaited
+        and so loses one whenever an iteration runs long.
+        """
+        world = CarlaDataProvider.get_world()
+        frame_queue = queue.Queue()
+        callback_id = world.on_tick(lambda snapshot: frame_queue.put(snapshot.timestamp))
+        logger = self.interface.logger
+        logger.info("tick_follower mode: waiting for frames ticked by an external client")
+        skipped_total = 0
+        try:
+            while self.bridge_loop.running:
+                timestamp, skipped = self._next_frame(frame_queue)
+                if timestamp is None:
+                    continue
+                if skipped:
+                    skipped_total += skipped
+                    logger.warning(
+                        f"tick_follower is behind the tick cadence: skipped {skipped} "
+                        f"frame(s) ({skipped_total} in total), resuming at frame "
+                        f"{timestamp.frame}",
+                        throttle_duration_sec=10.0,
+                    )
+                self.bridge_loop._tick_sensor(timestamp)
+        finally:
+            world.remove_on_tick(callback_id)
 
     def _stop_loop(self, sign, frame):
         self.bridge_loop._stop_loop()

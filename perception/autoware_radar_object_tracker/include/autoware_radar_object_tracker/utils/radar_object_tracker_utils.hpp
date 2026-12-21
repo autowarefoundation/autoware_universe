@@ -22,6 +22,7 @@
 #include <tf2/LinearMath/Transform.hpp>
 #include <tf2/convert.hpp>
 #include <tf2/transform_datatypes.hpp>
+#include <tf2_ros/buffer.hpp>
 
 #include "autoware_perception_msgs/msg/tracked_object.hpp"
 #include <geometry_msgs/msg/transform.hpp>
@@ -34,7 +35,6 @@
 #include <lanelet2_core/geometry/Lanelet.h>
 #include <lanelet2_core/geometry/Point.h>
 #include <lanelet2_core/primitives/Lanelet.h>
-#include <tf2_ros/buffer.h>
 
 #include <string>
 #include <utility>

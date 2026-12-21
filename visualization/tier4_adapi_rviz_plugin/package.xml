@@ -2,11 +2,10 @@
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
   <name>tier4_adapi_rviz_plugin</name>
-  <version>0.52.0</version>
+  <version>0.53.0</version>
   <description>The autoware adapi rviz plugin package</description>
   <maintainer email="isamu.takagi@tier4.jp">Takagi, Isamu</maintainer>
   <maintainer email="hiroki.ota@tier4.jp">Hiroki OTA</maintainer>
-  <maintainer email="kosuke.takeuchi@tier4.jp">Kosuke Takeuchi</maintainer>
   <license>Apache License 2.0</license>
 
   <buildtool_depend>ament_cmake_auto</buildtool_depend>
@@ -16,9 +15,9 @@
   <depend>autoware_component_interface_utils</depend>
   <depend>autoware_vehicle_msgs</depend>
   <depend>geometry_msgs</depend>
-  <depend>libqt5-core</depend>
-  <depend>libqt5-gui</depend>
-  <depend>libqt5-widgets</depend>
+  <depend>libqtcore</depend>
+  <depend>libqtgui</depend>
+  <depend>libqtwidgets</depend>
   <depend>rclcpp</depend>
   <depend>rviz_common</depend>
   <depend>rviz_default_plugins</depend>

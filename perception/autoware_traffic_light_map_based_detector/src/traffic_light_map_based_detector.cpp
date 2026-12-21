@@ -12,20 +12,22 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include "traffic_light_map_based_detector.hpp"
+#include "autoware/traffic_light_map_based_detector/traffic_light_map_based_detector.hpp"
+
+#include "traffic_light_map_based_detector_process.hpp"
 
 #include <autoware/lanelet2_utils/conversion.hpp>
 #include <autoware/traffic_light_utils/traffic_light_utils.hpp>
 #include <autoware_lanelet2_extension/utility/query.hpp>
 #include <autoware_utils/math/normalization.hpp>
 #include <autoware_utils/math/unit_conversion.hpp>
+#include <tf2/exceptions.hpp>
 
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
 
 #include <lanelet2_core/Exceptions.h>
 #include <lanelet2_core/geometry/Point.h>
 #include <lanelet2_routing/RoutingGraphContainer.h>
-#include <tf2/exceptions.h>
 
 #include <algorithm>
 #include <chrono>
@@ -86,6 +88,10 @@ TrafficLightMapBasedDetector::TrafficLightMapBasedDetector(
 {
   if (config_.max_detection_range <= 0) {
     throw std::invalid_argument("max_detection_range must be positive");
+  }
+  if (config_.max_timestamp_offset < config_.min_timestamp_offset) {
+    throw std::invalid_argument(
+      "max_timestamp_offset must be greater than or equal to min_timestamp_offset");
   }
   set_map(map_msg);
 }

@@ -14,13 +14,14 @@
 
 #include "../src/node.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <autoware/planning_test_manager/autoware_planning_test_manager.hpp>
 #include <autoware_test_utils/autoware_test_utils.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 
 #include <gtest/gtest.h>
 
 #include <memory>
+#include <string>
 #include <utility>
 
 namespace autoware::surround_obstacle_checker
@@ -31,14 +32,14 @@ auto generateTestTargetNode() -> std::shared_ptr<SurroundObstacleCheckerNode>
 
   auto node_options = rclcpp::NodeOptions{};
   const auto autoware_test_utils_dir =
-    ament_index_cpp::get_package_share_directory("autoware_test_utils");
+    autoware_utils_system::get_package_share_path("autoware_test_utils").string();
 
   autoware::test_utils::updateNodeOptions(
     node_options,
     {autoware_test_utils_dir + "/config/test_common.param.yaml",
      autoware_test_utils_dir + "/config/test_nearest_search.param.yaml",
      autoware_test_utils_dir + "/config/test_vehicle_info.param.yaml",
-     ament_index_cpp::get_package_share_directory("autoware_surround_obstacle_checker") +
+     autoware_utils_system::get_package_share_path("autoware_surround_obstacle_checker").string() +
        "/config/surround_obstacle_checker.param.yaml"});
 
   return std::make_shared<SurroundObstacleCheckerNode>(node_options);
@@ -87,15 +88,16 @@ TEST_F(SurroundObstacleCheckerNodeTest, isStopRequired)
 
   {
     constexpr double THRESHOLD = 1.0;
+    const auto time_before = rclcpp::Clock{RCL_ROS_TIME}.now();
     const auto [is_stop, stop_time] =
       isStopRequired(true, true, State::STOP, LAST_STOP_TIME, THRESHOLD);
+    const auto time_after = rclcpp::Clock{RCL_ROS_TIME}.now();
 
     ASSERT_TRUE(stop_time.has_value());
 
-    const auto time_diff = rclcpp::Clock{RCL_ROS_TIME}.now() - stop_time.value();
-
     EXPECT_TRUE(is_stop);
-    EXPECT_NEAR(time_diff.seconds(), 0.0, 1e-3);
+    EXPECT_GE(stop_time->nanoseconds(), time_before.nanoseconds());
+    EXPECT_LE(stop_time->nanoseconds(), time_after.nanoseconds());
   }
 
   {
@@ -105,10 +107,8 @@ TEST_F(SurroundObstacleCheckerNodeTest, isStopRequired)
 
     ASSERT_TRUE(stop_time.has_value());
 
-    const auto time_diff = rclcpp::Clock{RCL_ROS_TIME}.now() - stop_time.value();
-
     EXPECT_TRUE(is_stop);
-    EXPECT_NEAR(time_diff.seconds(), 0.5, 1e-3);
+    EXPECT_EQ(stop_time->nanoseconds(), LAST_STOP_TIME.nanoseconds());
   }
 
   {

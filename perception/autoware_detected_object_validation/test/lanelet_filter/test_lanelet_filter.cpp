@@ -12,8 +12,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <autoware_test_utils/autoware_test_utils.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
+#include <tf2_ros/static_transform_broadcaster.hpp>
 
 #include <autoware_map_msgs/msg/lanelet_map_bin.hpp>
 #include <autoware_perception_msgs/msg/detected_object.hpp>
@@ -22,7 +23,6 @@
 #include <autoware_perception_msgs/msg/tracked_objects.hpp>
 
 #include <gtest/gtest.h>
-#include <tf2_ros/static_transform_broadcaster.h>
 
 #include <memory>
 #include <string>
@@ -58,7 +58,7 @@ std::shared_ptr<DetectedObjectLaneletFilterNode> generateDetectedObjectLaneletFi
   auto node_options = rclcpp::NodeOptions{};
   // Example parameter file path
   const auto detected_object_validation_dir =
-    ament_index_cpp::get_package_share_directory("autoware_detected_object_validation");
+    autoware_utils_system::get_package_share_path("autoware_detected_object_validation").string();
   node_options.arguments(
     {"--ros-args", "--params-file",
      detected_object_validation_dir + "/config/object_lanelet_filter.param.yaml"});
@@ -72,7 +72,7 @@ std::shared_ptr<TrackedObjectLaneletFilterNode> generateTrackedObjectLaneletFilt
   auto node_options = rclcpp::NodeOptions{};
   // Example parameter file path
   const auto tracked_object_validation_dir =
-    ament_index_cpp::get_package_share_directory("autoware_detected_object_validation");
+    autoware_utils_system::get_package_share_path("autoware_detected_object_validation").string();
   node_options.arguments(
     {"--ros-args", "--params-file",
      tracked_object_validation_dir + "/config/tracked_object_lanelet_filter.param.yaml"});
@@ -240,7 +240,7 @@ TEST(DetectedObjectValidationTest, testDetectedObjectLaneletObjectElevationFilte
 
   auto node_options = rclcpp::NodeOptions{};
   const auto detected_object_validation_dir =
-    ament_index_cpp::get_package_share_directory("autoware_detected_object_validation");
+    autoware_utils_system::get_package_share_path("autoware_detected_object_validation").string();
   node_options.arguments(
     {"--ros-args", "--params-file",
      detected_object_validation_dir + "/config/object_lanelet_filter.param.yaml"});
@@ -524,7 +524,7 @@ TEST(DetectedObjectValidationTest, testTrackedObjectLaneletObjectElevationFilter
 
   auto node_options = rclcpp::NodeOptions{};
   const auto detected_object_validation_dir =
-    ament_index_cpp::get_package_share_directory("autoware_detected_object_validation");
+    autoware_utils_system::get_package_share_path("autoware_detected_object_validation").string();
   node_options.arguments(
     {"--ros-args", "--params-file",
      detected_object_validation_dir + "/config/object_lanelet_filter.param.yaml"});

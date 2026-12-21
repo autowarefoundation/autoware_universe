@@ -18,8 +18,8 @@
 #include "autoware/planning_evaluator/metrics_calculator.hpp"
 #include "autoware_utils/math/accumulator.hpp"
 #include "rclcpp/rclcpp.hpp"
-#include "tf2_ros/buffer.h"
-#include "tf2_ros/transform_listener.h"
+#include "tf2_ros/buffer.hpp"
+#include "tf2_ros/transform_listener.hpp"
 
 #include <autoware_vehicle_info_utils/vehicle_info_utils.hpp>
 

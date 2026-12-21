@@ -15,12 +15,13 @@
 #include "autoware/planning_validator_trajectory_checker/trajectory_checker.hpp"
 #include "autoware/planning_validator_trajectory_checker/utils.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
+#include <autoware/agnocast_wrapper/node.hpp>
 #include <autoware/planning_validator/types.hpp>
 #include <autoware/planning_validator_test_utils/planning_validator_test_utils.hpp>
 #include <autoware/planning_validator_test_utils/test_parameters.hpp>
 #include <autoware_utils/geometry/geometry.hpp>
 #include <autoware_utils/ros/parameter.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 #include <rclcpp/node.hpp>
 
 #include <nav_msgs/msg/odometry.hpp>
@@ -50,15 +51,16 @@ protected:
     rclcpp::NodeOptions options;
     options.arguments(
       {"--ros-args", "--params-file",
-       ament_index_cpp::get_package_share_directory(
-         "autoware_planning_validator_trajectory_checker") +
+       autoware_utils_system::get_package_share_path(
+         "autoware_planning_validator_trajectory_checker")
+           .string() +
          "/config/trajectory_checker.param.yaml",
        "--params-file",
-       ament_index_cpp::get_package_share_directory("autoware_test_utils") +
+       autoware_utils_system::get_package_share_path("autoware_test_utils").string() +
          "/config/test_vehicle_info.param.yaml"});
     options.append_parameter_override("trajectory_checker.interval.threshold", THRESHOLD_INTERVAL);
     options.append_parameter_override("default_handling_type", DEFAULT_HANDLING_TYPE);
-    node_ = std::make_shared<rclcpp::Node>("test_node", options);
+    node_ = std::make_shared<autoware::agnocast_wrapper::Node>("test_node", options);
     context_ = std::make_shared<PlanningValidatorContext>(node_.get());
     trajectory_checker_ = std::make_shared<TrajectoryChecker>();
     trajectory_checker_->init(*node_, "trajectory_checker", context_);
@@ -71,7 +73,7 @@ protected:
     context_.reset();
   }
 
-  rclcpp::Node::SharedPtr node_;
+  std::shared_ptr<autoware::agnocast_wrapper::Node> node_;
   std::shared_ptr<TrajectoryChecker> trajectory_checker_;
   std::shared_ptr<PlanningValidatorContext> context_;
 

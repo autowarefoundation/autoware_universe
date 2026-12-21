@@ -12,14 +12,15 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include "ament_index_cpp/get_package_share_directory.hpp"
 #include "gtest/gtest.h"
+#include "rclcpp/executors/single_threaded_executor.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp/time.hpp"
-#include "tf2_ros/transform_broadcaster.h"
+#include "tf2_ros/transform_broadcaster.hpp"
 
 #include <autoware/control_evaluator/control_evaluator_node.hpp>
 #include <autoware/planning_factor_interface/planning_factor_interface.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 #include <tf2/LinearMath/Quaternion.hpp>
 
 #include "autoware_planning_msgs/msg/trajectory.hpp"
@@ -63,12 +64,13 @@ protected:
     }
 
     rclcpp::init(0, nullptr);
+    executor_ = std::make_unique<rclcpp::executors::SingleThreadedExecutor>();
 
     rclcpp::NodeOptions options;
     const auto share_dir =
-      ament_index_cpp::get_package_share_directory("autoware_control_evaluator");
+      autoware_utils_system::get_package_share_path("autoware_control_evaluator").string();
     const auto autoware_test_utils_dir =
-      ament_index_cpp::get_package_share_directory("autoware_test_utils");
+      autoware_utils_system::get_package_share_path("autoware_test_utils").string();
     options.arguments(
       {"--ros-args", "-p", "output_metrics:=true", "--params-file",
        share_dir + "/config/control_evaluator.param.yaml", "--params-file",
@@ -102,7 +104,11 @@ protected:
     publishEgoPose(0.0, 0.0, 0.0);
   }
 
-  ~EvalTest() override { rclcpp::shutdown(); }
+  ~EvalTest() override
+  {
+    executor_.reset();
+    rclcpp::shutdown();
+  }
 
   void setTargetMetric(const std::string & metric_str)
   {
@@ -110,7 +116,8 @@ protected:
       return metric.name == metric_str;
     };
     metric_sub_ = rclcpp::create_subscription<MetricArrayMsg>(
-      dummy_node, "/control_evaluator/metrics", 1, [=](const MetricArrayMsg::ConstSharedPtr msg) {
+      dummy_node, "/control_evaluator/metrics", 1,
+      [this, is_target_metric](const MetricArrayMsg::ConstSharedPtr msg) {
         const auto it =
           std::find_if(msg->metric_array.begin(), msg->metric_array.end(), is_target_metric);
         if (it != msg->metric_array.end()) {
@@ -241,8 +248,8 @@ protected:
 
   void spin_some()
   {
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
+    executor_->spin_node_some(eval_node->get_node_base_interface());
+    executor_->spin_node_some(dummy_node);
     rclcpp::sleep_for(std::chrono::milliseconds(100));
   }
 
@@ -252,6 +259,7 @@ protected:
   // Node
   rclcpp::Node::SharedPtr dummy_node;
   EvalNode::SharedPtr eval_node;
+  std::unique_ptr<rclcpp::executors::SingleThreadedExecutor> executor_;
   // publishers
   rclcpp::Publisher<Trajectory>::SharedPtr traj_pub_;
   rclcpp::Publisher<Odometry>::SharedPtr odom_pub_;

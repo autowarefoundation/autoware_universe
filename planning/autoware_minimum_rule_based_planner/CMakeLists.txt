@@ -30,14 +30,21 @@ target_link_libraries(${PROJECT_NAME}_lib
   minimum_rule_based_planner_parameters
 )
 
-# Suppress deprecated-declarations warning from parameter_traits library
+# Keep warnings from the deprecated Lanelet2 API local to the library.
 target_compile_options(${PROJECT_NAME}_lib PRIVATE -Wno-deprecated-declarations)
+
+# Older generate_parameter_library versions expose a deprecated constant in parameter_traits.
+if(TARGET parameter_traits::parameter_traits)
+  target_include_directories(${PROJECT_NAME}_lib SYSTEM PUBLIC
+    $<TARGET_PROPERTY:parameter_traits::parameter_traits,INTERFACE_INCLUDE_DIRECTORIES>
+  )
+endif()
 
 autoware_agnocast_wrapper_register_node(${PROJECT_NAME}_lib
   PLUGIN "autoware::minimum_rule_based_planner::MinimumRuleBasedPlannerNode"
   EXECUTABLE ${PROJECT_NAME}_node
   ROS2_EXECUTOR SingleThreadedExecutor
-  AGNOCAST_EXECUTOR CallbackIsolatedAgnocastExecutor
+  AGNOCAST_EXECUTOR AgnocastOnlyCallbackIsolatedExecutor
 )
 
 pluginlib_export_plugin_description_file(${PROJECT_NAME} plugins.xml)
@@ -50,6 +57,8 @@ ament_auto_add_library(${PROJECT_NAME}_plugins SHARED
 target_include_directories(${PROJECT_NAME}_plugins PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/plugins
 )
+
+autoware_agnocast_wrapper_setup(${PROJECT_NAME}_plugins)
 
 target_link_libraries(${PROJECT_NAME}_plugins
   ${PROJECT_NAME}_lib

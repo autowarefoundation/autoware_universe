@@ -12,14 +12,15 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include "system_monitor/boost_process.hpp"
 #include "system_monitor/cpu_monitor/intel_cpu_monitor.hpp"
 #include "system_monitor/msr_reader/msr_reader.hpp"
 
+#include <rclcpp/executors/single_threaded_executor.hpp>
 #include <rclcpp/rclcpp.hpp>
 
 #include <boost/algorithm/string.hpp>
 #include <boost/archive/text_oarchive.hpp>
-#include <boost/process.hpp>
 
 #include <fmt/format.h>
 #include <gtest/gtest.h>
@@ -215,7 +216,8 @@ protected:
 
     // Give time to publish
     rclcpp::WallRate(2).sleep();
-    rclcpp::spin_some(monitor_->get_node_base_interface());
+    rclcpp::executors::SingleThreadedExecutor executor;
+    executor.spin_node_some(monitor_->get_node_base_interface());
   }
 };
 

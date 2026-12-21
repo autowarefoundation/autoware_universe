@@ -24,6 +24,8 @@
 #include <image_transport/image_transport.hpp>
 #include <point_cloud_msg_wrapper/point_cloud_msg_wrapper.hpp>
 
+#include <std_msgs/msg/header.hpp>
+
 #if __has_include(<cv_bridge/cv_bridge.hpp>)
 #include <cv_bridge/cv_bridge.hpp>
 #else
@@ -55,6 +57,8 @@ protected:
     const PointCloud2ConstPtr & input, const IndicesPtr & indices, PointCloud2 & output,
     const TransformInfo & transform_info) override;
 
+  float calculate_visibility_score(const PointCloud2 & input) const;
+
   rclcpp::Publisher<autoware_internal_debug_msgs::msg::Float32Stamped>::SharedPtr visibility_pub_;
 
 private:
@@ -70,11 +74,13 @@ private:
 
   // for visibility score
   int noise_threshold_;
-  int vertical_bins_;
-  int horizontal_bins_;
-
-  float min_azimuth_deg_;
-  float max_azimuth_deg_;
+  struct VisibilityParam
+  {
+    int vertical_bins;
+    int horizontal_bins;
+    float min_azimuth_deg;
+    float max_azimuth_deg;
+  } visibility_param_;
   float max_distance_;
 
   /** \brief Parameter service callback result : needed to be hold */
@@ -82,6 +88,9 @@ private:
 
   /** \brief Parameter service callback */
   rcl_interfaces::msg::SetParametersResult param_callback(const std::vector<rclcpp::Parameter> & p);
+
+  // Parameter validation helper (static, private)
+  static bool validate_visibility_param(const VisibilityParam & param, std::string & reason);
 
   bool is_cluster(const PointCloud2ConstPtr & input, std::pair<int, int> data_idx_both_ends) const
   {
@@ -99,8 +108,12 @@ private:
 
   void set_up_pointcloud_format(
     const PointCloud2ConstPtr & input, PointCloud2 & formatted_points, size_t points_size);
-  float calculate_visibility_score(const PointCloud2 & input) const;
   void publish_diagnostics(const std::vector<std::shared_ptr<const DiagnosticsBase>> & diagnostics);
+  void warn_rings_not_in_scan_order(int checked_ring_count, int unordered_ring_count);
+  void publish_outlier_pointcloud(
+    const pcl::PointCloud<InputPointType> & outlier_pcl, const std_msgs::msg::Header & header);
+  void publish_debug_times(
+    double cyclic_time_ms, double processing_time_ms, double pipeline_latency_ms);
 
 public:
   PCL_MAKE_ALIGNED_OPERATOR_NEW

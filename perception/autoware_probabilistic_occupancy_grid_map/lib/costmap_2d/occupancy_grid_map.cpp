@@ -55,6 +55,12 @@
 
 #include <sensor_msgs/point_cloud2_iterator.hpp>
 
+// nav2 1.5 (Lyrical) moved Costmap2D::raytraceLine to nav2_util::raytraceLine.
+#if __has_include(<nav2_util/raytrace_line_2d.hpp>)
+#include <nav2_util/raytrace_line_2d.hpp>
+#define AUTOWARE_NAV2_UTIL_RAYTRACE_LINE
+#endif
+
 #include <algorithm>
 
 namespace autoware::occupancy_grid_map
@@ -196,7 +202,11 @@ void OccupancyGridMap::raytraceFreespace(const PointCloud2 & pointcloud, const P
 
     constexpr unsigned int cell_raytrace_range = 10000;  // large number to ignore range threshold
     MarkCell marker(costmap_, cost_value::FREE_SPACE);
+#ifdef AUTOWARE_NAV2_UTIL_RAYTRACE_LINE
+    nav2_util::raytraceLine(marker, x0, y0, x1, y1, size_x_, cell_raytrace_range);
+#else
     raytraceLine(marker, x0, y0, x1, y1, cell_raytrace_range);
+#endif
   }
 }
 

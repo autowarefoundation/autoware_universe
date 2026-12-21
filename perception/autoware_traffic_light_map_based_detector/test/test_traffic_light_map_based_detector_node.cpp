@@ -18,6 +18,7 @@
 #include <autoware_lanelet2_extension/regulatory_elements/autoware_traffic_light.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <tf2/LinearMath/Quaternion.hpp>
+#include <tf2_ros/transform_broadcaster.hpp>
 
 #include <autoware_map_msgs/msg/lanelet_map_bin.hpp>
 #include <geometry_msgs/msg/transform_stamped.hpp>
@@ -25,7 +26,6 @@
 #include <tier4_perception_msgs/msg/traffic_light_roi_array.hpp>
 
 #include <gtest/gtest.h>
-#include <tf2_ros/transform_broadcaster.h>
 
 #include <chrono>
 #include <memory>
@@ -199,7 +199,7 @@ TEST(MapBasedDetectorNodeTest, PublishesRoiWhenAllInputsAreReceived)
     "/traffic_light_map_based_detector/expect/rois", rclcpp::QoS(1),
     [&](const TrafficLightRoiArray::SharedPtr msg) { received_expect_rois = msg; });
 
-  tf2_ros::TransformBroadcaster tf_broadcaster(test_node);
+  tf2_ros::TransformBroadcaster tf_broadcaster(*test_node);
 
   const auto stamp_sec = 0.3;
   const double max_timestamp_offset = 0.1;  // same as value set in make_node_options()

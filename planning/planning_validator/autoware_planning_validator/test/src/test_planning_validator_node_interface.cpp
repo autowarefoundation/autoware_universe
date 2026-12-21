@@ -14,9 +14,9 @@
 
 #include "autoware/planning_validator/node.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <autoware/planning_test_manager/autoware_planning_test_manager.hpp>
 #include <autoware_test_utils/autoware_test_utils.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 
 #include <gtest/gtest.h>
 
@@ -42,9 +42,9 @@ std::shared_ptr<PlanningValidatorNode> generateNode()
 {
   auto node_options = rclcpp::NodeOptions{};
   const auto autoware_test_utils_dir =
-    ament_index_cpp::get_package_share_directory("autoware_test_utils");
+    autoware_utils_system::get_package_share_path("autoware_test_utils").string();
   const auto planning_validator_dir =
-    ament_index_cpp::get_package_share_directory("autoware_planning_validator");
+    autoware_utils_system::get_package_share_path("autoware_planning_validator").string();
   node_options.arguments(
     {"--ros-args", "--params-file",
      autoware_test_utils_dir + "/config/test_vehicle_info.param.yaml", "--params-file",
@@ -56,7 +56,7 @@ std::shared_ptr<PlanningValidatorNode> generateNode()
 
 void publishMandatoryTopics(
   std::shared_ptr<PlanningInterfaceTestManager> test_manager,
-  std::shared_ptr<PlanningValidatorNode> test_target_node)
+  rclcpp::Node::SharedPtr test_target_node)
 {
   // publish necessary topics from test_manager
   test_manager->publishInput(
@@ -81,34 +81,35 @@ TEST(PlanningModuleInterfaceTest, NodeTestWithExceptionTrajectory)
 {
   auto test_manager = generateTestManager();
   auto test_target_node = generateNode();
+  const auto ros_node = test_target_node->get_rclcpp_node();
 
-  publishMandatoryTopics(test_manager, test_target_node);
+  publishMandatoryTopics(test_manager, ros_node);
 
   const std::string input_trajectory_topic = "planning_validator_node/input/trajectory";
 
   // test for normal trajectory
-  ASSERT_NO_THROW(test_manager->testWithNormalTrajectory(test_target_node, input_trajectory_topic));
+  ASSERT_NO_THROW(test_manager->testWithNormalTrajectory(ros_node, input_trajectory_topic));
   EXPECT_GE(test_manager->getReceivedTopicNum(), 1);
 
   // test for trajectory with empty/one point/overlapping point
-  ASSERT_NO_THROW(
-    test_manager->testWithAbnormalTrajectory(test_target_node, input_trajectory_topic));
+  ASSERT_NO_THROW(test_manager->testWithAbnormalTrajectory(ros_node, input_trajectory_topic));
 }
 
 TEST(PlanningModuleInterfaceTest, NodeTestWithOffTrackEgoPose)
 {
   auto test_manager = generateTestManager();
   auto test_target_node = generateNode();
+  const auto ros_node = test_target_node->get_rclcpp_node();
 
-  publishMandatoryTopics(test_manager, test_target_node);
+  publishMandatoryTopics(test_manager, ros_node);
 
   const std::string input_trajectory_topic = "planning_validator_node/input/trajectory";
   const std::string input_odometry_topic = "planning_validator_node/input/kinematics";
 
   // test for normal trajectory
-  ASSERT_NO_THROW(test_manager->testWithNormalTrajectory(test_target_node, input_trajectory_topic));
+  ASSERT_NO_THROW(test_manager->testWithNormalTrajectory(ros_node, input_trajectory_topic));
   EXPECT_GE(test_manager->getReceivedTopicNum(), 1);
 
   // test for trajectory with empty/one point/overlapping point
-  ASSERT_NO_THROW(test_manager->testWithOffTrackOdometry(test_target_node, input_odometry_topic));
+  ASSERT_NO_THROW(test_manager->testWithOffTrackOdometry(ros_node, input_odometry_topic));
 }

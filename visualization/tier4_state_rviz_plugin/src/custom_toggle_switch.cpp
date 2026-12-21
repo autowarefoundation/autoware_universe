@@ -18,7 +18,7 @@ CustomToggleSwitch::CustomToggleSwitch(QWidget * parent) : QCheckBox(parent)
   setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
   setCursor(Qt::PointingHandCursor);
 
-  connect(this, &QCheckBox::stateChanged, this, [this]() {
+  connect(this, STATE_CHANGED_SIGNAL, this, [this]() {
     if (!blockSignalsGuard) {
       update();  // Force repaint
     }
@@ -99,7 +99,11 @@ void CustomToggleSwitch::setCheckedState(bool state)
   update();  // Force repaint
 }
 
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+void CustomToggleSwitch::enterEvent(QEnterEvent * event)
+#else
 void CustomToggleSwitch::enterEvent(QEvent * event)
+#endif
 {
   isHovered = true;
   update();

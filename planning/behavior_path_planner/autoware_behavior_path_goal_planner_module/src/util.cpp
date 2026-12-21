@@ -26,17 +26,23 @@
 #include <autoware_lanelet2_extension/utility/query.hpp>
 #include <autoware_utils/ros/marker_helper.hpp>
 #include <autoware_utils_geometry/geometry.hpp>
+
+#if __has_include(<magic_enum/magic_enum.hpp>)
+#include <magic_enum/magic_enum.hpp>
+#else
 #include <magic_enum.hpp>
+#endif
+
 #include <range/v3/view/reverse.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <tf2/utils.hpp>
+#include <tf2_ros/transform_listener.hpp>
 
 #include <boost/geometry/algorithms/dispatch/distance.hpp>
 
 #include <lanelet2_core/LaneletMap.h>
 #include <lanelet2_core/primitives/Lanelet.h>
 #include <lanelet2_core/primitives/LineString.h>
-#include <tf2_ros/transform_listener.h>
 
 #include <algorithm>
 #include <limits>

@@ -17,6 +17,8 @@
 
 // Core
 #include <memory>
+#include <optional>
+#include <string>
 #include <vector>
 
 // Autoware
@@ -27,8 +29,6 @@
 #include <tier4_system_msgs/msg/driving_mode_info.hpp>
 #include <tier4_system_msgs/msg/driving_mode_mrm_state.hpp>
 #include <tier4_system_msgs/msg/driving_mode_request.hpp>
-#include <tier4_system_msgs/msg/mrm_behavior_status.hpp>
-#include <tier4_system_msgs/srv/operate_mrm.hpp>
 
 // ROS 2 core
 #include <autoware/agnocast_wrapper/node.hpp>
@@ -37,11 +37,11 @@
 namespace autoware::mrm_comfortable_stop_operator
 {
 
+using autoware_internal_planning_msgs::msg::VelocityLimit;
 using tier4_system_msgs::msg::DrivingModeFlag;
 using tier4_system_msgs::msg::DrivingModeInfo;
 using tier4_system_msgs::msg::DrivingModeMrmState;
 using tier4_system_msgs::msg::DrivingModeRequest;
-using tier4_system_msgs::msg::MrmBehaviorStatus;
 
 struct Parameters
 {
@@ -60,25 +60,20 @@ private:
   // Parameters
   Parameters params_;
 
-  // Server
-  AUTOWARE_SERVICE_PTR(tier4_system_msgs::srv::OperateMrm) service_operation_;
-
-  void operateComfortableStop(
-    AUTOWARE_SERVER_REQUEST_PTR(tier4_system_msgs::srv::OperateMrm) request,
-    AUTOWARE_SERVER_RESPONSE_PTR(tier4_system_msgs::srv::OperateMrm) response);
-
   rcl_interfaces::msg::SetParametersResult onParameter(
     const std::vector<rclcpp::Parameter> & parameters);
 
   // Publisher
-  AUTOWARE_PUBLISHER_PTR(tier4_system_msgs::msg::MrmBehaviorStatus) pub_status_;
   AUTOWARE_PUBLISHER_PTR(autoware_internal_planning_msgs::msg::VelocityLimit) pub_velocity_limit_;
   AUTOWARE_PUBLISHER_PTR(autoware_internal_planning_msgs::msg::VelocityLimitClearCommand)
   pub_velocity_limit_clear_command_;
 
-  void publishStatus() const;
   void publishVelocityLimit() const;
   void publishVelocityLimitClearCommand() const;
+
+  // Subscriber
+  AUTOWARE_SUBSCRIPTION_PTR(VelocityLimit) sub_current_velocity_limit_;
+  void onCurrentVelocityLimit(const VelocityLimit & msg);
 
   // Timer
   AUTOWARE_TIMER_PTR timer_;
@@ -86,7 +81,9 @@ private:
   void onTimer() const;
 
   // States
-  tier4_system_msgs::msg::MrmBehaviorStatus status_;
+  bool is_operating_;
+  std::string current_velocity_limit_sender_;
+  static inline const std::string sender_name_ = "mrm_comfortable_stop_operator";
 
   // Parameter callback
   rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr set_param_res_;

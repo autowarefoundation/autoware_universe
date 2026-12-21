@@ -20,6 +20,7 @@
 #include <std_srvs/srv/set_bool.hpp>
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -37,26 +38,45 @@ public:
   {
     for (const auto & instance_name : instance_names) {
       auto client = node->create_client<SetBool>(instance_name + "/trigger_node_srv");
-      trigger_clients_.push_back(client);
+      trigger_clients_.push_back(TriggerClient{client, std::nullopt});
     }
   }
 
+  // Called every timer cycle. Send the request only when the state changes, because
+  // lidar_marker_localizer clears its pose buffer every time it is enabled.
+  // Do not wait for the service, so as not to block the relay of the other pose estimators.
+  // An instance whose service is not ready yet gets the request in a later cycle.
   void set_enable(bool enabled) override
   {
-    auto request = std::make_shared<SetBool::Request>();
-    request->data = enabled;
-
-    for (auto & client : trigger_clients_) {
-      if (!client->wait_for_service(std::chrono::seconds(1))) {
-        RCLCPP_WARN(node_->get_logger(), "Service %s not available", client->get_service_name());
+    std::string unavailable_services;
+    for (auto & trigger_client : trigger_clients_) {
+      if (trigger_client.sent_state == enabled) {
         continue;
       }
-      client->async_send_request(request);
+      if (!trigger_client.client->service_is_ready()) {
+        unavailable_services += std::string(" ") + trigger_client.client->get_service_name();
+        continue;
+      }
+      auto request = std::make_shared<SetBool::Request>();
+      request->data = enabled;
+      trigger_client.client->async_send_request(request);
+      trigger_client.sent_state = enabled;
+    }
+    if (!unavailable_services.empty()) {
+      RCLCPP_WARN_STREAM_THROTTLE(
+        node_->get_logger(), *node_->get_clock(), 5000,
+        "Service not available:" << unavailable_services);
     }
   }
 
 private:
-  std::vector<rclcpp::Client<SetBool>::SharedPtr> trigger_clients_;
+  struct TriggerClient
+  {
+    rclcpp::Client<SetBool>::SharedPtr client;
+    // state sent to the instance, or nullopt if nothing has been sent yet
+    std::optional<bool> sent_state;
+  };
+  std::vector<TriggerClient> trigger_clients_;
 };
 }  // namespace autoware::pose_estimator_arbiter::stopper
 

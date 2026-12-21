@@ -1,7 +1,7 @@
 <?xml version="1.0"?>
 <package format="3">
   <name>autoware_tensorrt_yolox</name>
-  <version>0.52.0</version>
+  <version>0.53.0</version>
   <description>tensorrt library implementation for yolox</description>
 
   <author email="daisuke.nishimatsu@tier4.jp">Daisuke Nishimatsu</author>
@@ -27,19 +27,19 @@
   <depend>autoware_utils</depend>
   <depend>cv_bridge</depend>
   <depend>image_transport</depend>
+  <depend>libexpected-dev</depend>
   <depend>libopencv-dev</depend>
   <depend>perception_utils</depend>
   <depend>rclcpp</depend>
   <depend>rclcpp_components</depend>
   <depend>sensor_msgs</depend>
   <depend>tier4_perception_msgs</depend>
-  <depend>tl_expected</depend>
 
   <exec_depend>autoware_image_transport_decompressor</exec_depend>
 
-  <test_depend>ament_index_cpp</test_depend>
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>autoware_lint_common</test_depend>
+  <test_depend>autoware_utils_system</test_depend>
 
   <export>
     <build_type>ament_cmake</build_type>

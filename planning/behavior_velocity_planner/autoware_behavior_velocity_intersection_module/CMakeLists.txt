@@ -50,6 +50,7 @@ if(BUILD_TESTING)
   target_link_libraries(test_${PROJECT_NAME}
     ${PROJECT_NAME}
     yaml-cpp
+    ${autoware_utils_system_TARGETS}
   )
 endif()
 

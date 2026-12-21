@@ -14,9 +14,9 @@
 
 #include "../src/low_intensity_cluster_filter_node.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <autoware/point_types/types.hpp>
 #include <autoware_test_utils/autoware_test_utils.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 #include <point_cloud_msg_wrapper/point_cloud_msg_wrapper.hpp>
 
 #include <autoware_perception_msgs/msg/object_classification.hpp>
@@ -47,7 +47,7 @@ std::shared_ptr<LowIntensityClusterFilter> generateNode()
 {
   auto node_options = rclcpp::NodeOptions{};
   const auto raindrop_cluster_filter_dir =
-    ament_index_cpp::get_package_share_directory("autoware_raindrop_cluster_filter");
+    autoware_utils_system::get_package_share_path("autoware_raindrop_cluster_filter").string();
   node_options.arguments(
     {"--ros-args", "--params-file",
      raindrop_cluster_filter_dir + "/config/low_intensity_cluster_filter.param.yaml"});

@@ -13,8 +13,9 @@
 // limitations under the License.
 
 #include "../src/scan_ground_filter/node.hpp"
-#include "ament_index_cpp/get_package_share_directory.hpp"
-#include "tf2_ros/transform_broadcaster.h"
+#include "tf2_ros/transform_broadcaster.hpp"
+
+#include <autoware_utils_system/get_package_share_path.hpp>
 
 #include <sensor_msgs/point_cloud2_iterator.hpp>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
@@ -24,6 +25,7 @@
 #include <yaml-cpp/yaml.h>
 
 #include <memory>
+#include <string>
 #include <vector>
 
 void convertPCL2PointCloud2(
@@ -130,7 +132,7 @@ protected:
     sensor_msgs::msg::PointCloud2::SharedPtr origin_input_msg_ptr =
       std::make_shared<sensor_msgs::msg::PointCloud2>();
     const auto share_dir =
-      ament_index_cpp::get_package_share_directory("autoware_ground_segmentation");
+      autoware_utils_system::get_package_share_path("autoware_ground_segmentation").string();
     const auto pcd_path = share_dir + "/data/test.pcd";
     pcl::PointCloud<pcl::PointXYZI> cloud;
     pcl::io::loadPCDFile<pcl::PointXYZI>(pcd_path, cloud);
@@ -177,7 +179,7 @@ public:
   void parse_yaml()
   {
     const auto share_dir =
-      ament_index_cpp::get_package_share_directory("autoware_ground_segmentation");
+      autoware_utils_system::get_package_share_path("autoware_ground_segmentation").string();
     const auto config_path = share_dir + "/config/scan_ground_filter.param.yaml";
     // std::cout << "config_path:" << config_path << std::endl;
     YAML::Node config = YAML::LoadFile(config_path);

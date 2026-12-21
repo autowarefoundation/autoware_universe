@@ -12,7 +12,7 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include "../src/traffic_light_map_based_detector.hpp"
+#include "autoware/traffic_light_map_based_detector/traffic_light_map_based_detector.hpp"
 
 #include <autoware/lanelet2_utils/conversion.hpp>
 #include <autoware_lanelet2_extension/regulatory_elements/autoware_traffic_light.hpp>
@@ -21,6 +21,7 @@
 #include <tf2/LinearMath/Quaternion.hpp>
 #include <tf2/LinearMath/Transform.hpp>
 #include <tf2/LinearMath/Vector3.hpp>
+#include <tf2/buffer_core.hpp>
 
 #include <autoware_map_msgs/msg/lanelet_map_bin.hpp>
 #include <autoware_planning_msgs/msg/lanelet_route.hpp>
@@ -30,7 +31,6 @@
 #include <tier4_perception_msgs/msg/traffic_light_roi.hpp>
 
 #include <gtest/gtest.h>
-#include <tf2/buffer_core.h>
 
 #include <cmath>
 #include <memory>
@@ -231,6 +231,18 @@ TEST(TrafficLightMapBasedDetectorTest, ConstructorThrowsWhenMaxDetectionRangeIsN
   // Arrange
   auto config = make_default_config();
   config.max_detection_range = -1.0;
+  const auto map = make_test_map();
+
+  // Act & Assert
+  EXPECT_THROW(TrafficLightMapBasedDetector(config, map), std::invalid_argument);
+}
+
+TEST(TrafficLightMapBasedDetectorTest, ConstructorThrowsWhenTimestampOffsetRangeIsInverted)
+{
+  // Arrange
+  auto config = make_default_config();
+  config.min_timestamp_offset = 0.1;
+  config.max_timestamp_offset = -0.1;
   const auto map = make_test_map();
 
   // Act & Assert

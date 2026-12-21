@@ -12,13 +12,14 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include "ament_index_cpp/get_package_share_directory.hpp"
 #include "gtest/gtest.h"
+#include "rclcpp/executors/single_threaded_executor.hpp"
 #include "rclcpp/rclcpp.hpp"
 #include "rclcpp/time.hpp"
-#include "tf2_ros/transform_broadcaster.h"
+#include "tf2_ros/transform_broadcaster.hpp"
 
 #include <autoware/kinematic_evaluator/kinematic_evaluator_node.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 
 #include "diagnostic_msgs/msg/diagnostic_array.hpp"
 #include "geometry_msgs/msg/transform_stamped.hpp"
@@ -45,7 +46,7 @@ protected:
 
     rclcpp::NodeOptions options;
     const auto share_dir =
-      ament_index_cpp::get_package_share_directory("autoware_kinematic_evaluator");
+      autoware_utils_system::get_package_share_path("autoware_kinematic_evaluator").string();
     options.arguments(
       {"--ros-args", "--params-file", share_dir + "/param/kinematic_evaluator.defaults.yaml"});
 
@@ -79,7 +80,7 @@ protected:
     };
     metric_sub_ = rclcpp::create_subscription<DiagnosticArray>(
       dummy_node, "/kinematic_evaluator/metrics", 1,
-      [=](const DiagnosticArray::ConstSharedPtr msg) {
+      [this, is_target_metric](const DiagnosticArray::ConstSharedPtr msg) {
         const auto it = std::find_if(msg->status.begin(), msg->status.end(), is_target_metric);
         if (it != msg->status.end()) {
           metric_value_ = boost::lexical_cast<double>(it->values[2].value);
@@ -98,19 +99,21 @@ protected:
 
   void publishOdometry(const Odometry & odom)
   {
+    rclcpp::executors::SingleThreadedExecutor executor;
     odom_pub_->publish(odom);
-    rclcpp::spin_some(eval_node);
-    rclcpp::spin_some(dummy_node);
+    executor.spin_node_some(eval_node);
+    executor.spin_node_some(dummy_node);
     rclcpp::sleep_for(std::chrono::milliseconds(100));
   }
 
   double publishOdometryAndGetMetric(const Odometry & odom)
   {
     metric_updated_ = false;
+    rclcpp::executors::SingleThreadedExecutor executor;
     odom_pub_->publish(odom);
     while (!metric_updated_) {
-      rclcpp::spin_some(eval_node);
-      rclcpp::spin_some(dummy_node);
+      executor.spin_node_some(eval_node);
+      executor.spin_node_some(dummy_node);
       rclcpp::sleep_for(std::chrono::milliseconds(100));
     }
     return metric_value_;

@@ -1,0 +1,62 @@
+autoware_system_design_format: 0.3.0
+
+# node information
+name: TrajectoryGate.node
+
+package:
+  name: autoware_trajectory_gate
+  provider: autoware
+
+launch:
+  plugin: autoware::trajectory_gate::TrajectoryGate
+  executable: trajectory_gate_node
+  node_output: screen
+
+# interfaces
+# one input per trajectory source listed in the default config (source_ids); the driving mode
+# manager selects the source through the source service.
+subscribers:
+  - name: inputs/main/trajectory
+    message_type: autoware_planning_msgs/msg/Trajectory
+    remap_target: ~/inputs/main/trajectory
+  - name: inputs/mrm1/trajectory
+    message_type: autoware_planning_msgs/msg/Trajectory
+    remap_target: ~/inputs/mrm1/trajectory
+  - name: inputs/mrm2/trajectory
+    message_type: autoware_planning_msgs/msg/Trajectory
+    remap_target: ~/inputs/mrm2/trajectory
+
+publishers:
+  - name: trajectory
+    message_type: autoware_planning_msgs/msg/Trajectory
+    remap_target: ~/output/trajectory
+  - name: source_status
+    message_type: tier4_system_msgs/msg/TrajectorySourceStatus
+    remap_target: ~/source/status
+    qos:
+      reliability: reliable
+      durability: transient_local
+  - name: diagnostics
+    message_type: diagnostic_msgs/msg/DiagnosticArray
+    remap_target: /diagnostics
+    global: /diagnostics
+
+servers:
+  - name: source_change
+    message_type: tier4_system_msgs/srv/ChangeTrajectorySource
+    remap_target: ~/source/change
+
+# parameters
+param_files:
+  - name: config
+    default: config/trajectory_gate.param.yaml
+
+param_values: []
+
+# processes
+processes:
+  - name: gate_trajectory
+    trigger_conditions:
+      - on_input: inputs/main/trajectory
+    outcomes:
+      - to_output: trajectory

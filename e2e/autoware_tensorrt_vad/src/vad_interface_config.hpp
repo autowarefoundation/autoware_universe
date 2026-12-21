@@ -17,8 +17,7 @@
 
 #include <Eigen/Core>
 #include <Eigen/Geometry>
-
-#include <tf2_ros/buffer.h>
+#include <tf2_ros/buffer.hpp>
 
 #include <array>
 #include <map>

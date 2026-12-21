@@ -42,8 +42,8 @@ lanelet::ConstPolygons3d calcIntersectedPolygons(
   return intersected_polygons;
 }
 
-pcl::PointCloud<pcl::PointXYZ> removePointsWithinPolygons(
-  const pcl::PointCloud<pcl::PointXYZ>::Ptr & cloud_in, const lanelet::ConstPolygons3d & polygons,
+sensor_msgs::msg::PointCloud2 removePointsWithinPolygons(
+  const sensor_msgs::msg::PointCloud2 & cloud_in, const lanelet::ConstPolygons3d & polygons,
   const std::optional<float> & z_threshold_)
 {
   std::vector<PolygonCgal> cgal_polys;
@@ -55,9 +55,9 @@ pcl::PointCloud<pcl::PointXYZ> removePointsWithinPolygons(
     cgal_polys.emplace_back(cgal_poly);
   }
 
-  pcl::PointCloud<pcl::PointXYZ> filtered_cloud;
+  sensor_msgs::msg::PointCloud2 filtered_cloud;
   autoware::pointcloud_preprocessor::utils::remove_polygon_cgal_from_cloud(
-    *cloud_in, cgal_polys, filtered_cloud, z_threshold_);
+    cloud_in, cgal_polys, filtered_cloud, z_threshold_);
 
   return filtered_cloud;
 }
@@ -127,12 +127,7 @@ void VectorMapInsideAreaFilterComponent::filter(
       }
     }
   }
-  const auto filtered_pc =
-    removePointsWithinPolygons(pc_input, intersected_lanelets, z_threshold_in_base_link);
-
-  // convert to ROS message
-  pcl::toROSMsg(filtered_pc, output);
-  output.header = input->header;
+  output = removePointsWithinPolygons(*input, intersected_lanelets, z_threshold_in_base_link);
 }
 
 void VectorMapInsideAreaFilterComponent::mapCallback(

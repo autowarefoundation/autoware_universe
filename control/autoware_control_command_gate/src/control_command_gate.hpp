@@ -20,7 +20,6 @@
 #include "command/interface.hpp"
 #include "command/selector.hpp"
 
-#include <autoware_command_mode_types/sources.hpp>
 #include <diagnostic_updater/diagnostic_updater.hpp>
 #include <rclcpp/rclcpp.hpp>
 
@@ -28,7 +27,6 @@
 #include <tier4_system_msgs/msg/command_source_status.hpp>
 #include <tier4_system_msgs/srv/change_command_filter.hpp>
 #include <tier4_system_msgs/srv/change_command_source.hpp>
-#include <tier4_system_msgs/srv/select_command_source.hpp>
 
 #include <memory>
 #include <string>
@@ -42,8 +40,6 @@ public:
   explicit ControlCmdGate(const rclcpp::NodeOptions & options);
 
 private:
-  static constexpr uint16_t unknown = autoware::command_mode_types::sources::unknown;
-  static constexpr uint16_t builtin = autoware::command_mode_types::sources::builtin;
   using CommandSourceStatus = tier4_system_msgs::msg::CommandSourceStatus;
   using CommandFilterStatus = tier4_system_msgs::msg::CommandFilterStatus;
   using ChangeCommandSource = tier4_system_msgs::srv::ChangeCommandSource;
@@ -72,13 +68,6 @@ private:
 
   std::optional<uint16_t> current_source_;
   std::optional<bool> transition_flag_;
-
-  // Note: for compatibility.
-  using SelectCommandSource = tier4_system_msgs::srv::SelectCommandSource;
-  rclcpp::Service<SelectCommandSource>::SharedPtr srv_select_;
-  void on_select_source(
-    const SelectCommandSource::Request::SharedPtr req,
-    const SelectCommandSource::Response::SharedPtr res);
 };
 
 }  // namespace autoware::control_command_gate

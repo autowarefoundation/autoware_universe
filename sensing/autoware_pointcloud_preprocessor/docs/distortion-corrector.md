@@ -47,6 +47,8 @@ ros2 launch autoware_pointcloud_preprocessor distortion_corrector.launch.xml
 ## Assumptions / Known limits
 
 - The node requires time synchronization between the topics from lidars, twist, and IMU.
+- The node processes the points in the order in which they are stored in the input message, and assumes that the per-point `time_stamp` does not decrease in that order. For each point, the vehicle motion is accumulated from the previous point using the difference between their time stamps, and the twist and IMU queues are only searched forward. If a LiDAR driver stores the points in a different order (for example ring by ring, where the time stamp goes back by up to one scan period at every ring boundary), please sort the points by `time_stamp` before this node. Otherwise, the correction becomes inaccurate, especially while the vehicle is turning. The node does not check this order.
+- The points are corrected to the time of the first point stored in the input message (`header.stamp` plus the `time_stamp` of that point), so that point should be the earliest one of the scan.
 - If you want to use a 3D distortion corrector without IMU, please check that the linear and angular velocity fields of your twist message are not empty.
 - The node updates the per-point azimuth and distance values based on the undistorted XYZ coordinates when the input point cloud is in the sensor frame (not in the `base_link`) and the `update_azimuth_and_distance` parameter is set to `true`. The azimuth values are calculated using a modified version of OpenCV's `cv::fastAtan2` function.
 - Please note that updating the azimuth and distance fields increases the execution time by approximately 20%. Additionally, due to the `cv::fastAtan2` algorithm's has a maximum error of 0.3 degrees, there is a **possibility of changing the beam order for high azimuth resolution LiDAR**.
@@ -58,6 +60,42 @@ ros2 launch autoware_pointcloud_preprocessor distortion_corrector.launch.xml
 | ![Velodyne Azimuth Coordinate](./image/velodyne.drawio.png) | ![Hesai Azimuth Coordinate](./image/hesai.drawio.png) |
 | :---------------------------------------------------------: | :---------------------------------------------------: |
 |               **Velodyne azimuth coordinate**               |             **Hesai azimuth coordinate**              |
+
+## Offline use from Python
+
+The correction core (`DistortionCorrector2D` / `DistortionCorrector3D`, which the node runs) can be used from Python through `autoware_pointcloud_preprocessor.distortion_corrector`. It is built and installed with the package. It takes twists, IMU samples and point clouds serialized, as rosbags store them, or as rclpy messages, and returns an rclpy message. It needs no ROS node: no `rclpy.init()`, no executor and no TF listener, so the result depends only on the inputs.
+
+```python
+from autoware_pointcloud_preprocessor.distortion_corrector import DistortionCorrector, PointcloudValidity
+from geometry_msgs.msg import TransformStamped
+
+# Inputs, e.g. read from a rosbag: serialized messages as the bag stores them, and transforms.
+twists: list[bytes]  # geometry_msgs/msg/TwistWithCovarianceStamped
+imus: list[bytes]  # sensor_msgs/msg/Imu
+cloud: bytes  # sensor_msgs/msg/PointCloud2
+imu_to_base_link: TransformStamped
+lidar_to_base_link: TransformStamped
+
+corrector = DistortionCorrector(use_3d_distortion_correction=False)
+corrector.set_imu_transform(imu_to_base_link)  # only needed with use_imu=True
+
+# Feed twist and IMU messages in timestamp order, then undistort each cloud.
+for twist in twists:
+    corrector.insert_twist(twist)
+for imu in imus:
+    corrector.insert_imu(imu)
+undistorted, status = corrector.undistort_pointcloud(
+    cloud, lidar_to_base_link, use_imu=True, update_azimuth_and_distance=False
+)  # undistorted is a sensor_msgs.msg.PointCloud2
+if status.validity is not PointcloudValidity.VALID:
+    ...  # the cloud was returned unchanged; see status.validity
+```
+
+- Twists, IMU samples and point clouds can also be passed as message objects, but those have to be serialized first, which is slower. Transforms are always passed as message objects, since rosbags store them inside `tf2_msgs/msg/TFMessage`s.
+- Transforms have `header.frame_id` = base frame and `child_frame_id` = sensor frame, as TF provides them.
+- The twist and IMU queues follow the node's rules: a sample older than the queue front clears the queue, and samples older than the newest one by more than 1 s are dropped.
+- `status` also carries `twist_queue_empty`, `twist_timestamp_too_late`, `imu_timestamp_too_late`, `timestamp_mismatch_count`, `timestamp_mismatch_fraction` and `angle_conversion_error`, the conditions the node logs or reports as diagnostics. `angle_conversion_error` is set when `update_azimuth_and_distance=True` but the azimuth conversion could not be computed from this cloud, in which case azimuth and distance are left unchanged.
+- A message object of the wrong type raises `TypeError`, bytes that cannot be deserialized raise `ValueError`, and `insert_imu` before `set_imu_transform` raises `RuntimeError`. Bytes of another message type are not detected in every case, and may be deserialized as garbage.
 
 ## References/External links
 

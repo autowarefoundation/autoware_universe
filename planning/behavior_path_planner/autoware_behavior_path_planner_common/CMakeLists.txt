@@ -39,7 +39,8 @@ if(BUILD_TESTING)
   )
 
   target_link_libraries(test_${PROJECT_NAME}_utilities
-  ${PROJECT_NAME}
+    ${PROJECT_NAME}
+    ${autoware_utils_system_TARGETS}
   )
 
   ament_target_dependencies(test_${PROJECT_NAME}_utilities

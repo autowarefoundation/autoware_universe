@@ -17,7 +17,6 @@
 #include "autoware/freespace_planning_algorithms/rrtstar.hpp"
 
 #include <rclcpp/rclcpp.hpp>
-#include <rcpputils/filesystem_helper.hpp>
 #include <rosbag2_cpp/writer.hpp>
 #include <tf2/utils.hpp>
 
@@ -28,6 +27,7 @@
 
 #include <algorithm>
 #include <array>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <memory>
@@ -258,6 +258,9 @@ std::unique_ptr<fpa::AbstractPlanningAlgorithm> configure_rrtstar(bool informed,
   auto clock_ptr = std::make_shared<rclcpp::Clock>(RCL_ROS_TIME);
   auto algo =
     std::make_unique<fpa::RRTStar>(planner_common_param, vehicle_shape, rrtstar_param, clock_ptr);
+  // A random seed makes the plan time a random variable with a long tail. A rare plan then
+  // passes time_limit on a loaded CI runner. A fixed seed samples the same sequence every time.
+  algo->setSeed(0);
   return algo;
 }
 
@@ -353,7 +356,7 @@ bool test_algorithm(enum AlgorithmType algo_type, bool dump_rosbag = false)
       const std::string dir_name =
         "/tmp/" + rosbag_dir_prefix_table[algo_type] + "-case" + std::to_string(i);
 
-      rcpputils::fs::remove_all(dir_name);
+      std::filesystem::remove_all(dir_name);
 
       rosbag2_storage::StorageOptions storage_options;
       storage_options.uri = dir_name;
@@ -407,6 +410,39 @@ TEST(RRTStarTestSuite, Update)
 TEST(RRTStarTestSuite, InformedUpdate)
 {
   EXPECT_TRUE(test_algorithm(AlgorithmType::RRTSTAR_INFORMED_UPDATE));
+}
+
+void expectIdenticalWaypoints(
+  const fpa::PlannerWaypoints & first, const fpa::PlannerWaypoints & second)
+{
+  ASSERT_EQ(first.waypoints.size(), second.waypoints.size());
+  for (size_t i = 0; i < first.waypoints.size(); ++i) {
+    EXPECT_EQ(first.waypoints[i].pose.pose, second.waypoints[i].pose.pose) << "waypoint " << i;
+    EXPECT_EQ(first.waypoints[i].is_back, second.waypoints[i].is_back) << "waypoint " << i;
+  }
+}
+
+// Re-planning a goal on the same instance must reproduce the first result
+// exactly: any state left behind by the intermediate search would change it.
+TEST(AstarSearchTestSuite, RepeatedPlanIsIdentical)
+{
+  const auto costmap_msg = construct_cost_map(150, 150, 0.2, 10);
+  auto astar = configure_astar(false);
+  astar->setMap(costmap_msg);
+
+  const auto start = create_pose_msg(start_pose);
+  const auto goal_a = create_pose_msg(goal_pose1);
+  const auto goal_b = create_pose_msg(goal_pose3);
+
+  ASSERT_TRUE(astar->makePlan(start, goal_a));
+  const auto first_result = astar->getWaypoints();
+
+  ASSERT_TRUE(astar->makePlan(start, goal_b));
+
+  ASSERT_TRUE(astar->makePlan(start, goal_a));
+  const auto second_result = astar->getWaypoints();
+
+  expectIdenticalWaypoints(first_result, second_result);
 }
 
 enum class MonotonicityType { INCREASING, DECREASING, NONE };

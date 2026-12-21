@@ -14,8 +14,8 @@
 
 #include "autoware/predicted_path_postprocessor/processor/refine_by_speed.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <autoware_utils_geometry/geometry.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 #include <rclcpp/rclcpp.hpp>
 
 #include <autoware_perception_msgs/msg/predicted_objects.hpp>
@@ -23,6 +23,7 @@
 #include <gtest/gtest.h>
 
 #include <memory>
+#include <string>
 #include <vector>
 
 namespace autoware::predicted_path_postprocessor::testing
@@ -41,7 +42,8 @@ protected:
     rclcpp::init(0, nullptr);
 
     const auto package_dir =
-      ament_index_cpp::get_package_share_directory("autoware_predicted_path_postprocessor");
+      autoware_utils_system::get_package_share_path("autoware_predicted_path_postprocessor")
+        .string();
 
     auto node_options = rclcpp::NodeOptions();
     node_options.arguments(

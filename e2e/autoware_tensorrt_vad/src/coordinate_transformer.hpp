@@ -17,10 +17,9 @@
 
 #include <Eigen/Dense>
 #include <tf2_eigen/tf2_eigen.hpp>
+#include <tf2_ros/buffer.hpp>
 
 #include <geometry_msgs/msg/transform_stamped.hpp>
-
-#include <tf2_ros/buffer.h>
 
 #include <memory>
 #include <optional>

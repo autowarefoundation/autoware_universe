@@ -1,6 +1,7 @@
 /**:
   ros__parameters:
     base_frame: base_link
+    output_point_type: XYZIRC
     use_imu: true
     use_3d_distortion_correction: false
     distance_ratio: 1.03
@@ -9,8 +10,6 @@
     timestamp_mismatch_fraction_threshold: 0.01
     enable_ring_outlier_filter: true
     max_input_point_count: 691200  # Hesai OT128, dual return, high resolution mode
-    max_ring_count: 128
-    max_points_per_ring: 7200
     max_twist_frequency_hz: 200.0
     max_imu_frequency_hz: 200.0
 

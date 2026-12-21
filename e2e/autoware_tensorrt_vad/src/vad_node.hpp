@@ -52,8 +52,8 @@
 #else
 #include <cv_bridge/cv_bridge.h>  // for ROS 2 Humble or older
 #endif
-#include <tf2_ros/buffer.h>
-#include <tf2_ros/transform_listener.h>
+#include <tf2_ros/buffer.hpp>
+#include <tf2_ros/transform_listener.hpp>
 
 #include <cmath>
 #include <functional>

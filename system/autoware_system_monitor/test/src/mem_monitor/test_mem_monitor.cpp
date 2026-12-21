@@ -12,14 +12,15 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include "system_monitor/boost_process.hpp"
 #include "system_monitor/mem_monitor/mem_monitor.hpp"
 
+#include <rclcpp/executors/single_threaded_executor.hpp>
 #include <rclcpp/rclcpp.hpp>
 
 #include <boost/algorithm/string.hpp>
 #include <boost/filesystem.hpp>
 #include <boost/format.hpp>
-#include <boost/process.hpp>
 
 #include <fmt/format.h>
 #include <gtest/gtest.h>
@@ -153,9 +154,10 @@ protected:
     monitor_->update();
 
     // Wait for the diagnostic message to be received
+    rclcpp::executors::SingleThreadedExecutor executor;
     auto start = std::chrono::steady_clock::now();
     while (true) {
-      rclcpp::spin_some(monitor_->get_node_base_interface());
+      executor.spin_node_some(monitor_->get_node_base_interface());
       if (monitor_->findDiagStatus(name, status)) {
         return true;
       }

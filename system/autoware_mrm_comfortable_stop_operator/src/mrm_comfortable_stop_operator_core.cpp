@@ -31,19 +31,17 @@ MrmComfortableStopOperator::MrmComfortableStopOperator(const rclcpp::NodeOptions
   params_.max_jerk = declare_parameter<double>("max_jerk");
   params_.min_jerk = declare_parameter<double>("min_jerk");
 
-  // Server
-  service_operation_ = create_service<tier4_system_msgs::srv::OperateMrm>(
-    "~/input/mrm/comfortable_stop/operate", std::bind(
-                                              &MrmComfortableStopOperator::operateComfortableStop,
-                                              this, std::placeholders::_1, std::placeholders::_2));
-
   // Publisher
-  pub_status_ = create_publisher<MrmBehaviorStatus>("~/output/mrm/comfortable_stop/status", 1);
   pub_velocity_limit_ = create_publisher<autoware_internal_planning_msgs::msg::VelocityLimit>(
     "~/output/velocity_limit", rclcpp::QoS{1}.transient_local());
   pub_velocity_limit_clear_command_ =
     create_publisher<autoware_internal_planning_msgs::msg::VelocityLimitClearCommand>(
       "~/output/velocity_limit/clear", rclcpp::QoS{1}.transient_local());
+
+  // Subscriber
+  sub_current_velocity_limit_ = create_subscription<VelocityLimit>(
+    "~/input/current_velocity_limit", rclcpp::QoS{1}.transient_local(),
+    std::bind(&MrmComfortableStopOperator::onCurrentVelocityLimit, this, std::placeholders::_1));
 
   // Timer
   const auto update_period_ns = rclcpp::Rate(params_.update_rate).period();
@@ -51,7 +49,7 @@ MrmComfortableStopOperator::MrmComfortableStopOperator(const rclcpp::NodeOptions
     this, get_clock(), update_period_ns, std::bind(&MrmComfortableStopOperator::onTimer, this));
 
   // Initialize
-  status_.state = MrmBehaviorStatus::AVAILABLE;
+  is_operating_ = false;
 
   // Parameter Callback
   set_param_res_ = add_on_set_parameters_callback(
@@ -68,30 +66,20 @@ MrmComfortableStopOperator::MrmComfortableStopOperator(const rclcpp::NodeOptions
     std::bind(&MrmComfortableStopOperator::onDrivingModeInfo, this, std::placeholders::_1));
 }
 
-void MrmComfortableStopOperator::operateComfortableStop(
-  AUTOWARE_SERVER_REQUEST_PTR(tier4_system_msgs::srv::OperateMrm) request,
-  AUTOWARE_SERVER_RESPONSE_PTR(tier4_system_msgs::srv::OperateMrm) response)
-{
-  if (request->operate == true) {
-    publishVelocityLimit();
-    status_.state = MrmBehaviorStatus::OPERATING;
-    response->response.success = true;
-  } else {
-    publishVelocityLimitClearCommand();
-    status_.state = MrmBehaviorStatus::AVAILABLE;
-    response->response.success = true;
-  }
-}
-
 void MrmComfortableStopOperator::onDrivingModeRequest(const DrivingModeRequest & msg)
 {
   if (msg.mode == driving_mode_id_) {
     publishVelocityLimit();
-    status_.state = MrmBehaviorStatus::OPERATING;
+    is_operating_ = true;
   } else {
     publishVelocityLimitClearCommand();
-    status_.state = MrmBehaviorStatus::AVAILABLE;
+    is_operating_ = false;
   }
+}
+
+void MrmComfortableStopOperator::onCurrentVelocityLimit(const VelocityLimit & msg)
+{
+  current_velocity_limit_sender_ = msg.sender;
 }
 
 void MrmComfortableStopOperator::onDrivingModeInfo(const DrivingModeInfo & msg)
@@ -112,7 +100,7 @@ void MrmComfortableStopOperator::publishDrivingModeActive() const
 
   tier4_system_msgs::msg::DrivingModeFlagItem item;
   item.mode = driving_mode_id_.value();
-  item.flag = (status_.state == MrmBehaviorStatus::OPERATING);
+  item.flag = is_operating_;
 
   DrivingModeFlag msg;
   msg.stamp = this->now();
@@ -123,23 +111,13 @@ void MrmComfortableStopOperator::publishDrivingModeActive() const
 void MrmComfortableStopOperator::publishMrmState() const
 {
   using tier4_system_msgs::msg::DrivingModeMrmStateItem;
-  const auto convert_mrm_state = [](const uint8_t state) {
-    // clang-format off
-    switch (state) {
-      case MrmBehaviorStatus::AVAILABLE: return DrivingModeMrmStateItem::NORMAL;
-      case MrmBehaviorStatus::OPERATING: return DrivingModeMrmStateItem::OPERATING;
-      default:                           return DrivingModeMrmStateItem::UNKNOWN;
-    }
-    // clang-format on
-  };
-
   if (!driving_mode_id_) {
     return;
   }
 
   DrivingModeMrmStateItem item;
   item.mode = driving_mode_id_.value();
-  item.state = convert_mrm_state(status_.state);
+  item.state = is_operating_ ? DrivingModeMrmStateItem::OPERATING : DrivingModeMrmStateItem::NORMAL;
 
   auto msg = ALLOCATE_OUTPUT_MESSAGE_UNIQUE(pub_mrm_state_);
   msg->stamp = this->now();
@@ -161,14 +139,6 @@ rcl_interfaces::msg::SetParametersResult MrmComfortableStopOperator::onParameter
   return result;
 }
 
-void MrmComfortableStopOperator::publishStatus() const
-{
-  auto status = ALLOCATE_OUTPUT_MESSAGE_UNIQUE(pub_status_);
-  *status = status_;
-  status->stamp = this->now();
-  pub_status_->publish(std::move(status));
-}
-
 void MrmComfortableStopOperator::publishVelocityLimit() const
 {
   auto velocity_limit = ALLOCATE_OUTPUT_MESSAGE_UNIQUE(pub_velocity_limit_);
@@ -178,25 +148,29 @@ void MrmComfortableStopOperator::publishVelocityLimit() const
   velocity_limit->constraints.min_acceleration = static_cast<float>(params_.min_acceleration);
   velocity_limit->constraints.max_jerk = static_cast<float>(params_.max_jerk);
   velocity_limit->constraints.min_jerk = static_cast<float>(params_.min_jerk);
-  velocity_limit->sender = "mrm_comfortable_stop_operator";
+  velocity_limit->sender = sender_name_;
 
   pub_velocity_limit_->publish(std::move(velocity_limit));
 }
 
 void MrmComfortableStopOperator::publishVelocityLimitClearCommand() const
 {
+  // Clear the velocity limit only if it is currently set by this node.
+  if (current_velocity_limit_sender_ != sender_name_) {
+    return;
+  }
+
   auto velocity_limit_clear_command =
     ALLOCATE_OUTPUT_MESSAGE_UNIQUE(pub_velocity_limit_clear_command_);
   velocity_limit_clear_command->stamp = this->now();
   velocity_limit_clear_command->command = true;
-  velocity_limit_clear_command->sender = "mrm_comfortable_stop_operator";
+  velocity_limit_clear_command->sender = sender_name_;
 
   pub_velocity_limit_clear_command_->publish(std::move(velocity_limit_clear_command));
 }
 
 void MrmComfortableStopOperator::onTimer() const
 {
-  publishStatus();
   publishDrivingModeActive();
   publishMrmState();
 }

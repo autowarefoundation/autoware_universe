@@ -65,6 +65,11 @@ ament_auto_add_library(${PROJECT_NAME} SHARED
   src/utils/trajectory_utils.cpp
   src/utils/geometry_utils.cpp
 )
+# GCC 15 reports a false -Wmaybe-uninitialized inside Boost.Geometry disjoint (linear_areal.hpp)
+# for src/utils/geometry_utils.cpp.
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 15)
+  target_compile_options(${PROJECT_NAME} PRIVATE -Wno-error=maybe-uninitialized)
+endif()
 
 autoware_agnocast_wrapper_setup(${PROJECT_NAME})
 
@@ -78,7 +83,7 @@ rclcpp_components_register_node(${PROJECT_NAME}
 
 if(BUILD_TESTING)
   ament_add_ros_isolated_gtest(test_${PROJECT_NAME} test/test_path_optimizer_node_interface.cpp)
-  target_link_libraries(test_${PROJECT_NAME} ${PROJECT_NAME})
+  target_link_libraries(test_${PROJECT_NAME} ${PROJECT_NAME} ${autoware_utils_system_TARGETS})
 endif()
 
 ament_auto_package(INSTALL_TO_SHARE launch config rviz)

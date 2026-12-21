@@ -16,6 +16,7 @@
 
 #include <autoware_test_utils/autoware_test_utils.hpp>
 #include <autoware_utils_uuid/uuid_helper.hpp>
+#include <rclcpp/executors/single_threaded_executor.hpp>
 #include <rclcpp/parameter_value.hpp>
 
 #include <rosgraph_msgs/msg/clock.hpp>
@@ -78,12 +79,12 @@ protected:
         "/trajectory_selector_node/input/trajectories_backup", 1);
 
     output_sub_ =
-      test_node_->create_subscription<autoware_internal_planning_msgs::msg::CandidateTrajectories>(
-        "/trajectory_selector_node/output/trajectories", 1,
-        [this](
-          const autoware_internal_planning_msgs::msg::CandidateTrajectories::ConstSharedPtr msg) {
-          last_output_ = msg;
-        });
+      test_node_
+        ->create_subscription<autoware_internal_planning_msgs::msg::ScoredCandidateTrajectories>(
+          "/trajectory_selector_node/output/scored_trajectories", 1,
+          [this](
+            const autoware_internal_planning_msgs::msg::ScoredCandidateTrajectories::ConstSharedPtr
+              msg) { last_output_ = msg; });
 
     // Seed the simulated clock at t = 1 s to avoid zero-time edge cases.
     // Publishing immediately triggers the initial (warm-up) timer fire because the node's
@@ -91,9 +92,10 @@ protected:
     // is already past. After the initial spins the next deadline is t = 1.0 s + 150 ms.
     sim_time_ = rclcpp::Time(0, 0, RCL_ROS_TIME) + rclcpp::Duration(std::chrono::seconds(1));
     publish_clock();
+    rclcpp::executors::SingleThreadedExecutor executor;
     for (int i = 0; i < 10; ++i) {
-      rclcpp::spin_some(node_under_test_->get_node_base_interface());
-      rclcpp::spin_some(test_node_);
+      executor.spin_node_some(node_under_test_->get_node_base_interface());
+      executor.spin_node_some(test_node_);
     }
   }
 
@@ -113,9 +115,10 @@ protected:
    */
   void spin_for_messages(int iterations = 10)
   {
+    rclcpp::executors::SingleThreadedExecutor executor;
     for (int i = 0; i < iterations; ++i) {
-      rclcpp::spin_some(node_under_test_->get_node_base_interface());
-      rclcpp::spin_some(test_node_);
+      executor.spin_node_some(node_under_test_->get_node_base_interface());
+      executor.spin_node_some(test_node_);
     }
   }
 
@@ -127,7 +130,7 @@ protected:
    * No wall-clock sleeping is performed; all timing is driven by /clock
    * messages published to the nodes.
    *
-   * Two spin_some() calls are made for node_under_test_ after each clock
+   * Two spin_node_some() calls are made for node_under_test_ after each clock
    * advance: the first delivers the /clock update (which may mark a timer
    * as ready), the second executes any newly-ready timer callback.
    */
@@ -136,19 +139,20 @@ protected:
     const rclcpp::Duration & timeout = rclcpp::Duration(std::chrono::seconds(1)),
     const rclcpp::Duration & step = rclcpp::Duration(std::chrono::milliseconds(10)))
   {
+    rclcpp::executors::SingleThreadedExecutor executor;
     const rclcpp::Time deadline = sim_time_ + timeout;
     while (rclcpp::ok()) {
-      rclcpp::spin_some(node_under_test_->get_node_base_interface());
-      rclcpp::spin_some(test_node_);
+      executor.spin_node_some(node_under_test_->get_node_base_interface());
+      executor.spin_node_some(test_node_);
       if (condition()) return true;
       if (sim_time_ >= deadline) break;
       sim_time_ = sim_time_ + step;
       publish_clock();
       // First spin: delivers the clock update and may mark the timer as ready.
-      rclcpp::spin_some(node_under_test_->get_node_base_interface());
+      executor.spin_node_some(node_under_test_->get_node_base_interface());
       // Second spin: executes any timer callback that became ready above.
-      rclcpp::spin_some(node_under_test_->get_node_base_interface());
-      rclcpp::spin_some(test_node_);
+      executor.spin_node_some(node_under_test_->get_node_base_interface());
+      executor.spin_node_some(test_node_);
     }
     return false;
   }
@@ -215,9 +219,9 @@ protected:
   rclcpp::Publisher<autoware_internal_planning_msgs::msg::CandidateTrajectories>::SharedPtr
     backup_traj_pub_;
 
-  rclcpp::Subscription<autoware_internal_planning_msgs::msg::CandidateTrajectories>::SharedPtr
+  rclcpp::Subscription<autoware_internal_planning_msgs::msg::ScoredCandidateTrajectories>::SharedPtr
     output_sub_;
-  autoware_internal_planning_msgs::msg::CandidateTrajectories::ConstSharedPtr last_output_;
+  autoware_internal_planning_msgs::msg::ScoredCandidateTrajectories::ConstSharedPtr last_output_;
 };
 
 TEST_F(TrajectorySelectorNodeTest, FiltersTrajectoriesViaPlugin)
@@ -228,18 +232,20 @@ TEST_F(TrajectorySelectorNodeTest, FiltersTrajectoriesViaPlugin)
   const auto now = sim_time_;
   autoware_internal_planning_msgs::msg::CandidateTrajectories msg;
 
-  add_trajectory(msg, "SafePlanner", 10.0, now);
-  add_trajectory(msg, "RejectedPlanner", -999.0, now);
+  add_trajectory(msg, "DiffusionPlanner_Safe", 10.0, now);
+  add_trajectory(msg, "DiffusionPlanner_Rejected", -999.0, now);
 
   traj_pub_->publish(msg);
 
   ASSERT_TRUE(spin_until(
-    [this] { return last_output_ != nullptr && !last_output_->candidate_trajectories.empty(); },
+    [this] {
+      return last_output_ != nullptr && !last_output_->scored_candidate_trajectories.empty();
+    },
     rclcpp::Duration(std::chrono::seconds(1))));
 
-  EXPECT_EQ(last_output_->candidate_trajectories.size(), 1u);
+  EXPECT_EQ(last_output_->scored_candidate_trajectories.size(), 1u);
   ASSERT_EQ(last_output_->generator_info.size(), 1u);
-  EXPECT_EQ(last_output_->generator_info.front().generator_name.data, "SafePlanner");
+  EXPECT_EQ(last_output_->generator_info.front().generator_name.data, "DiffusionPlanner_Safe");
 }
 
 TEST_F(TrajectorySelectorNodeTest, ImmediateOutputOnGenerativeInput)
@@ -316,7 +322,7 @@ TEST_F(TrajectorySelectorNodeTest, HandlesPluginRejection)
   traj_pub_->publish(msg);
 
   ASSERT_TRUE(spin_until([this] { return last_output_ != nullptr; }));
-  EXPECT_EQ(last_output_->candidate_trajectories.size(), 0u);
+  EXPECT_EQ(last_output_->scored_candidate_trajectories.size(), 0u);
 }
 
 TEST_F(TrajectorySelectorNodeTest, NoPublishWhenOdometryMissing)

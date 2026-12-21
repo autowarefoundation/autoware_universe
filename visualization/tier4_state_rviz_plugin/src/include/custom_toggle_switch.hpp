@@ -25,6 +25,12 @@ class CustomToggleSwitch : public QCheckBox
   Q_OBJECT
 
 public:
+#if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
+  static constexpr auto STATE_CHANGED_SIGNAL = &QCheckBox::checkStateChanged;
+#else
+  static constexpr auto STATE_CHANGED_SIGNAL = &QCheckBox::stateChanged;
+#endif
+
   explicit CustomToggleSwitch(QWidget * parent = nullptr);
   QSize sizeHint() const override;
   void setCheckedState(bool state);
@@ -32,7 +38,12 @@ public:
 protected:
   void paintEvent(QPaintEvent * event) override;
   void mouseReleaseEvent(QMouseEvent * event) override;
+  // Qt 6 changed the enterEvent() argument from QEvent to QEnterEvent.
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+  void enterEvent(QEnterEvent * event) override;
+#else
   void enterEvent(QEvent * event) override;
+#endif
   void leaveEvent(QEvent * event) override;
 
 private:

@@ -82,7 +82,8 @@ TEST_F(LaneletEdgeCaseTest, ConvertLaneletInvalidSpeedLimit)
   lanelet_map_ptr_->add(lanelet);
 
   // This should throw due to std::stof failing
-  EXPECT_THROW(convert_to_internal_lanelet_map(lanelet_map_ptr_), std::invalid_argument);
+  EXPECT_THROW(
+    static_cast<void>(convert_to_internal_lanelet_map(lanelet_map_ptr_)), std::invalid_argument);
 }
 
 // Test edge case: Lanelet with extreme speed limit values
@@ -251,7 +252,7 @@ TEST_F(LaneletEdgeCaseTest, ConvertUnicodeAttributes)
   lanelet_map_ptr_->add(lanelet);
 
   // Should handle unicode attributes without crashing
-  EXPECT_NO_THROW(convert_to_internal_lanelet_map(lanelet_map_ptr_));
+  EXPECT_NO_THROW(static_cast<void>(convert_to_internal_lanelet_map(lanelet_map_ptr_)));
 }
 
 }  // namespace autoware::diffusion_planner::test

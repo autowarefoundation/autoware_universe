@@ -66,14 +66,14 @@
 namespace autoware::pointcloud_preprocessor
 {
 CropBoxFilterComponent::CropBoxFilterComponent(const rclcpp::NodeOptions & options)
-: Filter("CropBoxFilter", options)
+: AgnocastFilter("CropBoxFilter", options)
 {
   // initialize debug tool
   {
-    using autoware_utils::DebugPublisher;
     using autoware_utils::StopWatch;
     stop_watch_ptr_ = std::make_unique<StopWatch<std::chrono::milliseconds>>();
-    debug_publisher_ = std::make_unique<DebugPublisher>(this, this->get_name());
+    debug_publisher_ =
+      std::make_unique<autoware_utils::BasicDebugPublisher<NodeType>>(this, this->get_name());
     stop_watch_ptr_->tic("cyclic_time");
     stop_watch_ptr_->tic("processing_time");
   }
@@ -95,11 +95,11 @@ CropBoxFilterComponent::CropBoxFilterComponent(const rclcpp::NodeOptions & optio
   }
 
   // Diagnostic
-  diagnostics_interface_ =
-    std::make_unique<autoware_utils::DiagnosticsInterface>(this, this->get_fully_qualified_name());
+  diagnostics_interface_ = std::make_unique<autoware_utils::BasicDiagnosticsInterface<NodeType>>(
+    this, this->get_fully_qualified_name());
   // set additional publishers
   {
-    rclcpp::PublisherOptions pub_options;
+    AUTOWARE_PUBLISHER_OPTIONS pub_options;
     pub_options.qos_overriding_options = rclcpp::QosOverridingOptions::with_default_policies();
     crop_box_polygon_pub_ = this->create_publisher<geometry_msgs::msg::PolygonStamped>(
       "~/crop_box_polygon", 10, pub_options);
@@ -141,17 +141,19 @@ void CropBoxFilterComponent::faster_filter(
   int y_offset = input->fields[pcl::getFieldIndex(*input, "y")].offset;
   int z_offset = input->fields[pcl::getFieldIndex(*input, "z")].offset;
 
-  output.data.resize(input->data.size());
+  const auto input_size = input->data.size();
+  const auto * input_data = input->data.data();
+  output.data.resize(input_size);
   size_t output_size = 0;
 
   int skipped_count = 0;
 
-  for (size_t global_offset = 0; global_offset + input->point_step <= input->data.size();
+  for (size_t global_offset = 0; global_offset + input->point_step <= input_size;
        global_offset += input->point_step) {
     Eigen::Vector4f point;
-    std::memcpy(&point[0], &input->data[global_offset + x_offset], sizeof(float));
-    std::memcpy(&point[1], &input->data[global_offset + y_offset], sizeof(float));
-    std::memcpy(&point[2], &input->data[global_offset + z_offset], sizeof(float));
+    std::memcpy(&point[0], input_data + global_offset + x_offset, sizeof(float));
+    std::memcpy(&point[1], input_data + global_offset + y_offset, sizeof(float));
+    std::memcpy(&point[2], input_data + global_offset + z_offset, sizeof(float));
     point[3] = 1;
 
     if (!std::isfinite(point[0]) || !std::isfinite(point[1]) || !std::isfinite(point[2])) {
@@ -167,7 +169,7 @@ void CropBoxFilterComponent::faster_filter(
                            point[1] > param_.min_y && point[1] < param_.max_y &&
                            point[0] > param_.min_x && point[0] < param_.max_x;
     if ((!param_.negative && point_is_inside) || (param_.negative && !point_is_inside)) {
-      memcpy(&output.data[output_size], &input->data[global_offset], input->point_step);
+      memcpy(&output.data[output_size], input_data + global_offset, input->point_step);
 
       if (transform_info.need_transform) {
         std::memcpy(&output.data[output_size + x_offset], &point[0], sizeof(float));
@@ -218,18 +220,18 @@ void CropBoxFilterComponent::faster_filter(
       "debug/pipeline_latency_ms", pipeline_latency_ms);
   }
 
-  auto latency_diagnostics = std::make_shared<LatencyDiagnostics>(
+  auto latency_diagnostics = std::make_shared<GenericLatencyDiagnostics<NodeType>>(
     input->header.stamp, processing_time_ms, pipeline_latency_ms,
     param_.processing_time_threshold_sec * 1000.0);
-  auto pass_rate_diagnostics = std::make_shared<PassRateDiagnostics>(
+  auto pass_rate_diagnostics = std::make_shared<GenericPassRateDiagnostics<NodeType>>(
     static_cast<int>(input->width * input->height), static_cast<int>(output.width * output.height));
-  auto crop_box_diagnostics = std::make_shared<CropBoxDiagnostics>(skipped_count);
+  auto crop_box_diagnostics = std::make_shared<GenericCropBoxDiagnostics<NodeType>>(skipped_count);
 
   publish_diagnostics({latency_diagnostics, pass_rate_diagnostics, crop_box_diagnostics});
 }
 
 void CropBoxFilterComponent::publish_diagnostics(
-  const std::vector<std::shared_ptr<const DiagnosticsBase>> & diagnostics)
+  const std::vector<std::shared_ptr<const GenericDiagnosticsBase<NodeType>>> & diagnostics)
 {
   diagnostics_interface_->clear();
 
@@ -278,32 +280,32 @@ void CropBoxFilterComponent::publish_crop_box_polygon()
   const double z1 = param_.min_z;
   const double z2 = param_.max_z;
 
-  geometry_msgs::msg::PolygonStamped polygon_msg;
-  polygon_msg.header.frame_id = tf_input_frame_;
-  polygon_msg.header.stamp = get_clock()->now();
-  polygon_msg.polygon.points.push_back(generatePoint(x1, y1, z1));
-  polygon_msg.polygon.points.push_back(generatePoint(x2, y2, z1));
-  polygon_msg.polygon.points.push_back(generatePoint(x3, y3, z1));
-  polygon_msg.polygon.points.push_back(generatePoint(x4, y4, z1));
-  polygon_msg.polygon.points.push_back(generatePoint(x1, y1, z1));
+  auto polygon_msg = ALLOCATE_OUTPUT_MESSAGE_UNIQUE(crop_box_polygon_pub_);
+  polygon_msg->header.frame_id = tf_input_frame_;
+  polygon_msg->header.stamp = get_clock()->now();
+  polygon_msg->polygon.points.push_back(generatePoint(x1, y1, z1));
+  polygon_msg->polygon.points.push_back(generatePoint(x2, y2, z1));
+  polygon_msg->polygon.points.push_back(generatePoint(x3, y3, z1));
+  polygon_msg->polygon.points.push_back(generatePoint(x4, y4, z1));
+  polygon_msg->polygon.points.push_back(generatePoint(x1, y1, z1));
 
-  polygon_msg.polygon.points.push_back(generatePoint(x1, y1, z2));
+  polygon_msg->polygon.points.push_back(generatePoint(x1, y1, z2));
 
-  polygon_msg.polygon.points.push_back(generatePoint(x2, y2, z2));
-  polygon_msg.polygon.points.push_back(generatePoint(x2, y2, z1));
-  polygon_msg.polygon.points.push_back(generatePoint(x2, y2, z2));
+  polygon_msg->polygon.points.push_back(generatePoint(x2, y2, z2));
+  polygon_msg->polygon.points.push_back(generatePoint(x2, y2, z1));
+  polygon_msg->polygon.points.push_back(generatePoint(x2, y2, z2));
 
-  polygon_msg.polygon.points.push_back(generatePoint(x3, y3, z2));
-  polygon_msg.polygon.points.push_back(generatePoint(x3, y3, z1));
-  polygon_msg.polygon.points.push_back(generatePoint(x3, y3, z2));
+  polygon_msg->polygon.points.push_back(generatePoint(x3, y3, z2));
+  polygon_msg->polygon.points.push_back(generatePoint(x3, y3, z1));
+  polygon_msg->polygon.points.push_back(generatePoint(x3, y3, z2));
 
-  polygon_msg.polygon.points.push_back(generatePoint(x4, y4, z2));
-  polygon_msg.polygon.points.push_back(generatePoint(x4, y4, z1));
-  polygon_msg.polygon.points.push_back(generatePoint(x4, y4, z2));
+  polygon_msg->polygon.points.push_back(generatePoint(x4, y4, z2));
+  polygon_msg->polygon.points.push_back(generatePoint(x4, y4, z1));
+  polygon_msg->polygon.points.push_back(generatePoint(x4, y4, z2));
 
-  polygon_msg.polygon.points.push_back(generatePoint(x1, y1, z2));
+  polygon_msg->polygon.points.push_back(generatePoint(x1, y1, z2));
 
-  crop_box_polygon_pub_->publish(polygon_msg);
+  crop_box_polygon_pub_->publish(std::move(polygon_msg));
 }
 
 rcl_interfaces::msg::SetParametersResult CropBoxFilterComponent::param_callback(

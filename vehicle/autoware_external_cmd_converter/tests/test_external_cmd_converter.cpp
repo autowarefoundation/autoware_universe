@@ -14,8 +14,8 @@
 
 #include "autoware_external_cmd_converter/node.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <autoware_test_utils/autoware_test_utils.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 #include <rclcpp/clock.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <rclcpp/time.hpp>
@@ -49,7 +49,7 @@ public:
   {
     auto node_options = rclcpp::NodeOptions{};
     const auto external_cmd_converter_dir =
-      ament_index_cpp::get_package_share_directory("autoware_external_cmd_converter");
+      autoware_utils_system::get_package_share_path("autoware_external_cmd_converter").string();
     node_options.arguments(
       {"--ros-args", "--params-file",
        external_cmd_converter_dir + "/config/test_external_cmd_converter.param.yaml"});
@@ -207,7 +207,7 @@ TEST_F(TestExternalCmdConverter, testGetShiftVelocitySign)
 TEST_F(TestExternalCmdConverter, testCalculateAcc)
 {
   const auto map_dir =
-    ament_index_cpp::get_package_share_directory("autoware_raw_vehicle_cmd_converter");
+    autoware_utils_system::get_package_share_path("autoware_raw_vehicle_cmd_converter").string();
   const auto accel_map_path = map_dir + "/data/default/accel_map.csv";
   const auto brake_map_path = map_dir + "/data/default/brake_map.csv";
   initialize_maps(accel_map_path, brake_map_path);

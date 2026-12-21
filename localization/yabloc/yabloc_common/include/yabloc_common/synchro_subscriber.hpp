@@ -15,14 +15,14 @@
 #ifndef YABLOC_COMMON__SYNCHRO_SUBSCRIBER_HPP_
 #define YABLOC_COMMON__SYNCHRO_SUBSCRIBER_HPP_
 
+#include <message_filters/subscriber.hpp>
+#include <message_filters/sync_policies/approximate_time.hpp>
+#include <message_filters/time_synchronizer.hpp>
 #include <rclcpp/rclcpp.hpp>
-
-#include <message_filters/subscriber.h>
-#include <message_filters/sync_policies/approximate_time.h>
-#include <message_filters/time_synchronizer.h>
 
 #include <memory>
 #include <string>
+#include <type_traits>
 
 namespace yabloc::common
 {
@@ -42,8 +42,8 @@ public:
     using std::placeholders::_2;
     using Synchronizer = message_filters::Synchronizer<SyncPolicy>;
 
-    sub1_ = std::make_shared<Sub1>(n, topic1);
-    sub2_ = std::make_shared<Sub2>(n, topic2);
+    sub1_ = std::make_shared<Sub1>(n, topic1, to_message_filters_qos<Sub1>(rclcpp::QoS{10}));
+    sub2_ = std::make_shared<Sub2>(n, topic2, to_message_filters_qos<Sub2>(rclcpp::QoS{10}));
     synchronizer_ = std::make_shared<Synchronizer>(SyncPolicy(80), *sub1_, *sub2_);
     synchronizer_->registerCallback(std::bind(&SynchroSubscriber::raw_callback, this, _1, _2));
   }
@@ -51,6 +51,20 @@ public:
   void set_callback(const UserCallback & callback) { user_callback_ = callback; }
 
 private:
+  // The constructor of message_filters::Subscriber takes only rmw_qos_profile_t on Humble and
+  // Jazzy, and only rclcpp::QoS on Lyrical.
+  template <typename SubscriberT>
+  static auto to_message_filters_qos(const rclcpp::QoS & qos)
+  {
+    if constexpr (
+      std::is_constructible_v<
+        SubscriberT, rclcpp::Node *, const std::string &, const rclcpp::QoS &>) {
+      return qos;
+    } else {
+      return qos.get_rmw_qos_profile();
+    }
+  }
+
   std::shared_ptr<Sub1> sub1_;
   std::shared_ptr<Sub2> sub2_;
   std::shared_ptr<message_filters::Synchronizer<SyncPolicy>> synchronizer_;

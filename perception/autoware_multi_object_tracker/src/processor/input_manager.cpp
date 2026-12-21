@@ -26,6 +26,20 @@
 
 namespace autoware::multi_object_tracker
 {
+namespace
+{
+// rclcpp 29 (ROS 2 Kilted) and later throw on a negative time point. Sim time is 0 until the
+// first /clock message, so clamp at zero.
+rclcpp::Time seconds_before(const rclcpp::Time & time, const double seconds)
+{
+  const auto duration = rclcpp::Duration::from_seconds(seconds);
+  if (time.nanoseconds() < duration.nanoseconds()) {
+    return rclcpp::Time(0, 0, time.get_clock_type());
+  }
+  return time - duration;
+}
+}  // namespace
+
 ///////////////////////////
 /////// InputStream ///////
 ///////////////////////////
@@ -173,7 +187,7 @@ void InputStream::updateTimingStatus(const rclcpp::Time & now, const rclcpp::Tim
   // Update time
   latest_message_time_ = now;
   constexpr double delay_threshold = 3.0;  // [s]
-  if (objects_time < latest_measurement_time_ - rclcpp::Duration::from_seconds(delay_threshold)) {
+  if (objects_time < seconds_before(latest_measurement_time_, delay_threshold)) {
     // If the given object time is older than the latest measurement time by more than the
     // threshold, the system time may have been reset. Reset the latest measurement time
     latest_measurement_time_ = objects_time;
@@ -236,7 +250,7 @@ InputManager::InputManager(
   std::shared_ptr<Odometry> odometry, rclcpp::Logger logger, rclcpp::Clock::SharedPtr clock)
 : odometry_(odometry), logger_(logger), clock_(clock)
 {
-  latest_exported_object_time_ = clock_->now() - rclcpp::Duration::from_seconds(3.0);
+  latest_exported_object_time_ = seconds_before(clock_->now(), 3.0);
 }
 
 void InputManager::init(const std::vector<types::InputChannel> & input_channels)
@@ -324,7 +338,7 @@ void InputManager::getObjectTimeInterval(
   // The current time minus the target stream latency, kept at or above the target stream's
   // newest measurement
   const rclcpp::Time latency_based_latest_time =
-    now - rclcpp::Duration::from_seconds(target_stream_latency_ - 0.1 * target_stream_latency_std_);
+    seconds_before(now, target_stream_latency_ - 0.1 * target_stream_latency_std_);
   object_latest_time = target_latest_measurement
                          ? std::max(latency_based_latest_time, *target_latest_measurement)
                          : latency_based_latest_time;
@@ -332,8 +346,7 @@ void InputManager::getObjectTimeInterval(
   // 2. object_earliest_time
   // The window start resumes from the export watermark; a watermark ahead of the window end
   // falls back to the default 1-second interval
-  const rclcpp::Time earliest_time_default =
-    object_latest_time - rclcpp::Duration::from_seconds(1.0);
+  const rclcpp::Time earliest_time_default = seconds_before(object_latest_time, 1.0);
   const rclcpp::Time export_resume_time = latest_exported_object_time_ > object_latest_time
                                             ? earliest_time_default
                                             : latest_exported_object_time_;
@@ -476,8 +489,7 @@ bool InputManager::getObjects(
         "latest_exported_object_time_: %f",
         now.seconds(), latest_exported_object_time_.seconds());
       // reset the latest exported object time to 3 seconds ago,
-      const rclcpp::Time latest_exported_object_time_default =
-        now - rclcpp::Duration::from_seconds(3.0);
+      const rclcpp::Time latest_exported_object_time_default = seconds_before(now, 3.0);
       latest_exported_object_time_ = latest_exported_object_time_default;
     } else {
       // No objects in the object list, no update for the latest exported object time

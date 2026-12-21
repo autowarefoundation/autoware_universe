@@ -159,6 +159,11 @@ if(TRT_AVAIL AND CUDA_AVAIL)
     -Wall -Wextra -Wpedantic -Wno-deprecated-declarations -Wno-unused-parameter
     -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable
   )
+  # GCC 15 reports a false -Wfree-nonheap-object in the std::variant copy assignment of
+  # preprocessing_pipeline.cpp at -O3.
+  if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 15)
+    target_compile_options(${PROJECT_NAME} PRIVATE -Wno-error=free-nonheap-object)
+  endif()
 
   target_compile_features(${PROJECT_NAME} PUBLIC cxx_std_17)
 

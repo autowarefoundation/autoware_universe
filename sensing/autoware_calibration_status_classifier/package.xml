@@ -2,13 +2,13 @@
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
   <name>autoware_calibration_status_classifier</name>
-  <version>0.52.0</version>
+  <version>0.53.0</version>
   <description>A node for LiDAR camera miscalibration detection</description>
   <maintainer email="amadeusz.szymko.2@tier4.jp">Amadeusz Szymko</maintainer>
   <maintainer email="manato.hirabayashi@tier4.jp">Manato Hirabayashi</maintainer>
-  <maintainer email="patiphon.narksri.2@tier4.jp">Patiphon Narksri</maintainer>
   <license>Apache License 2.0</license>
   <author email="amadeusz.szymko.2@tier4.jp">Amadeusz Szymko</author>
+  <author email="patiphon.narksri.2@tier4.jp">Patiphon Narksri</author>
 
   <buildtool_depend>ament_cmake_auto</buildtool_depend>
   <buildtool_depend>autoware_cmake</buildtool_depend>
@@ -31,10 +31,10 @@
 
   <exec_depend>autoware_image_transport_decompressor</exec_depend>
 
-  <test_depend>ament_index_cpp</test_depend>
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>autoware_lint_common</test_depend>
   <test_depend>autoware_point_types</test_depend>
+  <test_depend>autoware_utils_system</test_depend>
   <test_depend>pcl_ros</test_depend>
   <test_depend>point_cloud_msg_wrapper</test_depend>
 

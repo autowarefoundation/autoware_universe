@@ -16,7 +16,7 @@
 #define AUTOWARE__PERCEPTION_ONLINE_EVALUATOR__METRICS__DETECTION_COUNT_HPP_
 
 #include "autoware/perception_online_evaluator/parameters.hpp"
-#include "tf2_ros/buffer.h"
+#include "tf2_ros/buffer.hpp"
 
 #include <rclcpp/rclcpp.hpp>
 

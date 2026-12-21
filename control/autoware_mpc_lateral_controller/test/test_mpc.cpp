@@ -30,7 +30,10 @@
 #include "geometry_msgs/msg/pose.hpp"
 #include "tf2_geometry_msgs/tf2_geometry_msgs.hpp"
 
+#include <deque>
+#include <limits>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -168,6 +171,16 @@ protected:
     mpc.setReferenceTrajectory(dummy_straight_trajectory, trajectory_param, current_kinematics);
   }
 
+  void initializeRightTurnMPC(MPC & mpc)
+  {
+    mpc.setVehicleModel(
+      std::make_shared<KinematicsBicycleModel>(wheelbase, steer_limit, steer_tau));
+    mpc.setQPSolver(std::make_shared<QPSolverEigenLeastSquareLLT>());
+    initializeMPC(mpc);
+    const auto odom = makeOdometry(dummy_right_turn_trajectory.points.front().pose, 0.0);
+    mpc.setReferenceTrajectory(dummy_right_turn_trajectory, trajectory_param, odom);
+  }
+
   void SetUp() override
   {
     rclcpp::init(0, nullptr);
@@ -176,6 +189,54 @@ protected:
 
   void TearDown() override { rclcpp::shutdown(); }
 };  // class MPCTest
+
+TEST_F(MPCTest, InputDelayHistoryFollowsTheRoundedSampleCount)
+{
+  MPC mpc;
+  mpc.m_ctrl_period = ctrl_period;
+  param.input_delay = 0.17;
+  mpc.setParameters(param);
+  ASSERT_EQ(mpc.m_input_buffer.size(), 6u);
+  EXPECT_DOUBLE_EQ(mpc.m_param.input_delay, 6 * ctrl_period);
+
+  const std::deque<double> history{0.01, 0.02, 0.03, 0.04, 0.05, 0.06};
+  mpc.m_input_buffer = history;
+  param.input_delay = 0.175;
+  mpc.setParameters(param);
+  EXPECT_EQ(mpc.m_input_buffer, history);
+
+  param.input_delay = 3 * ctrl_period;
+  mpc.setParameters(param);
+  EXPECT_EQ(mpc.m_input_buffer, std::deque<double>({0.04, 0.05, 0.06}));
+
+  param.input_delay = 5 * ctrl_period;
+  mpc.setParameters(param);
+  EXPECT_EQ(mpc.m_input_buffer, std::deque<double>({0.04, 0.04, 0.04, 0.05, 0.06}));
+
+  param.input_delay = 0.0;
+  mpc.setParameters(param);
+  EXPECT_TRUE(mpc.m_input_buffer.empty());
+}
+
+TEST_F(MPCTest, RejectsInvalidDelayAndPeriodBeforeUpdatingHistory)
+{
+  MPC mpc;
+  mpc.m_ctrl_period = ctrl_period;
+  param.input_delay = 3 * ctrl_period;
+  mpc.setParameters(param);
+
+  for (const double delay :
+       {-ctrl_period, std::numeric_limits<double>::quiet_NaN(),
+        std::numeric_limits<double>::max()}) {
+    param.input_delay = delay;
+    EXPECT_THROW(mpc.setParameters(param), std::invalid_argument);
+  }
+  param.input_delay = 0.0;
+  mpc.m_ctrl_period = std::numeric_limits<double>::infinity();
+  EXPECT_THROW(mpc.setParameters(param), std::invalid_argument);
+  EXPECT_DOUBLE_EQ(mpc.m_param.input_delay, 3 * ctrl_period);
+  EXPECT_EQ(mpc.m_input_buffer.size(), 3u);
+}
 
 /* cppcheck-suppress syntaxError */
 TEST_F(MPCTest, InitializeAndCalculate)
@@ -213,20 +274,9 @@ TEST_F(MPCTest, InitializeAndCalculateRightTurn)
   EXPECT_FALSE(mpc->hasVehicleModel());
   EXPECT_FALSE(mpc->hasQPSolver());
 
-  std::shared_ptr<VehicleModelInterface> vehicle_model_ptr =
-    std::make_shared<KinematicsBicycleModel>(wheelbase, steer_limit, steer_tau);
-  mpc->setVehicleModel(vehicle_model_ptr);
+  initializeRightTurnMPC(*mpc);
   ASSERT_TRUE(mpc->hasVehicleModel());
-
-  std::shared_ptr<QPSolverInterface> qpsolver_ptr = std::make_shared<QPSolverEigenLeastSquareLLT>();
-  mpc->setQPSolver(qpsolver_ptr);
   ASSERT_TRUE(mpc->hasQPSolver());
-
-  // Init parameters and reference trajectory
-  initializeMPC(*mpc);
-  const auto current_kinematics =
-    makeOdometry(dummy_right_turn_trajectory.points.front().pose, 0.0);
-  mpc->setReferenceTrajectory(dummy_right_turn_trajectory, trajectory_param, current_kinematics);
 
   // Calculate MPC
   const auto odom = makeOdometry(pose_zero, default_velocity);
@@ -237,6 +287,21 @@ TEST_F(MPCTest, InitializeAndCalculateRightTurn)
   EXPECT_EQ(mpc_result.ctrl_cmd_horizon.controls.size(), param.prediction_horizon);
   EXPECT_LT(mpc_result.ctrl_cmd_horizon.controls.front().steering_tire_angle, 0.0f);
   EXPECT_LT(mpc_result.ctrl_cmd_horizon.controls.front().steering_tire_rotation_rate, 0.0f);
+}
+
+TEST_F(MPCTest, EnablingDelayUsesTheLatestCommandFromZeroDelayOperation)
+{
+  MPC mpc{};
+  initializeRightTurnMPC(mpc);
+  const auto odom = makeOdometry(pose_zero, default_velocity);
+  const auto result = mpc.calculateMPC(neutral_steer, odom, odom.header.stamp);
+  ASSERT_TRUE(result.result);
+  ASSERT_LT(result.ctrl_cmd.steering_tire_angle, 0.0f);
+  ASSERT_TRUE(mpc.m_input_buffer.empty());
+
+  param.input_delay = 2 * ctrl_period;
+  mpc.setParameters(param);
+  EXPECT_EQ(mpc.m_input_buffer, std::deque<double>(2, result.ctrl_cmd.steering_tire_angle));
 }
 
 TEST_F(MPCTest, OsqpCalculate)
@@ -292,6 +357,59 @@ TEST_F(MPCTest, OsqpCalculateRightTurn)
   EXPECT_EQ(mpc_result.ctrl_cmd_horizon.controls.size(), param.prediction_horizon);
   EXPECT_LT(mpc_result.ctrl_cmd_horizon.controls.front().steering_tire_angle, 0.0f);
   EXPECT_LT(mpc_result.ctrl_cmd_horizon.controls.front().steering_tire_rotation_rate, 0.0f);
+}
+
+TEST_F(MPCTest, OsqpSteerRateLimitByCurvatureIsSymmetricInTurnDirection)
+{
+  // Mirror the right turn trajectory about the x-axis to get a left turn with the same shape.
+  Trajectory dummy_left_turn_trajectory = dummy_right_turn_trajectory;
+  for (auto & p : dummy_left_turn_trajectory.points) {
+    p.pose.position.y = -p.pose.position.y;
+  }
+
+  // The curvature-based steer rate limit must depend on the curvature magnitude only. Use a map
+  // that is very restrictive on straight sections and relaxed on curves, so that a sign error in
+  // the curvature lookup would throttle one turn direction but not the other.
+  const double straight_steer_rate_lim = 0.01;  // [rad/s]
+  const auto create_mpc = [&](const Trajectory & trajectory) {
+    auto mpc = std::make_unique<MPC>();
+    initializeMPC(*mpc);
+    mpc->m_steer_rate_lim_map_by_curvature = {
+      {0.0, straight_steer_rate_lim}, {0.1, steer_rate_lim}};
+    const auto current_kinematics = makeOdometry(trajectory.points.front().pose, 0.0);
+    mpc->setReferenceTrajectory(trajectory, trajectory_param, current_kinematics);
+
+    std::shared_ptr<VehicleModelInterface> vehicle_model_ptr =
+      std::make_shared<KinematicsBicycleModel>(wheelbase, steer_limit, steer_tau);
+    mpc->setVehicleModel(vehicle_model_ptr);
+
+    std::shared_ptr<QPSolverInterface> qpsolver_ptr = std::make_shared<QPSolverOSQP>();
+    mpc->setQPSolver(qpsolver_ptr);
+    return mpc;
+  };
+
+  const auto right_turn_mpc = create_mpc(dummy_right_turn_trajectory);
+  ASSERT_TRUE(right_turn_mpc->hasVehicleModel());
+  ASSERT_TRUE(right_turn_mpc->hasQPSolver());
+  const auto left_turn_mpc = create_mpc(dummy_left_turn_trajectory);
+  ASSERT_TRUE(left_turn_mpc->hasVehicleModel());
+  ASSERT_TRUE(left_turn_mpc->hasQPSolver());
+
+  // Calculate MPC
+  const auto odom = makeOdometry(pose_zero, default_velocity);
+  const auto right_turn_result =
+    right_turn_mpc->calculateMPC(neutral_steer, odom, odom.header.stamp);
+  ASSERT_TRUE(right_turn_result.result);
+  const auto left_turn_result = left_turn_mpc->calculateMPC(neutral_steer, odom, odom.header.stamp);
+  ASSERT_TRUE(left_turn_result.result);
+
+  const float right_turn_steer = right_turn_result.ctrl_cmd.steering_tire_angle;
+  const float left_turn_steer = left_turn_result.ctrl_cmd.steering_tire_angle;
+
+  // Both turns are on a curve, so neither of them may be throttled by the straight-section limit.
+  EXPECT_LT(right_turn_steer, -static_cast<float>(straight_steer_rate_lim * ctrl_period));
+  EXPECT_GT(left_turn_steer, static_cast<float>(straight_steer_rate_lim * ctrl_period));
+  EXPECT_NEAR(left_turn_steer, -right_turn_steer, 1.0e-3f);
 }
 
 TEST_F(MPCTest, KinematicsNoDelayCalculate)
@@ -360,8 +478,8 @@ TEST_F(MPCTest, DynamicCalculate)
   auto mpc = std::make_unique<MPC>();
   initializeMPC(*mpc);
 
-  std::shared_ptr<VehicleModelInterface> vehicle_model_ptr =
-    std::make_shared<DynamicsBicycleModel>(wheelbase, mass_fl, mass_fr, mass_rl, mass_rr, cf, cr);
+  std::shared_ptr<VehicleModelInterface> vehicle_model_ptr = std::make_shared<DynamicsBicycleModel>(
+    wheelbase, mass_fl, mass_fr, mass_rl, mass_rr, cf, cr, no_log);
   mpc->setVehicleModel(vehicle_model_ptr);
   ASSERT_TRUE(mpc->hasVehicleModel());
 
