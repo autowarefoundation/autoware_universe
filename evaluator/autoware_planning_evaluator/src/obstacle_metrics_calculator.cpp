@@ -732,6 +732,18 @@ void ObstacleMetricsCalculator::ProcessObstaclesTrajectory()
     metrics::utils::calculate_point_to_polygon_boundary_distances(
       first_ego_point.pose, first_ego_point.polygon.value());
 
+  // Every interpolated position is inside the bounds of the path's sample
+  // positions. Include both footprint radii when rejecting distant paths.
+  using Box = bg::model::box<Point2d>;
+  Box ego_bounds;
+  bg::assign_inverse(ego_bounds);
+  for (const auto & p : ego_trajectory_points_) {
+    if (!std::isfinite(p.time_from_start_s)) {
+      break;
+    }
+    bg::expand(ego_bounds, Point2d{p.pose.position.x, p.pose.position.y});
+  }
+
   size_t overlap_count = 0;
   for (const auto & object : predicted_objects_->objects) {
     obstacle_trajectory_points_.clear();
@@ -771,18 +783,22 @@ void ObstacleMetricsCalculator::ProcessObstaclesTrajectory()
         path->path[k], path->path[k + 1], std::min(1.0, index - k), false);
     };
 
-    double reach = 0.0;
-    if (timed) {
-      for (const auto & pose : path->path) {
-        reach = std::max(reach, calc_distance2d(obstacle_pose, pose));
+    const auto can_reach = [&]() {
+      const double radius = ego_margin_max + obstacle_margin_max;
+      if (timed) {
+        const Point2d initial{obstacle_pose.position.x, obstacle_pose.position.y};
+        Box bounds(initial, initial);
+        for (const auto & pose : path->path) {
+          bg::expand(bounds, Point2d{pose.position.x, pose.position.y});
+        }
+        return bg::distance(ego_bounds, bounds) <= radius;
       }
-    } else if (speed > 0.0) {
-      reach = speed * ego_trajectory_points_.back().time_from_start_s;
-    }
-    const double distance = calc_distance2d(first_ego_point.pose, obstacle_pose);
-    if (
-      std::abs(first_ego_point.velocity_mps) > parameters.stop_velocity_mps &&
-      distance <= reach + ego_max_reachable_distance_ + ego_margin_max + obstacle_margin_max) {
+      const double reach =
+        speed > 0.0 ? speed * ego_trajectory_points_.back().time_from_start_s : 0.0;
+      return calc_distance2d(first_ego_point.pose, obstacle_pose) <=
+             reach + ego_max_reachable_distance_ + radius;
+    };
+    if (std::abs(first_ego_point.velocity_mps) > parameters.stop_velocity_mps && can_reach()) {
       for (size_t i = 1; i < ego_trajectory_points_.size(); ++i) {
         const double t = ego_trajectory_points_[i].time_from_start_s;
         if (!std::isfinite(t)) {
