@@ -247,6 +247,33 @@ bool laterally_aligned(const EgoTrajectoryPoint & ego, const ObstacleTrajectoryP
   return (a.min <= b.min && b.max <= a.max) || (b.min <= a.min && a.max <= b.max);
 }
 
+// PET compares independent times. Keep changes in object motion between
+// ego samples without changing the synchronized TTC and DRAC timeline.
+template <typename FindOverlaps>
+void add_prediction_knots(
+  std::vector<ObstacleTrajectoryPoint> & samples,
+  const autoware_perception_msgs::msg::PredictedPath & path, double dt, FindOverlaps find_overlaps)
+{
+  const double end = samples.back().time_from_start_s;
+  const size_t count = samples.size();
+  size_t next = 1;
+  constexpr double time_epsilon_s = 1e-9;
+  for (size_t k = 1; k < path.path.size() && k * dt < end - time_epsilon_s; ++k) {
+    const double t = k * dt;
+    while (samples[next].time_from_start_s < t - time_epsilon_s) {
+      ++next;
+    }
+    if (samples[next].time_from_start_s > t + time_epsilon_s) {
+      find_overlaps(samples.emplace_back(path.path[k], t));
+    }
+  }
+  if (samples.size() > count) {
+    std::inplace_merge(
+      samples.begin(), samples.begin() + count, samples.end(),
+      [](const auto & a, const auto & b) { return a.time_from_start_s < b.time_from_start_s; });
+  }
+}
+
 double calculate_pet(
   const std::vector<EgoTrajectoryPoint> & ego, std::vector<ObstacleTrajectoryPoint> & object,
   const Shape & shape, double speed, double stop_velocity_mps)
@@ -389,10 +416,10 @@ template <typename Predict>
 bool contact_between_samples(
   const std::vector<EgoTrajectoryPoint> & ego, const std::vector<ObstacleTrajectoryPoint> & object,
   const Shape & shape, const VehicleInfo & vehicle, double margin, double contact_radius,
-  double prediction_step, Predict predict)
+  Predict predict)
 {
   size_t i = 1;
-  for (const double t : encounter_sample_times(object, prediction_step, 0.01)) {
+  for (const double t : encounter_sample_times(object, 0.0, 0.01)) {
     while (ego[i].time_from_start_s < t) {
       ++i;
     }
@@ -806,8 +833,7 @@ void ObstacleMetricsCalculator::ProcessObstaclesTrajectory()
       }
     }
     const auto & ego = extended.empty() ? ego_trajectory_points_ : extended;
-    for (size_t i = 0; i < obstacle_trajectory_points_.size(); ++i) {
-      auto & obstacle_trajectory_point = obstacle_trajectory_points_[i];
+    const auto find_overlaps = [&](ObstacleTrajectoryPoint & obstacle_trajectory_point) {
       for (size_t j = 0; j < ego.size(); ++j) {
         const auto & ego_trajectory_point = ego[j];
 
@@ -830,7 +856,7 @@ void ObstacleMetricsCalculator::ProcessObstaclesTrajectory()
 
         if (is_overlapping) {
           obstacle_trajectory_point.is_overlapping_with_ego_trajectory = true;
-          if (i == j && ego[j].time_from_start_s == obstacle_trajectory_point.time_from_start_s) {
+          if (ego[j].time_from_start_s == obstacle_trajectory_point.time_from_start_s) {
             obstacle_trajectory_point.is_collision_with_ego_trajectory = true;
           }
           obstacle_trajectory_point.first_overlapping_ego_trajectory_index =
@@ -839,6 +865,9 @@ void ObstacleMetricsCalculator::ProcessObstaclesTrajectory()
             std::max(obstacle_trajectory_point.last_overlapping_ego_trajectory_index, j);
         }
       }
+    };
+    for (auto & sample : obstacle_trajectory_points_) {
+      find_overlaps(sample);
     }
 
     // A current overlap is a separate observation, not a future encounter.
@@ -879,13 +908,17 @@ void ObstacleMetricsCalculator::ProcessObstaclesTrajectory()
 
     // A predicted collision excludes the whole object, even when TTC is disabled.
     if (!has_collision && metrics_need_[Metric::obstacle_pet]) {
-      const double pet = calculate_pet(
-        ego, obstacle_trajectory_points_, object.shape, speed, parameters.stop_velocity_mps);
+      auto & samples = obstacle_trajectory_points_;
+      if (timed && end > dt) {
+        add_prediction_knots(samples, *path, dt, find_overlaps);
+      }
+      const double pet =
+        calculate_pet(ego, samples, object.shape, speed, parameters.stop_velocity_mps);
       if (
-        std::isfinite(pet) && !contact_between_samples(
-                                ego, obstacle_trajectory_points_, object.shape, *vehicle_info_,
-                                parameters.collision_thr_m, ego_margin_max + obstacle_margin_max,
-                                timed ? dt : 0.0, predict)) {
+        std::isfinite(pet) &&
+        !contact_between_samples(
+          ego, samples, object.shape, *vehicle_info_, parameters.collision_thr_m,
+          ego_margin_max + obstacle_margin_max, predict)) {
         Accumulator<double> result;
         result.add(pet);
         obstacle_metrics_[Metric::obstacle_pet].emplace_back(object_uuid, result);

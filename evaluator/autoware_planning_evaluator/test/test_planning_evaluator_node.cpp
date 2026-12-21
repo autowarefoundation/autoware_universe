@@ -751,6 +751,27 @@ TEST_F(EvalTest, WorstPetIncludesTheLeadCarButNotTheCloserRearFollower)
   EXPECT_NEAR(publishTrajectoryAndGetMetric(makeStraightTrajectory(speed)), 3.0 / speed, 0.001);
 }
 
+TEST_F(EvalTest, WorstPetIncludesAPredictionPointBetweenEgoSamples)
+{
+  constexpr double speed = 1.0;
+  const double offset = vehicle_info_.max_longitudinal_offset_m + 2.0;
+  auto lead = planning_diagnostics::test::makeObstacle(1, offset + 0.5, 0, 0, speed);
+  lead.kinematics.predicted_paths.front().path[1].position.x = offset + 0.8;
+  Objects objs;
+  objs.header.frame_id = "map";
+  objs.objects = {lead, planning_diagnostics::test::makeObstacle(2, offset + 0.4, 0, 0, speed)};
+  auto traj = makeStraightTrajectory(speed);
+  for (size_t i = 0; i < traj.points.size(); ++i) {
+    traj.points[i].pose.position.x = static_cast<double>(i);
+  }
+
+  setTargetMetric(planning_diagnostics::Metric::obstacle_pet, "/worst");
+  publishEgoPose(0.0, 0.0, 0.0, speed, 0.0);
+  publishObjects(objs);
+  // At 0.5 s the first vehicle leaves a 0.3 m gap, below the other's 0.4 m.
+  EXPECT_NEAR(publishTrajectoryAndGetMetric(traj), 0.3, 0.001);
+}
+
 TEST_F(EvalTest, WorstPetIncludesCrossTrafficArrivingAfterEgo)
 {
   constexpr double ego_speed = 5.0;

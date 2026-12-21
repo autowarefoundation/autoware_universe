@@ -306,6 +306,24 @@ TEST_F(ObstacleMetrics, PetIgnoresASinglePoseJumpOnAParkedCar)
   EXPECT_TRUE(calculator.getMetric(Metric::obstacle_pet).empty());
 }
 
+TEST_F(ObstacleMetrics, PetUsesTheClosestApproachBetweenEgoSamples)
+{
+  odometry.twist.twist.linear.x = 1.0;
+  for (auto & point : trajectory.points) {
+    point.longitudinal_velocity_mps = 1.0;
+  }
+  auto lead = planning_diagnostics::test::makeObstacle(1, 4.5, 0, 0, 1);
+  // The lead's rear clears x=2.8 m at t=0.5 s. Ego's front reaches it
+  // at t=0.8 s. At both surrounding ego samples the bumper gap is 0.5 m.
+  lead.kinematics.predicted_paths.front().path[1].position.x = 4.8;
+  objects.objects.push_back(lead);
+  evaluate();
+  const auto pet = calculator.getMetric(Metric::obstacle_pet);
+  ASSERT_EQ(pet.size(), 2U);
+  EXPECT_NEAR(pet.front().second.min(), 0.3, 1e-4);
+  EXPECT_NEAR(pet.back().second.min(), 0.3, 1e-4);
+}
+
 TEST_F(ObstacleMetrics, PetExcludesContactAtAPredictionKnotBetweenEgoSamples)
 {
   // At 0.4 and 0.5 s the gap is 10 cm. At the intermediate prediction
