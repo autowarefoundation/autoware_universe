@@ -101,7 +101,7 @@ If you set `downsample_input_pointcloud` to `true`, the input pointcloud will be
 | `map_resolution`              | double | The map cell resolution [m]                                                                                                      |
 | `grid_map_type`               | string | The type of grid map for estimating `UNKNOWN` region behind obstacle point clouds                                                |
 | `scan_origin`                 | string | The origin of the scan. It should be a sensor frame.                                                                             |
-| `pub_debug_grid`              | bool   | Whether to publish debug grid maps                                                                                               |
+| `pub_debug_grid`              | bool   | Unused by the CUDA implementation                                                                                                |
 | `downsample_input_pointcloud` | bool   | Whether to downsample the input pointclouds. The downsampled pointclouds are used for the ray tracing.                           |
 | `downsample_voxel_size`       | double | The voxel size for the downsampled pointclouds.                                                                                  |
 
@@ -126,13 +126,13 @@ In several places we have modified the external code written in BSD3 license.
 
 ## How to debug
 
-If `grid_map_type` is "OccupancyGridMapProjectiveBlindSpot" and `pub_debug_grid` is `true`, it is possible to check the each process of grid map generation by running
+The CUDA implementation does not publish the intermediate grid map. To visualize a recording or another source, publish a `grid_map_msgs/msg/GridMap` on `/perception/occupancy_grid_map/occupancy_grid_map_node/debug/grid_map` with the three layers in [grid_map.param.yaml](config/grid_map.param.yaml). Then start the viewer.
 
 ```shell
 ros2 launch autoware_probabilistic_occupancy_grid_map debug.launch.xml
 ```
 
-and visualizing the following occupancy grid map topics (which are listed in config/grid_map_param.yaml):
+In RViz, display the three occupancy grids.
 
 - `/perception/occupancy_grid_map/grid_1st_step`: `FREE` cells are filled
 - `/perception/occupancy_grid_map/grid_2nd_step`: `UNKNOWN` cells are filled
