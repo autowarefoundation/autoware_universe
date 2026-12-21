@@ -126,14 +126,16 @@ In several places we have modified the external code written in BSD3 license.
 
 ## How to debug
 
-The CUDA implementation does not publish the intermediate grid map. To visualize a recording or another source, publish a `grid_map_msgs/msg/GridMap` on `/perception/occupancy_grid_map/occupancy_grid_map_node/debug/grid_map` with the three layers in [grid_map.param.yaml](config/grid_map.param.yaml). Then start the viewer.
+The CUDA implementation does not publish the intermediate grid map. To view a recording or data from another publisher, start the viewer first.
 
 ```shell
 ros2 launch autoware_probabilistic_occupancy_grid_map debug.launch.xml
 ```
 
-In RViz, display the three occupancy grids.
+The viewer only publishes grids that have subscribers. In RViz, enable a Map display for each of these topics before you start playback.
 
 - `/perception/occupancy_grid_map/grid_1st_step`: `FREE` cells are filled
 - `/perception/occupancy_grid_map/grid_2nd_step`: `UNKNOWN` cells are filled
 - `/perception/occupancy_grid_map/grid_3rd_step`: `OCCUPIED` cells are filled
+
+Then play the recording or publish a `grid_map_msgs/msg/GridMap` on `/perception/occupancy_grid_map/occupancy_grid_map_node/debug/grid_map`. The message must include the three layers in [grid_map.param.yaml](config/grid_map.param.yaml).
