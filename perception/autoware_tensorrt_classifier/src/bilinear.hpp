@@ -15,8 +15,7 @@
 #ifndef BILINEAR_HPP_
 #define BILINEAR_HPP_
 
-// The arithmetic of the bilinear resizing, apart from the kernels so that it is tested without a
-// GPU
+// The arithmetic of the bilinear resizing, apart from the kernels to test it without a GPU
 
 #include <cmath>
 
@@ -38,30 +37,25 @@ struct LinearSample
   float weight;
 };
 
-// The arithmetic of the main branch, moved here unchanged to show that test_bilinear detects its
-// error
+// Sample size pixels at a position given in pixels, where the center of pixel i is i + 0.5.
+// Beyond the center of the first or last pixel, that pixel alone counts.
 BILINEAR_HOST_DEVICE inline LinearSample linear_sample(float position, int size)
 {
-  int first = lroundf(position) - 1;
-  first = (first < 0) ? 0 : first;
-  first = (first >= (size - 1)) ? size - 2 : first;
-  return {first, first + 1, (1 + lroundf(position) - position) / 2};
+  const float index = fminf(fmaxf(position - 0.5f, 0.0f), size - 1.0f);
+  const int first = static_cast<int>(index);
+  return {first, first + 1 < size ? first + 1 : first, index - first};
 }
 
-BILINEAR_HOST_DEVICE inline double lerp1d(int a, int b, float w)
+BILINEAR_HOST_DEVICE inline float lerp1d(float a, float b, float w)
 {
-  return fmaf(w, static_cast<float>(b), fmaf(-w, static_cast<float>(a), static_cast<float>(a)));
+  return fmaf(w, b, fmaf(-w, a, a));
 }
 
+// f00 and f01 are the first and second pixels of the first row, f10 and f11 those of the second
 BILINEAR_HOST_DEVICE inline float lerp2d(
-  int f00, int f01, int f10, int f11, float weight_h, float weight_w)
+  float f00, float f01, float f10, float f11, float weight_h, float weight_w)
 {
-  float r0, r1, r;
-  r0 = lerp1d(f00, f01, weight_w);
-  r1 = lerp1d(f10, f11, weight_w);
-
-  r = lerp1d(r0, r1, weight_h);
-  return r;
+  return lerp1d(lerp1d(f00, f01, weight_w), lerp1d(f10, f11, weight_w), weight_h);
 }
 }  // namespace autoware::tensorrt_classifier
 
