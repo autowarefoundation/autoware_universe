@@ -405,8 +405,9 @@ bool contact_between_samples(
       continue;
     }
     host.setPolygon(vehicle, margin);
-    if (metrics::utils::polygon_intersects(
-          *host.polygon, autoware_utils::to_polygon2d(pose, shape))) {
+    if (
+      metrics::utils::polygon_intersects(
+        *host.polygon, autoware_utils::to_polygon2d(pose, shape))) {
       return true;
     }
   }
@@ -881,10 +882,10 @@ void ObstacleMetricsCalculator::ProcessObstaclesTrajectory()
       const double pet = calculate_pet(
         ego, obstacle_trajectory_points_, object.shape, speed, parameters.stop_velocity_mps);
       if (
-        std::isfinite(pet) &&
-        !contact_between_samples(
-          ego, obstacle_trajectory_points_, object.shape, *vehicle_info_, parameters.collision_thr_m,
-          ego_margin_max + obstacle_margin_max, timed ? dt : 0.0, predict)) {
+        std::isfinite(pet) && !contact_between_samples(
+                                ego, obstacle_trajectory_points_, object.shape, *vehicle_info_,
+                                parameters.collision_thr_m, ego_margin_max + obstacle_margin_max,
+                                timed ? dt : 0.0, predict)) {
         Accumulator<double> result;
         result.add(pet);
         obstacle_metrics_[Metric::obstacle_pet].emplace_back(object_uuid, result);
