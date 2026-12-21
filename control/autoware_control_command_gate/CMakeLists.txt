@@ -48,13 +48,12 @@ if(BUILD_TESTING)
     "test/src/test_filter_in_vehicle_cmd_gate_node.cpp"
     "test/src/test_vehicle_status_nan.cpp"
   )
-  ament_target_dependencies(${PROJECT_NAME}_test
-    rclcpp
-    tier4_control_msgs
-    ament_index_cpp
-  )
   target_include_directories(${PROJECT_NAME}_test PRIVATE src)
-  target_link_libraries(${PROJECT_NAME}_test ${PROJECT_NAME})
+  target_link_libraries(${PROJECT_NAME}_test
+    ${rclcpp_TARGETS}
+    ament_index_cpp::ament_index_cpp
+    ${PROJECT_NAME}
+  )
 endif()
 
 ament_auto_package(INSTALL_TO_SHARE config launch)
