@@ -73,6 +73,16 @@ constexpr unsigned long long kClockEventReasonHwPowerBrakeSlowdown =  // NOLINT(
   nvmlClocksThrottleReasonHwPowerBrakeSlowdown;
 
 // Added by NVML 615; guard on each macro to keep building against older SDKs.
+// The reasons come from the driver, not from the SDK: a driver >= 615 reports them also to a node
+// built against an older nvml.h (e.g. the CUDA 13.0 toolkit), where the guards below would drop
+// them and a Reliability limit (always active on some boards) would be an UNKNOWN throttling error.
+// Define their values (from the NVML 615 nvml.h) when the SDK does not.
+#ifndef nvmlClocksEventReasonBoardLimit
+#define nvmlClocksEventReasonBoardLimit 0x0000000000000200LL
+#endif
+#ifndef nvmlClocksEventReasonReliability
+#define nvmlClocksEventReasonReliability 0x0000000000000400LL
+#endif
 #ifdef nvmlClocksEventReasonBoardLimit
 constexpr unsigned long long kClockEventReasonBoardLimit =  // NOLINT(runtime/int)
   nvmlClocksEventReasonBoardLimit;
