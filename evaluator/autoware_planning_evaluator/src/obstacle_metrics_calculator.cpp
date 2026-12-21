@@ -25,6 +25,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <limits>
 #include <vector>
 
@@ -129,11 +130,22 @@ bool lateral_entry(
 {
   if (begin > 0) {
     const auto & host = ego[object[begin].first_overlapping_ego_trajectory_index];
-    object[begin - 1].setPolygon(shape);
-    if (
-      laterally_separated(
-        *host.polygon, *object[begin - 1].polygon, tf2::getYaw(host.pose.orientation))) {
-      return true;
+    // A prediction knot can already be inside the lateral corridor while
+    // still behind ego. Check back to the previous synchronized sample.
+    const auto at_entry = std::lower_bound(
+      ego.begin(), ego.end(), object[begin].time_from_start_s,
+      [](const auto & p, double t) { return p.time_from_start_s < t; });
+    const double start = at_entry == ego.begin() ? 0.0 : std::prev(at_entry)->time_from_start_s;
+    for (size_t k = begin; k > 0; --k) {
+      auto & previous = object[k - 1];
+      previous.setPolygon(shape);
+      if (
+        laterally_separated(*host.polygon, *previous.polygon, tf2::getYaw(host.pose.orientation))) {
+        return true;
+      }
+      if (previous.time_from_start_s <= start) {
+        break;
+      }
     }
   }
   // Ego can also be the one changing lanes.
@@ -235,16 +247,27 @@ double signed_time_gap(
   return hi < 0.0 ? hi : std::max(0.0, lo);
 }
 
-// A vehicle merging behind ego can close the gap later as a follower.
-// End that merge once the narrower footprint fits laterally inside the wider one.
-bool laterally_aligned(const EgoTrajectoryPoint & ego, const ObstacleTrajectoryPoint & object)
+// A crossing can momentarily cover the entire lane. Require the lateral
+// motion to settle before treating the object as a follower.
+bool is_following(
+  const EgoTrajectoryPoint & ego, const ObstacleTrajectoryPoint & previous,
+  const ObstacleTrajectoryPoint & object, double stop_velocity_mps)
 {
   const double yaw = tf2::getYaw(ego.pose.orientation);
   const double nx = -std::sin(yaw);
   const double ny = std::cos(yaw);
+  const double lateral_motion = nx * (object.pose.position.x - previous.pose.position.x) +
+                                ny * (object.pose.position.y - previous.pose.position.y);
+  const double dt = object.time_from_start_s - previous.time_from_start_s;
+  if (std::abs(lateral_motion) > stop_velocity_mps * dt) {
+    return false;
+  }
+  // Exact containment would require perfect alignment for equal-width cars.
   const auto a = project(*ego.polygon, nx, ny);
   const auto b = project(*object.polygon, nx, ny);
-  return (a.min <= b.min && b.max <= a.max) || (b.min <= a.min && a.max <= b.max);
+  const double overlap = std::min(a.max, b.max) - std::max(a.min, b.min);
+  constexpr double aligned_fraction = 0.9;
+  return overlap >= aligned_fraction * std::min(a.max - a.min, b.max - b.min);
 }
 
 // PET compares independent times. Keep changes in object motion between
@@ -314,11 +337,32 @@ double calculate_pet(
       leaves_side = laterally_separated(
         *host.polygon, *object[i + 1].polygon, tf2::getYaw(host.pose.orientation));
     }
-    const bool allow_ego_first = leaves_side || lateral_entry(ego, object, begin, entry_row, shape);
+    const bool enters_side = lateral_entry(ego, object, begin, entry_row, shape);
+
+    // Once a rear merge has finished, a small drift must not restart it.
+    // A subsequent exit starts only after the last aligned following pose.
+    size_t first_aligned = i + 1;
+    size_t last_aligned = 0;
+    if (enters_side || leaves_side) {
+      for (size_t row = std::max(begin, size_t{1}); row <= i; ++row) {
+        auto & point = object[row];
+        const auto & host = ego[point.last_overlapping_ego_trajectory_index];
+        if (host.time_from_start_s >= point.time_from_start_s) {
+          continue;
+        }
+        point.setPolygon(shape);
+        if (is_following(host, object[row - 1], point, stop_velocity_mps)) {
+          first_aligned = std::min(first_aligned, row);
+          last_aligned = row;
+        }
+      }
+    }
 
     // Sampled overlaps bound the search. Test each pair of segments separately
     // so the outbound and return legs of a U-turn never share an exit time.
     for (size_t k = std::max(begin, size_t{1}); k <= i + 1 && k < object.size(); ++k) {
+      const bool allow_ego_first =
+        (enters_side && k <= first_aligned) || (leaves_side && k > last_aligned);
       auto & a = object[k - 1];
       auto & b = object[k];
       if (
@@ -348,7 +392,7 @@ double calculate_pet(
         if (std::abs(gap) <= 1e-9) {
           return std::numeric_limits<double>::infinity();
         }
-        if (gap > 0.0 || leaves_side || (allow_ego_first && !laterally_aligned(e0, a))) {
+        if (gap > 0.0 || allow_ego_first) {
           pet = std::min(pet, std::abs(gap));
         }
       }

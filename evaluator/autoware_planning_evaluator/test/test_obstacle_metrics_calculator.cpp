@@ -191,20 +191,65 @@ TEST_F(ObstacleMetrics, PetForShallowMergesInBothArrivalOrders)
 
 TEST_F(ObstacleMetrics, PetDoesNotExtendARearMergeIntoSubsequentTailgating)
 {
-  auto target = planning_diagnostics::test::makeObstacle(1, -10, -3, 0, 10);
+  for (const auto id : {1, 2, 3, 4}) {
+    auto target = planning_diagnostics::test::makeObstacle(id, -10, -3, 0, 10);
+    auto & path = target.kinematics.predicted_paths.front().path;
+    for (size_t i = 0; i < path.size(); ++i) {
+      const double t = 0.5 * i;
+      // Centered, 1 cm off center, or centered with later drift of 15 or 30 cm.
+      path[i].position.y = std::min(id == 2 ? -0.01 : 0.0, t - 3.0);
+      if (id >= 3) {
+        path[i].position.y -= (id == 3 ? 0.15 : 0.30) * std::clamp(t - 6.0, 0.0, 1.0);
+      }
+      path[i].position.x += std::clamp(t - 4.0, 0.0, 5.0);
+    }
+    objects.objects.push_back(target);
+  }
+  evaluate();
+  const auto pet = calculator.getMetric(Metric::obstacle_pet);
+  ASSERT_EQ(pet.size(), 5U);
+  // A 6 m gap at the merge. Only after following for a second does the
+  // other car start closing the gap to 1 m from behind.
+  for (const auto & [id, value] : pet) {
+    EXPECT_NEAR(value.min(), 0.6, 0.001) << id;
+  }
+}
+
+TEST_F(ObstacleMetrics, PetForLaterDepartureDoesNotIncludeEarlierRearFollowing)
+{
+  auto target = planning_diagnostics::test::makeObstacle(1, -5, 0, 0, 10);
   auto & path = target.kinematics.predicted_paths.front().path;
   for (size_t i = 0; i < path.size(); ++i) {
     const double t = 0.5 * i;
-    path[i].position.y = std::min(0.0, t - 3.0);
-    path[i].position.x += std::clamp(t - 4.0, 0.0, 5.0);
+    path[i].position.x -= 2.0 * std::clamp(t - 1.0, 0.0, 5.0);
+    path[i].position.y = -std::clamp(t - 6.0, 0.0, 3.0);
   }
   objects.objects.push_back(target);
   evaluate();
   const auto pet = calculator.getMetric(Metric::obstacle_pet);
   ASSERT_EQ(pet.size(), 2U);
-  // A 6 m gap at the merge. Only after following for a second does the
-  // other car start closing the gap to 1 m from behind.
-  EXPECT_NEAR(pet.front().second.min(), 0.6, 0.001);
+  // The initial 1 m following gap has widened to 11 m before lateral motion starts.
+  EXPECT_NEAR(pet.front().second.min(), 1.1, 0.001);
+}
+
+TEST_F(ObstacleMetrics, PetKeepsAShallowEntryBeforeLongitudinalOverlap)
+{
+  odometry.twist.twist.linear.x = 1.0;
+  for (auto & point : trajectory.points) {
+    point.longitudinal_velocity_mps = 1.0;
+  }
+  auto target = planning_diagnostics::test::makeObstacle(1, -5.6, -2.25, 0, 1);
+  auto & path = target.kinematics.predicted_paths.front().path;
+  for (size_t i = 0; i < path.size(); ++i) {
+    path[i].position.y = std::min(0.0, -2.25 + 0.1 * i);
+  }
+  objects.objects.push_back(target);
+  evaluate();
+  const auto pet = calculator.getMetric(Metric::obstacle_pet);
+  ASSERT_EQ(pet.size(), 2U);
+  // Lateral overlap starts at 1.25 s. The 1.5 s prediction point lies
+  // inside the corridor before the car reaches ego's starting rear at 1.6 s.
+  EXPECT_NEAR(pet.front().second.min(), 1.6, 0.001);
 }
 
 TEST_F(ObstacleMetrics, EgoLaneChangeRetainsRearCollisionAndNonCollidingMerge)
@@ -366,6 +411,20 @@ TEST_F(ObstacleMetrics, PetMeasuresTheGapAtTheSamePositionAlongAnObliqueCrossing
     const double gap = std::abs(offset) - 2.0 - 3.0 / std::sqrt(2.0);
     EXPECT_NEAR(pet.front().second.min(), gap / 10.0, 1e-4);
   }
+}
+
+TEST_F(ObstacleMetrics, PetKeepsTheClosestPointInTheMiddleOfAnObliqueCrossing)
+{
+  objects.objects.push_back(
+    planning_diagnostics::test::makeObstacle(1, -19.3, -31, M_PI_4, 15.0 * std::sqrt(2.0)));
+  evaluate();
+  const auto pet = calculator.getMetric(Metric::obstacle_pet);
+  ASSERT_EQ(pet.size(), 2U);
+  // The front-right corner crosses y=1 between the 2.0 and 2.1 s samples.
+  // Its lateral projection covers ego, but the car is crossing, not following.
+  const double t = (32.0 - 1.0 / std::sqrt(2.0)) / 15.0;
+  const double x = -19.3 + 15.0 * t + 3.0 / std::sqrt(2.0);
+  EXPECT_NEAR(pet.front().second.min(), t - (x + 2.0) / 10.0, 1e-4);
 }
 
 TEST_F(ObstacleMetrics, PetAtAnObliqueCrossingWithDifferentLongitudinalSpeeds)

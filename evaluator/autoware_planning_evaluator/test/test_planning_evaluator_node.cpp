@@ -800,6 +800,29 @@ TEST_F(EvalTest, WorstPetIncludesCrossTrafficArrivingAfterEgo)
     0.05);
 }
 
+TEST_F(EvalTest, WorstPetIgnoresTailgatingAfterAnOffCenterMerge)
+{
+  constexpr double speed = 10.0;
+  const double behind = vehicle_info_.rear_overhang_m + 2.0;
+  const double ahead = vehicle_info_.max_longitudinal_offset_m + 2.0;
+  auto merging = planning_diagnostics::test::makeObstacle(1, -behind - 6.0, -3, 0, speed);
+  merging.shape.dimensions.y = vehicle_info_.vehicle_width_m;
+  auto & path = merging.kinematics.predicted_paths.front().path;
+  for (size_t i = 0; i < path.size(); ++i) {
+    const double t = 0.5 * i;
+    path[i].position.y = std::min(-0.01, t - 3.0);
+    path[i].position.x += 2.5 * std::clamp(t - 3.5, 0.0, 2.0);
+  }
+  Objects objs;
+  objs.header.frame_id = "map";
+  objs.objects = {merging, planning_diagnostics::test::makeObstacle(2, ahead + 4, 0, 0, speed)};
+  setTargetMetric(planning_diagnostics::Metric::obstacle_pet, "/worst");
+  publishEgoPose(0.0, 0.0, 0.0, speed, 0.0);
+  publishObjects(objs);
+  // The leader's 0.4 s beats the merge's 0.6 s. Later tailgating would give 0.1 s.
+  EXPECT_NEAR(publishTrajectoryAndGetMetric(makeStraightTrajectory(speed)), 0.4, 0.001);
+}
+
 TEST_F(EvalTest, WorstPetIncludesShallowCutInWithSharedDownstreamPath)
 {
   constexpr double speed = 5.0;

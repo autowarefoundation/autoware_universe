@@ -206,22 +206,28 @@ participant reacts to the other in this prediction.
   - When ego arrives second, include lead vehicles. At a steady 10 m/s with a 6 m bumper gap, PET
     is 0.6 s. When ego arrives first, require lateral entry by either vehicle or a lateral exit
     by the object. This excludes ordinary rear followers while keeping shallow cut-ins without
-    an angle threshold. For a merge from behind, skip segment pairs where the smaller lateral
-    footprint projection already fits inside the larger one. This is a geometric heuristic.
+    an angle threshold.
+  - A rear merge ends when the object follows ego through a shared location with lateral
+    speed at or below `stop_velocity_mps` in the local ego frame and the lateral projections
+    overlap by at least 90% of the narrower projected width. For two parallel 2 m wide cars
+    this allows a centerline offset of 0.2 m. A later drift does not restart the merge. If
+    the object leaves to the side, evaluate the departure after the last following pose.
+    This heuristic can affect the measured gap on bends and partial lane changes.
   - Ignore object segments at or below `stop_velocity_mps`. For an initially stopped object,
     require the predicted center to move farther from its initial position than the threshold
     speed times two seconds (or the shared horizon if shorter). This rejects short tracking jumps
     while allowing a stopped vehicle to start moving. It can also suppress genuine small motions.
-  - For each sampled encounter, consider neighboring pairs of path segments with independent
-    ego and object times. On each separating axis, interpolate both footprints' projected limits
-    in time and retain time pairs with overlapping projections. Minimize the absolute time
+  - Keep the object's original prediction points between ego samples so a change in speed
+    or direction can determine the minimum gap. Consider neighboring pairs of path segments
+    with independent ego and object times. On each separating axis, interpolate the projected
+    footprint limits and retain time pairs with overlapping projections. Minimize the absolute time
     difference over this set. Separate visits to the same location, including both legs of a
     U-turn, can contribute different gaps. Simultaneous contact has no positive gap.
   - This interpolation is exact for constant-velocity translation of convex footprints within
     a segment. Rotation and acceleration between samples are approximations. A crossing with no
     sampled spatial overlap can be missed. Both times must lie within the shared horizon.
-  - Before publishing a positive gap, check for simultaneous contact at prediction knots and
-    between ego samples with a target step of 10 ms, limited to 64 subdivisions per segment.
+  - Before publishing a positive gap, check for simultaneous contact on the combined timeline
+    with a target step of 10 ms, limited to 64 subdivisions between adjacent samples.
     This extra check suppresses PET only. TTC and DRAC retain their own sampling rules.
 
 - **`obstacle_drac`** estimates the positive braking magnitude in m/s² that ego would need
