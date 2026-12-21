@@ -13,6 +13,16 @@ find_package(CUDA)
 find_package(TENSORRT)
 find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs)
 
+# Before the return below, so that it also runs without CUDA
+if(BUILD_TESTING)
+  # Test of the arithmetic of the image resizing on the CPU; it runs in a CI without a GPU.
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(test_bilinear
+    test/test_bilinear.cpp
+  )
+  target_include_directories(test_bilinear PRIVATE src)
+endif()
+
 if(NOT (${CUDA_FOUND} AND ${TENSORRT_FOUND}))
   message(WARNING "cuda, tensorrt libraries are not found")
   return()

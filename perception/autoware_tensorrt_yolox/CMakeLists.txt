@@ -166,6 +166,13 @@ if(BUILD_TESTING)
     test/test_label.cpp
   )
 
+  # Test of the arithmetic of the image resizing on the CPU; it runs in a CI without a GPU.
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(test_bilinear
+    test/test_bilinear.cpp
+  )
+  target_include_directories(test_bilinear PRIVATE src)
+
   # Characterization test that drives the node end-to-end through ROS topics. It needs an NVIDIA
   # GPU, TensorRT and the ONNX model, so it is gated here and additionally self-skips at runtime
   # (GTEST_SKIP) when the GPU or model is unavailable. The TIMEOUT covers the first-time TensorRT

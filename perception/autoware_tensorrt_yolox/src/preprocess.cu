@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include "bilinear.hpp"
+
 #include <autoware/tensorrt_yolox/preprocess.hpp>
 
 #include <algorithm>
@@ -38,34 +40,6 @@ dim3 cuda_gridsize(size_t n)
   d.y = y;
   d.z = 1;
   return d;
-}
-
-// The two pixels around a position along one axis, and the weight of the second one
-struct LinearSample
-{
-  int first;
-  int second;
-  float weight;
-};
-
-// Sample size pixels at a position given in pixels, where the center of pixel i is i + 0.5.
-// Beyond the center of the first or last pixel, that pixel alone counts.
-__device__ LinearSample linear_sample(float position, int size)
-{
-  const float index = fminf(fmaxf(position - 0.5f, 0.0f), size - 1.0f);
-  const int first = static_cast<int>(index);
-  return {first, first + 1 < size ? first + 1 : first, index - first};
-}
-
-__device__ float lerp1d(float a, float b, float w)
-{
-  return fma(w, b, fma(-w, a, a));
-}
-
-// f00 and f01 are the first and second pixels of the first row, f10 and f11 those of the second
-__device__ float lerp2d(float f00, float f01, float f10, float f11, float weight_h, float weight_w)
-{
-  return lerp1d(lerp1d(f00, f01, weight_w), lerp1d(f10, f11, weight_w), weight_h);
 }
 
 __global__ void resize_bilinear_letterbox_nhwc_to_nchw32_batch_kernel(
