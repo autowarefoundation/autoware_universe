@@ -12,263 +12,152 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include "autoware/cuda_pointcloud_preprocessor/common_kernels.hpp"
 #include "autoware/cuda_pointcloud_preprocessor/cuda_crop_box_filter/cuda_crop_box_filter.hpp"
+#include "autoware/cuda_pointcloud_preprocessor/masked_gather.hpp"
+
+#include <autoware/cuda_utils/cuda_check_error.hpp>
+#include <autoware/cuda_utils/cuda_memory_pool.hpp>
+#include <cub/device/device_reduce.cuh>
 
 #include <sensor_msgs/msg/point_field.hpp>
 
-#include <thrust/execution_policy.h>
-#include <thrust/scan.h>
+#include <thrust/iterator/transform_iterator.h>
 
-#include <cstdint>
-#include <cstring>
+#include <algorithm>
+#include <cstddef>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 namespace autoware::cuda_pointcloud_preprocessor
 {
 namespace
 {
 
-constexpr int kBlockSize = 256;
+constexpr int threads_per_block = 256;
+constexpr TransformStruct identity{0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f,
+                                   0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 1.0f};
 
-/// Mark each point 1 when it is kept, 0 when it is dropped.
-///
-/// NaN is dropped in both polarities. Every comparison against a NaN coordinate
-/// is false, so `inside` is false and a naive `negative` would keep it — which
-/// would hand NDT a NaN and is not what the CPU filter does.
-__global__ void markKernel(
-  const std::uint8_t * __restrict__ data, std::uint32_t * __restrict__ mask, std::size_t num_points,
-  std::size_t point_step, std::size_t off_x, std::size_t off_y, std::size_t off_z, float min_x,
-  float max_x, float min_y, float max_y, float min_z, float max_z, bool negative)
+/// Widens the 8-bit mask entries, so that their sum does not overflow.
+struct ToUint32
 {
-  const std::size_t i = blockIdx.x * static_cast<std::size_t>(blockDim.x) + threadIdx.x;
-  if (i >= num_points) {
-    return;
-  }
-  const std::uint8_t * p = data + i * point_step;
-  float x;
-  float y;
-  float z;
-  memcpy(&x, p + off_x, sizeof(float));
-  memcpy(&y, p + off_y, sizeof(float));
-  memcpy(&z, p + off_z, sizeof(float));
+  __host__ __device__ std::uint32_t operator()(const std::uint8_t value) const { return value; }
+};
 
-  const bool finite = isfinite(x) && isfinite(y) && isfinite(z);
-  const bool inside =
-    x >= min_x && x <= max_x && y >= min_y && y <= max_y && z >= min_z && z <= max_z;
-  const bool keep = finite && (negative ? !inside : inside);
-  mask[i] = keep ? 1u : 0u;
-}
-
-/// Copy the kept points to the slots the exclusive scan assigned them.
-__global__ void scatterKernel(
-  const std::uint8_t * __restrict__ in, std::uint8_t * __restrict__ out,
-  const std::uint32_t * __restrict__ mask, const std::uint32_t * __restrict__ indices,
-  std::size_t num_points, std::size_t point_step)
+std::uint32_t find_coordinate_offset(
+  const cuda_blackboard::CudaPointCloud2 & cloud, const std::string & name)
 {
-  const std::size_t i = blockIdx.x * static_cast<std::size_t>(blockDim.x) + threadIdx.x;
-  if (i >= num_points || mask[i] == 0u) {
-    return;
+  const auto field = std::find_if(
+    cloud.fields.begin(), cloud.fields.end(), [&](const auto & f) { return f.name == name; });
+  if (field == cloud.fields.end()) {
+    throw std::invalid_argument("input pointcloud has no field '" + name + "'");
   }
-  const std::uint8_t * src = in + i * point_step;
-  std::uint8_t * dst = out + static_cast<std::size_t>(indices[i]) * point_step;
-  for (std::size_t b = 0; b < point_step; ++b) {
-    dst[b] = src[b];
+  if (field->datatype != sensor_msgs::msg::PointField::FLOAT32 || field->count != 1) {
+    throw std::invalid_argument("input pointcloud field '" + name + "' is not a single FLOAT32");
   }
-}
-
-void check(cudaError_t err, const char * what)
-{
-  if (err != cudaSuccess) {
-    throw std::runtime_error(std::string(what) + ": " + cudaGetErrorString(err));
+  if (field->offset + sizeof(float) > cloud.point_step) {
+    throw std::invalid_argument("input pointcloud field '" + name + "' exceeds point_step");
   }
+  return field->offset;
 }
 
 }  // namespace
 
-CudaCropBoxFilter::CudaCropBoxFilter(const BoxParams & params) : params_(params)
+CudaCropBoxFilter::CudaCropBoxFilter(
+  const std::vector<CropBoxParameters> & crop_boxes, const std::int64_t max_mem_pool_size_in_byte)
+: num_crop_boxes_(static_cast<int>(crop_boxes.size()))
 {
-  check(cudaStreamCreate(&stream_), "cudaStreamCreate");
+  if (crop_boxes.empty()) {
+    throw std::invalid_argument("the crop box filter needs at least one crop box");
+  }
+  if (max_mem_pool_size_in_byte < 0) {
+    throw std::invalid_argument("max_mem_pool_size_in_byte must not be negative");
+  }
+
+  int device_id{};
+  int num_sm{};
+  CHECK_CUDA_ERROR(cudaGetDevice(&device_id));
+  CHECK_CUDA_ERROR(cudaDeviceGetAttribute(&num_sm, cudaDevAttrMultiProcessorCount, device_id));
+  max_blocks_per_grid_ = 4 * num_sm;  // used for strided loops
+
+  crop_boxes_ = autoware::cuda_utils::make_unique<CropBoxParameters[]>(crop_boxes.size());
+  CHECK_CUDA_ERROR(cudaMemcpy(
+    crop_boxes_.get(), crop_boxes.data(), crop_boxes.size() * sizeof(CropBoxParameters),
+    cudaMemcpyHostToDevice));
+
+  stream_ = autoware::cuda_utils::makeCudaStream();
+  if (!stream_) {
+    throw std::runtime_error("failed to create a CUDA stream");
+  }
+  mem_pool_ = autoware::cuda_utils::create_memory_pool(
+    static_cast<std::size_t>(max_mem_pool_size_in_byte), device_id);
+  cub_executor_ = std::make_unique<CubExecutor>();
 }
 
 CudaCropBoxFilter::~CudaCropBoxFilter()
 {
-  if (d_mask_ != nullptr) {
-    cudaFree(d_mask_);
-  }
-  if (d_indices_ != nullptr) {
-    cudaFree(d_indices_);
-  }
-  if (stream_ != nullptr) {
-    cudaStreamDestroy(stream_);
-  }
+  cub_executor_.reset();
+  cudaStreamSynchronize(*stream_);
+  cudaMemPoolDestroy(mem_pool_);
 }
 
-namespace
+int CudaCropBoxFilter::blocks_per_grid(const std::size_t num_points) const
 {
-std::string describeDatatype(std::uint8_t datatype)
-{
-  using sensor_msgs::msg::PointField;
-  switch (datatype) {
-    case PointField::INT8:
-      return "INT8";
-    case PointField::UINT8:
-      return "UINT8";
-    case PointField::INT16:
-      return "INT16";
-    case PointField::UINT16:
-      return "UINT16";
-    case PointField::INT32:
-      return "INT32";
-    case PointField::UINT32:
-      return "UINT32";
-    case PointField::FLOAT32:
-      return "FLOAT32";
-    case PointField::FLOAT64:
-      return "FLOAT64";
-    default:
-      return "datatype " + std::to_string(static_cast<int>(datatype));
-  }
-}
-}  // namespace
-
-std::string CudaCropBoxFilter::findXyzOffsets(
-  const cuda_blackboard::CudaPointCloud2 & cloud, std::size_t offsets[3])
-{
-  // Look a coordinate up by name first, and only then check what the kernel
-  // needs of it. Skipping fields that fail the checks and reporting "not found"
-  // at the end would blame a missing field for a present one of the wrong type,
-  // which is the harder of the two to diagnose from a log line.
-  const char * names[3] = {"x", "y", "z"};
-  for (int axis = 0; axis < 3; ++axis) {
-    const sensor_msgs::msg::PointField * field = nullptr;
-    for (const auto & f : cloud.fields) {
-      if (f.name == names[axis]) {
-        field = &f;
-        break;
-      }
-    }
-    if (field == nullptr) {
-      return std::string("no field named '") + names[axis] + "'";
-    }
-    // The kernel reads four bytes as a float. Anything else would need a
-    // conversion this filter deliberately does not do, and reading a FLOAT64
-    // field as a float yields plausible-looking garbage rather than an error.
-    if (field->datatype != sensor_msgs::msg::PointField::FLOAT32) {
-      return std::string("field '") + names[axis] + "' is " + describeDatatype(field->datatype) +
-             ", but this filter reads it as FLOAT32";
-    }
-    if (field->count != 1) {
-      return std::string("field '") + names[axis] + "' has count " +
-             std::to_string(field->count) + ", but this filter reads a single element";
-    }
-    // A field must lie wholly inside the point. Without this a malformed cloud
-    // declaring x at offset 60 with point_step 20 would have the kernel read
-    // past the end of every point -- out of bounds on the device, where it
-    // fails as corrupt output rather than a fault.
-    if (field->offset + sizeof(float) > cloud.point_step) {
-      return std::string("field '") + names[axis] + "' ends at byte " +
-             std::to_string(field->offset + sizeof(float)) + ", past point_step " +
-             std::to_string(cloud.point_step);
-    }
-    offsets[axis] = field->offset;
-  }
-  return {};
+  return static_cast<int>(std::min<std::size_t>(
+    (num_points + threads_per_block - 1) / threads_per_block, max_blocks_per_grid_));
 }
 
-void CudaCropBoxFilter::ensureCapacity(std::size_t num_points)
+CudaCropBoxFilter::Result CudaCropBoxFilter::filter(
+  const cuda_blackboard::CudaPointCloud2 & input, const std::optional<TransformStruct> & transform)
 {
-  if (num_points <= capacity_) {
-    return;
-  }
-  if (d_mask_ != nullptr) {
-    cudaFree(d_mask_);
-    d_mask_ = nullptr;
-  }
-  if (d_indices_ != nullptr) {
-    cudaFree(d_indices_);
-    d_indices_ = nullptr;
-  }
-  check(cudaMalloc(&d_mask_, num_points * sizeof(std::uint32_t)), "cudaMalloc mask");
-  check(cudaMalloc(&d_indices_, num_points * sizeof(std::uint32_t)), "cudaMalloc indices");
-  capacity_ = num_points;
-}
+  cudaStream_t stream = *stream_;
+  const PointCloud2Layout layout{
+    input.point_step, find_coordinate_offset(input, "x"), find_coordinate_offset(input, "y"),
+    find_coordinate_offset(input, "z")};
+  const auto num_points = static_cast<std::size_t>(input.width) * input.height;
 
-std::unique_ptr<cuda_blackboard::CudaPointCloud2> CudaCropBoxFilter::filter(
-  const cuda_blackboard::CudaPointCloud2 & input)
-{
-  std::size_t off[3];
-  layout_error_ = findXyzOffsets(input, off);
-  if (!layout_error_.empty()) {
-    return nullptr;
+  Result result;
+  if (num_points == 0) {
+    result.cloud = gather_masked_points(input, nullptr, *cub_executor_, stream, mem_pool_);
+    result.cloud->is_dense = true;
+    return result;
   }
 
-  const std::size_t point_step = input.point_step;
-  const std::size_t num_points =
-    static_cast<std::size_t>(input.width) * static_cast<std::size_t>(input.height);
+  // Zeroed by make_unique, as the kernel requires
+  auto crop_mask = autoware::cuda_utils::make_unique<std::uint32_t>(num_points, stream, mem_pool_);
+  auto nan_mask = autoware::cuda_utils::make_unique<std::uint8_t>(num_points, stream, mem_pool_);
+  auto nan_count = autoware::cuda_utils::make_unique<std::uint32_t>(stream, mem_pool_);
 
-  auto output = std::make_unique<cuda_blackboard::CudaPointCloud2>();
-  output->header = input.header;
-  output->fields = input.fields;
-  output->point_step = input.point_step;
-  output->is_bigendian = input.is_bigendian;
-  output->is_dense = true;
-  output->height = 1;
+  cropBoxLaunch(
+    input.data.get(), layout, transform.value_or(identity), crop_mask.get(), nan_mask.get(),
+    static_cast<int>(num_points), crop_boxes_.get(), num_crop_boxes_, threads_per_block,
+    blocks_per_grid(num_points), stream);
 
-  if (num_points == 0 || point_step == 0) {
-    output->width = 0;
-    output->row_step = 0;
-    output->data = cuda_blackboard::CudaUniquePtr<std::uint8_t[]>();
-    return output;
+  const auto sum = [](auto &&... args) {
+    return cub::DeviceReduce::Sum(std::forward<decltype(args)>(args)...);
+  };
+  cub_executor_->run_with_temp_storage(
+    sum, stream, mem_pool_, thrust::make_transform_iterator(nan_mask.get(), ToUint32{}),
+    nan_count.get(), static_cast<int>(num_points), stream);
+  std::uint32_t num_nan_points = 0;
+  CHECK_CUDA_ERROR(cudaMemcpyAsync(
+    &num_nan_points, nan_count.get(), sizeof(num_nan_points), cudaMemcpyDeviceToHost, stream));
+
+  result.cloud = gather_masked_points(input, crop_mask.get(), *cub_executor_, stream, mem_pool_);
+  result.cloud->is_dense = true;  // non-finite points were dropped
+
+  if (transform && result.cloud->width > 0) {
+    transformPointsInPlaceLaunch(
+      result.cloud->data.get(), layout, *transform, static_cast<int>(result.cloud->width),
+      threads_per_block, blocks_per_grid(result.cloud->width), stream);
   }
 
-  ensureCapacity(num_points);
-
-  const int blocks = static_cast<int>((num_points + kBlockSize - 1) / kBlockSize);
-  markKernel<<<blocks, kBlockSize, 0, stream_>>>(
-    input.data.get(), d_mask_, num_points, point_step, off[0], off[1], off[2], params_.min_x,
-    params_.max_x, params_.min_y, params_.max_y, params_.min_z, params_.max_z, params_.negative);
-  check(cudaGetLastError(), "markKernel");
-
-  thrust::exclusive_scan(thrust::cuda::par.on(stream_), d_mask_, d_mask_ + num_points, d_indices_);
-
-  // The scan is exclusive, so the kept count is the last index plus the last
-  // mask entry. Two small copies rather than a separate reduction kernel.
-  std::uint32_t last_index = 0;
-  std::uint32_t last_mask = 0;
-  check(
-    cudaMemcpyAsync(
-      &last_index, d_indices_ + num_points - 1, sizeof(std::uint32_t), cudaMemcpyDeviceToHost,
-      stream_),
-    "copy last index");
-  check(
-    cudaMemcpyAsync(
-      &last_mask, d_mask_ + num_points - 1, sizeof(std::uint32_t), cudaMemcpyDeviceToHost, stream_),
-    "copy last mask");
-  check(cudaStreamSynchronize(stream_), "sync after scan");
-
-  const std::size_t kept = last_index + last_mask;
-
-  output->width = static_cast<std::uint32_t>(kept);
-  output->row_step = static_cast<std::uint32_t>(kept * point_step);
-
-  if (kept == 0) {
-    output->data = cuda_blackboard::CudaUniquePtr<std::uint8_t[]>();
-    return output;
-  }
-
-  // Allocated through the blackboard's own helper so the buffer carries the
-  // deleter the library expects; a raw cudaMalloc here would be freed by a
-  // deleter that did not allocate it.
-  output->data = cuda_blackboard::make_unique<std::uint8_t[]>(kept * point_step);
-  std::uint8_t * out_raw = output->data.get();
-
-  scatterKernel<<<blocks, kBlockSize, 0, stream_>>>(
-    input.data.get(), out_raw, d_mask_, d_indices_, num_points, point_step);
-  check(cudaGetLastError(), "scatterKernel");
-  check(cudaStreamSynchronize(stream_), "sync after scatter");
-
-  return output;
+  // CudaBlackboardPublisher does not take a stream, so a subscriber has no event to wait on: the
+  // output must be complete before it is published.
+  CHECK_CUDA_ERROR(cudaStreamSynchronize(stream));
+  result.num_nan_points = static_cast<int>(num_nan_points);
+  return result;
 }
 
 }  // namespace autoware::cuda_pointcloud_preprocessor

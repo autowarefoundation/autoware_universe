@@ -70,6 +70,15 @@ struct CropBoxParameters
   bool negative;
 };
 
+/// Where a point's coordinates are in a PointCloud2 whose layout is only known at run time.
+struct PointCloud2Layout
+{
+  std::uint32_t point_step;
+  std::uint32_t x_offset;
+  std::uint32_t y_offset;
+  std::uint32_t z_offset;
+};
+
 struct RingOutlierFilterParameters
 {
   float distance_ratio{std::nanf("")};

@@ -14,118 +14,104 @@
 
 #include "autoware/cuda_pointcloud_preprocessor/cuda_crop_box_filter/cuda_crop_box_filter_node.hpp"
 
-#include <algorithm>
-#include <array>
+#include "autoware/cuda_pointcloud_preprocessor/crop_box_parameters.hpp"
+#include "autoware/cuda_pointcloud_preprocessor/filter_diagnostics.hpp"
+#include "autoware/cuda_pointcloud_preprocessor/transform_utils.hpp"
+#include "autoware/pointcloud_preprocessor/diagnostics/crop_box_diagnostics.hpp"
+#include "autoware/pointcloud_preprocessor/diagnostics/latency_diagnostics.hpp"
+#include "autoware/pointcloud_preprocessor/diagnostics/pass_rate_diagnostics.hpp"
+
+#include <functional>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <utility>
 
 namespace autoware::cuda_pointcloud_preprocessor
 {
-namespace
-{
-
-CudaCropBoxFilter::BoxParams declareBoxParams(rclcpp::Node & node)
-{
-  CudaCropBoxFilter::BoxParams params{};
-  params.min_x = static_cast<float>(node.declare_parameter<double>("min_x"));
-  params.max_x = static_cast<float>(node.declare_parameter<double>("max_x"));
-  params.min_y = static_cast<float>(node.declare_parameter<double>("min_y"));
-  params.max_y = static_cast<float>(node.declare_parameter<double>("max_y"));
-  params.min_z = static_cast<float>(node.declare_parameter<double>("min_z"));
-  params.max_z = static_cast<float>(node.declare_parameter<double>("max_z"));
-  params.negative = node.declare_parameter<bool>("negative", false);
-  return params;
-}
-
-bool hasInvertedBound(const CudaCropBoxFilter::BoxParams & params)
-{
-  const std::array<std::pair<float, float>, 3> bounds{
-    {{params.min_x, params.max_x}, {params.min_y, params.max_y}, {params.min_z, params.max_z}}};
-  return std::any_of(bounds.begin(), bounds.end(), [](const std::pair<float, float> & bound) {
-    return bound.first > bound.second;
-  });
-}
-
-}  // namespace
 
 CudaCropBoxFilterNode::CudaCropBoxFilterNode(const rclcpp::NodeOptions & node_options)
-: Node("cuda_crop_box_filter", node_options)
+: Node("cuda_crop_box_filter", node_options),
+  base_frame_(declare_parameter<std::string>("base_frame")),
+  processing_time_threshold_sec_(declare_parameter<double>("processing_time_threshold_sec")),
+  tf2_buffer_(get_clock()),
+  tf2_listener_(tf2_buffer_)
 {
-  const auto params = declareBoxParams(*this);
-
-  // The CPU component can crop in a different frame and looks up tf to do it.
-  // This one cannot, so it is told which frame the box is expressed in and
-  // refuses to guess: cropping the right box in the wrong frame removes the
-  // wrong points and nothing downstream would report it.
-  expected_frame_ = declare_parameter<std::string>("input_frame", "");
-
-  if (hasInvertedBound(params)) {
-    throw std::runtime_error(
-      "cuda_crop_box_filter: an inverted bound was given (min greater than max); "
-      "this would silently drop every point");
-  }
-
-  filter_ = std::make_unique<CudaCropBoxFilter>(params);
+  filter_ = std::make_unique<CudaCropBoxFilter>(
+    declare_crop_box_parameters(*this), declare_parameter<int64_t>("max_mem_pool_size_in_byte"));
 
   pub_ =
     std::make_unique<cuda_blackboard::CudaBlackboardPublisher<cuda_blackboard::CudaPointCloud2>>(
       *this, "~/output/pointcloud");
 
+  stop_watch_ = std::make_unique<autoware_utils::StopWatch<std::chrono::milliseconds>>();
+  stop_watch_->tic("processing_time");
+  debug_publisher_ = std::make_unique<autoware_utils::DebugPublisher>(this, get_name());
+  diagnostics_interface_ =
+    std::make_unique<autoware_utils::DiagnosticsInterface>(this, get_fully_qualified_name());
+
   sub_ =
     std::make_shared<cuda_blackboard::CudaBlackboardSubscriber<cuda_blackboard::CudaPointCloud2>>(
       *this, "~/input/pointcloud",
-      std::bind(&CudaCropBoxFilterNode::pointcloudCallback, this, std::placeholders::_1));
+      std::bind(&CudaCropBoxFilterNode::pointcloud_callback, this, std::placeholders::_1),
+      filter_->stream());
 }
 
-bool CudaCropBoxFilterNode::acceptsFrame(const std::string & frame_id)
-{
-  if (expected_frame_.empty() || frame_id == expected_frame_) {
-    return true;
-  }
-
-  if (!warned_about_frame_) {
-    RCLCPP_ERROR(
-      get_logger(),
-      "Cloud is in frame '%s' but the crop box is configured for '%s'. This filter does not "
-      "transform; dropping. Set input_frame to match, or crop upstream.",
-      frame_id.c_str(), expected_frame_.c_str());
-    warned_about_frame_ = true;
-  }
-  return false;
-}
-
-void CudaCropBoxFilterNode::warnAboutLayoutOnce()
-{
-  if (warned_about_layout_) {
-    return;
-  }
-  // Name the requirement that failed rather than the layout that did not match:
-  // this filter has no layout, only requirements, and "x is FLOAT64" and "there
-  // is no x" need different fixes upstream.
-  RCLCPP_ERROR(
-    get_logger(), "Cannot read this cloud: %s. Dropping.", filter_->lastLayoutError().c_str());
-  warned_about_layout_ = true;
-}
-
-void CudaCropBoxFilterNode::pointcloudCallback(
+void CudaCropBoxFilterNode::pointcloud_callback(
   const cuda_blackboard::CudaPointCloud2::ConstSharedPtr msg)
 {
-  if (!acceptsFrame(msg->header.frame_id)) {
-    return;
+  stop_watch_->toc("processing_time", true);
+
+  std::optional<TransformStruct> transform;
+  if (msg->header.frame_id != base_frame_) {
+    try {
+      transform = to_transform_struct(
+        tf2_buffer_.lookupTransform(base_frame_, msg->header.frame_id, tf2::TimePointZero)
+          .transform);
+    } catch (const tf2::TransformException & ex) {
+      RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 1000, "%s", ex.what());
+      return;
+    }
   }
 
-  auto output = filter_->filter(*msg);
-  if (!output) {
-    warnAboutLayoutOnce();
+  CudaCropBoxFilter::Result result;
+  try {
+    result = filter_->filter(*msg, transform);
+  } catch (const std::invalid_argument & ex) {
+    RCLCPP_ERROR_THROTTLE(get_logger(), *get_clock(), 1000, "%s", ex.what());
     return;
   }
+  result.cloud->header.frame_id = base_frame_;
 
-  pub_->publish(std::move(output));
+  const auto num_output_points = static_cast<int>(result.cloud->width);
+  pub_->publish(std::move(result.cloud));
+  publish_frame_diagnostics(*msg, num_output_points, result.num_nan_points);
+}
+
+void CudaCropBoxFilterNode::publish_frame_diagnostics(
+  const cuda_blackboard::CudaPointCloud2 & input, const int num_output_points,
+  const int num_nan_points)
+{
+  const double processing_time_ms = stop_watch_->toc("processing_time", true);
+  const double pipeline_latency_ms = (now() - input.header.stamp).seconds() * 1e3;
+  publish_diagnostics(
+    *diagnostics_interface_,
+    {std::make_shared<autoware::pointcloud_preprocessor::LatencyDiagnostics>(
+       input.header.stamp, processing_time_ms, pipeline_latency_ms,
+       processing_time_threshold_sec_ * 1e3),
+     std::make_shared<autoware::pointcloud_preprocessor::PassRateDiagnostics>(
+       static_cast<int>(input.width * input.height), num_output_points),
+     std::make_shared<autoware::pointcloud_preprocessor::CropBoxDiagnostics>(num_nan_points)},
+    "CudaCropBoxFilter operating normally", now());
+
+  debug_publisher_->publish<autoware_internal_debug_msgs::msg::Float64Stamped>(
+    "debug/processing_time_ms", processing_time_ms);
+  debug_publisher_->publish<autoware_internal_debug_msgs::msg::Float64Stamped>(
+    "debug/latency_ms", pipeline_latency_ms);
 }
 
 }  // namespace autoware::cuda_pointcloud_preprocessor
 
-#include <rclcpp_components/register_node_macro.hpp>
+#include "rclcpp_components/register_node_macro.hpp"
 RCLCPP_COMPONENTS_REGISTER_NODE(autoware::cuda_pointcloud_preprocessor::CudaCropBoxFilterNode)

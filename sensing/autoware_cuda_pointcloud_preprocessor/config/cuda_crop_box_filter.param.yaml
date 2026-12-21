@@ -1,10 +1,13 @@
 /**:
   ros__parameters:
-    min_x: -60.0
-    max_x: 60.0
-    min_y: -60.0
-    max_y: 60.0
-    min_z: -30.0
-    max_z: 50.0
-    negative: false
-    input_frame: ""
+    base_frame: base_link
+    processing_time_threshold_sec: 0.01
+    max_mem_pool_size_in_byte: 1000000000
+
+    crop_box.min_x: [-60.0]
+    crop_box.min_y: [-60.0]
+    crop_box.min_z: [-30.0]
+    crop_box.max_x: [60.0]
+    crop_box.max_y: [60.0]
+    crop_box.max_z: [50.0]
+    crop_box.negative: [false]

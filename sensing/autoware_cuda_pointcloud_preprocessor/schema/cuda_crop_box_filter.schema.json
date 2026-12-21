@@ -6,48 +6,99 @@
     "cuda_crop_box_filter": {
       "type": "object",
       "properties": {
-        "min_x": {
-          "type": "number",
-          "description": "the lower bound along x-axis [m], inclusive",
-          "default": "-60.0"
-        },
-        "max_x": {
-          "type": "number",
-          "description": "the upper bound along x-axis [m], inclusive",
-          "default": "60.0"
-        },
-        "min_y": {
-          "type": "number",
-          "description": "the lower bound along y-axis [m], inclusive",
-          "default": "-60.0"
-        },
-        "max_y": {
-          "type": "number",
-          "description": "the upper bound along y-axis [m], inclusive",
-          "default": "60.0"
-        },
-        "min_z": {
-          "type": "number",
-          "description": "the lower bound along z-axis [m], inclusive",
-          "default": "-30.0"
-        },
-        "max_z": {
-          "type": "number",
-          "description": "the upper bound along z-axis [m], inclusive",
-          "default": "50.0"
-        },
-        "negative": {
-          "type": "boolean",
-          "description": "when true, keep the points outside the box instead of inside it. Non-finite points are dropped in both polarities: a NaN coordinate compares false against every bound, so inverting the test would otherwise let it through.",
-          "default": false
-        },
-        "input_frame": {
+        "base_frame": {
           "type": "string",
-          "description": "the frame the box is expressed in. This node does not transform; a cloud arriving in a different frame is dropped with an error rather than cropped against the wrong region. Leave empty to accept any frame.",
-          "default": ""
+          "description": "The frame the crop boxes are defined in. Points are transformed into it, and the output is in it.",
+          "default": "base_link"
+        },
+        "processing_time_threshold_sec": {
+          "type": "number",
+          "description": "Processing time above which the diagnostics report a warning [s]",
+          "default": 0.01,
+          "minimum": 0.0
+        },
+        "max_mem_pool_size_in_byte": {
+          "type": "integer",
+          "description": "Amount of device memory the filter keeps for reuse between frames [byte]",
+          "default": 1000000000,
+          "minimum": 0
+        },
+        "crop_box.min_x": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 1,
+          "description": "An array in which each element is the minimum x value in a crop box, exclusive [m]",
+          "default": [-60.0]
+        },
+        "crop_box.min_y": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 1,
+          "description": "An array in which each element is the minimum y value in a crop box, exclusive [m]",
+          "default": [-60.0]
+        },
+        "crop_box.min_z": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 1,
+          "description": "An array in which each element is the minimum z value in a crop box, exclusive [m]",
+          "default": [-30.0]
+        },
+        "crop_box.max_x": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 1,
+          "description": "An array in which each element is the maximum x value in a crop box, exclusive [m]",
+          "default": [60.0]
+        },
+        "crop_box.max_y": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 1,
+          "description": "An array in which each element is the maximum y value in a crop box, exclusive [m]",
+          "default": [60.0]
+        },
+        "crop_box.max_z": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 1,
+          "description": "An array in which each element is the maximum z value in a crop box, exclusive [m]",
+          "default": [50.0]
+        },
+        "crop_box.negative": {
+          "type": "array",
+          "items": {
+            "type": "boolean"
+          },
+          "minItems": 1,
+          "description": "An array of boolean, true for preserving points outside, and false for preserving points inside",
+          "default": [false]
         }
       },
-      "required": ["min_x", "max_x", "min_y", "max_y", "min_z", "max_z"],
+      "required": [
+        "base_frame",
+        "processing_time_threshold_sec",
+        "max_mem_pool_size_in_byte",
+        "crop_box.min_x",
+        "crop_box.min_y",
+        "crop_box.min_z",
+        "crop_box.max_x",
+        "crop_box.max_y",
+        "crop_box.max_z",
+        "crop_box.negative"
+      ],
       "additionalProperties": false
     }
   },

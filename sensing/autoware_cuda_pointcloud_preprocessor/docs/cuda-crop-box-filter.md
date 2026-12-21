@@ -4,18 +4,18 @@
 
 This node is a CUDA accelerated version of the `CropBoxFilter` available in [autoware_pointcloud_preprocessor](../../autoware_pointcloud_preprocessor/README.md).
 
-It exists so that a preprocessing chain can stay GPU-resident. The cropping this package already performs lives inside `CudaPointcloudPreprocessorNode`, fused with distortion correction and ring outlier filtering and requiring a per-point time field, so it cannot be used on its own. Without a standalone crop box, a chain that crops before downsampling has to return to the host and come back.
+`cuda_pointcloud_preprocessor` also crops, but only together with distortion correction and ring outlier filtering, and only for `PointXYZIRCAEDT` input. This node is for pipelines that need a crop box alone and want to stay on the GPU.
 
 ## Inner-workings / Algorithms
 
-Each point is tested against an axis-aligned box in a single kernel, producing a 0/1 mask. An exclusive scan over that mask gives every kept point its output slot, and a second kernel copies the selected points.
+1. Each point is transformed into `base_frame` and tested against every crop box, which gives a mask. The kernel is the one `cuda_pointcloud_preprocessor` uses.
+2. An inclusive scan over the mask gives the kept points their positions in the output.
+3. The kept points are copied whole, in their input order, and their `x`, `y` and `z` are replaced by the transformed ones.
 
-Two properties follow from that shape and are worth stating:
-
-- **The point layout passes through untouched.** Selection copies whole points of `point_step` bytes, so intensity, ring, timestamp and any vendor field survive without this node needing to know they exist. Only the `x`, `y` and `z` offsets are read, and they are taken from the input's `fields` rather than assumed.
-- **Bounds are inclusive**, matching the CPU filter: a point exactly on a face is inside.
-
-Non-finite points are dropped in **both** polarities. A NaN coordinate compares false against every bound, so it is never "inside"; a naive `negative` would therefore keep it and hand NaN downstream, which is not what the CPU filter does.
+- A point is inside a box when it is strictly within all six bounds. A point on a face is outside, as in the CPU filter.
+- With several boxes, a point is kept only if it passes all of them. A `negative` box passes the points outside it.
+- Points with a NaN or infinite coordinate are always dropped, also by `negative` boxes.
+- All other fields are copied unchanged, whatever the point layout.
 
 ## Inputs / Outputs
 
@@ -28,10 +28,13 @@ Non-finite points are dropped in **both** polarities. A NaN coordinate compares 
 
 ### Output
 
-| Name                       | Type                                             | Description                                |
-| -------------------------- | ------------------------------------------------ | ------------------------------------------ |
-| `~/output/pointcloud`      | `sensor_msgs::msg::PointCloud2`                  | Cropped pointcloud's topic                 |
-| `~/output/pointcloud/cuda` | `negotiated_interfaces/msg/NegotiatedTopicsInfo` | Cropped pointcloud's negotiation topic     |
+| Name                         | Type                                                | Description                                                  |
+| ---------------------------- | --------------------------------------------------- | ------------------------------------------------------------ |
+| `~/output/pointcloud`        | `sensor_msgs::msg::PointCloud2`                     | Cropped pointcloud's topic                                   |
+| `~/output/pointcloud/cuda`   | `negotiated_interfaces/msg/NegotiatedTopicsInfo`    | Cropped pointcloud's negotiation topic                       |
+| `/diagnostics`               | `diagnostic_msgs::msg::DiagnosticArray`             | Processing time, latency, pass rate and number of NaN points |
+| `~/debug/processing_time_ms` | `autoware_internal_debug_msgs::msg::Float64Stamped` | Processing time of the last cloud                            |
+| `~/debug/latency_ms`         | `autoware_internal_debug_msgs::msg::Float64Stamped` | Time from the stamp of the last cloud to its publication     |
 
 ## Parameters
 
@@ -41,5 +44,6 @@ Non-finite points are dropped in **both** polarities. A NaN coordinate compares 
 
 ## Assumptions / Known limits
 
-- **This node does not transform between frames.** The CPU `CropBoxFilter` can crop in a frame other than the cloud's own and looks up tf to do it. Here the box is required to be in the cloud's frame. `input_frame`, when set, is an assertion: a cloud arriving in a different frame is dropped with an error rather than cropped against the wrong region, because cropping the right box in the wrong frame removes the wrong points and nothing downstream would report it.
-- The input must carry `x`, `y` and `z` as `FLOAT32` fields lying wholly within `point_step`. A cloud that does not is dropped with an error; no conversion is attempted.
+- The input must have `x`, `y` and `z` as single `FLOAT32` fields. Other clouds are dropped with an error.
+- The output is always in `base_frame`. The CPU filter's separate `input_frame` and `output_frame` are not supported.
+- A cloud is dropped with a warning when the transform from its frame to `base_frame` is not available.

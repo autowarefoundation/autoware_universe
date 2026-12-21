@@ -28,5 +28,14 @@ publishers:
 # parameters
 param_files:
   - name: param_file
-    path: config/cuda_crop_box_filter.param.yaml
-    schema: schema/cuda_crop_box_filter.schema.json
+    default: config/cuda_crop_box_filter.param.yaml
+
+param_values: []
+
+# processes
+processes:
+  - name: filter
+    trigger_conditions:
+      - on_input: pointcloud
+    outcomes:
+      - to_output: pointcloud

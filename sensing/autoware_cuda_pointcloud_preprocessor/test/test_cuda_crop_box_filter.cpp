@@ -13,429 +13,306 @@
 // limitations under the License.
 
 #include "autoware/cuda_pointcloud_preprocessor/cuda_crop_box_filter/cuda_crop_box_filter.hpp"
+#include "autoware/cuda_pointcloud_preprocessor/transform_utils.hpp"
 
+#include <autoware/cuda_utils/cuda_gtest_utils.hpp>
 #include <cuda_blackboard/cuda_pointcloud2.hpp>
 
-#include <sensor_msgs/msg/point_cloud2.hpp>
 #include <sensor_msgs/msg/point_field.hpp>
 
 #include <cuda_runtime.h>
 #include <gtest/gtest.h>
 
-#include <algorithm>
-#include <array>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <limits>
+#include <random>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
 
+namespace autoware::cuda_pointcloud_preprocessor
+{
 namespace
 {
 
-using autoware::cuda_pointcloud_preprocessor::CudaCropBoxFilter;
+constexpr std::int64_t mem_pool_size = 100'000'000;
 
-/// A layout with payload past xyz, so a test can prove the filter moves whole
-/// points rather than reconstructing them from the three fields it reads.
-/// The trailing pad is deliberate: real driver layouts have alignment holes, and
-/// they must survive too, because whatever wrote them may put meaning there.
-struct TestPoint
+struct Xyz
 {
   float x;
   float y;
   float z;
-  float intensity;
-  std::uint16_t ring;
-  std::uint16_t pad;
 };
-static_assert(sizeof(TestPoint) == 20, "the test relies on a hole-free 20-byte layout");
 
-sensor_msgs::msg::PointField makeField(
-  const std::string & name, std::uint32_t offset, std::uint8_t datatype)
+constexpr CropBoxParameters box{-10.0f, 10.0f, -10.0f, 10.0f, -5.0f, 5.0f, false};
+constexpr CropBoxParameters negative_box{-10.0f, 10.0f, -10.0f, 10.0f, -5.0f, 5.0f, true};
+
+/// Host reference: strict bounds, as in the CPU filter.
+bool passes(const CropBoxParameters & b, const Xyz & p)
 {
-  sensor_msgs::msg::PointField field;
-  field.name = name;
-  field.offset = offset;
-  field.datatype = datatype;
-  field.count = 1;
-  return field;
+  if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z)) {
+    return false;
+  }
+  const bool inside = p.x > b.min_x && p.x < b.max_x && p.y > b.min_y && p.y < b.max_y &&
+                      p.z > b.min_z && p.z < b.max_z;
+  return b.negative ? !inside : inside;
 }
 
-/// Build a device-resident cloud from host points.
-///
-/// `xyz_datatype` is a parameter only so a test can hand the filter a layout it
-/// is supposed to refuse.
-cuda_blackboard::CudaPointCloud2 makeCloud(
-  const std::vector<TestPoint> & points,
-  std::uint8_t xyz_datatype = sensor_msgs::msg::PointField::FLOAT32)
+struct HostCloud
 {
-  cuda_blackboard::CudaPointCloud2 cloud;
-  cloud.header.frame_id = "base_link";
-  cloud.fields = {
-    makeField("x", 0, xyz_datatype), makeField("y", 4, xyz_datatype),
-    makeField("z", 8, xyz_datatype),
-    makeField("intensity", 12, sensor_msgs::msg::PointField::FLOAT32),
-    makeField("ring", 16, sensor_msgs::msg::PointField::UINT16)};
-  cloud.point_step = sizeof(TestPoint);
-  cloud.height = 1;
-  cloud.width = static_cast<std::uint32_t>(points.size());
-  cloud.row_step = cloud.width * cloud.point_step;
-  cloud.is_bigendian = false;
-  cloud.is_dense = false;
+  std::vector<std::uint8_t> bytes;
+  std::uint32_t point_step;
+  std::uint32_t xyz_offset;
 
-  if (points.empty()) {
-    return cloud;
+  [[nodiscard]] std::size_t size() const { return bytes.size() / point_step; }
+  [[nodiscard]] Xyz xyz(std::size_t i) const
+  {
+    Xyz p{};
+    std::memcpy(&p, bytes.data() + i * point_step + xyz_offset, sizeof(p));
+    return p;
   }
+  [[nodiscard]] std::vector<std::uint8_t> point(std::size_t i) const
+  {
+    const auto begin = bytes.begin() + static_cast<std::ptrdiff_t>(i * point_step);
+    return {begin, begin + point_step};
+  }
+};
 
-  const std::size_t bytes = points.size() * sizeof(TestPoint);
-  cloud.data = cuda_blackboard::make_unique<std::uint8_t[]>(bytes);
-  EXPECT_EQ(
-    cudaMemcpy(cloud.data.get(), points.data(), bytes, cudaMemcpyHostToDevice), cudaSuccess);
+/// Every byte outside x, y and z carries a value that identifies its point.
+HostCloud make_host_cloud(
+  const std::vector<Xyz> & points, std::uint32_t point_step = 16, std::uint32_t xyz_offset = 0)
+{
+  HostCloud cloud{{}, point_step, xyz_offset};
+  cloud.bytes.resize(points.size() * point_step);
+  for (std::size_t i = 0; i < points.size(); ++i) {
+    for (std::size_t b = 0; b < point_step; ++b) {
+      cloud.bytes[i * point_step + b] = static_cast<std::uint8_t>(i * 31 + b * 7);
+    }
+    std::memcpy(cloud.bytes.data() + i * point_step + xyz_offset, &points[i], sizeof(Xyz));
+  }
   return cloud;
 }
 
-/// Copy a result back as raw bytes, which is what the byte-for-byte assertions
-/// need; the typed view is a reinterpretation of the same buffer.
-std::vector<std::uint8_t> readBack(const cuda_blackboard::CudaPointCloud2 & cloud)
+cuda_blackboard::CudaPointCloud2 to_device(const HostCloud & host)
 {
-  const std::size_t bytes = static_cast<std::size_t>(cloud.width) *
-                            static_cast<std::size_t>(cloud.height) * cloud.point_step;
-  std::vector<std::uint8_t> host(bytes);
-  if (bytes == 0) {
-    return host;
+  cuda_blackboard::CudaPointCloud2 cloud;
+  cloud.header.frame_id = "lidar";
+  const char * names[] = {"x", "y", "z"};
+  for (std::uint32_t i = 0; i < 3; ++i) {
+    sensor_msgs::msg::PointField field;
+    field.name = names[i];
+    field.offset = host.xyz_offset + i * 4;
+    field.datatype = sensor_msgs::msg::PointField::FLOAT32;
+    field.count = 1;
+    cloud.fields.push_back(field);
   }
-  EXPECT_EQ(cudaMemcpy(host.data(), cloud.data.get(), bytes, cudaMemcpyDeviceToHost), cudaSuccess);
+  cloud.point_step = host.point_step;
+  cloud.height = 1;
+  cloud.width = static_cast<std::uint32_t>(host.size());
+  cloud.row_step = cloud.width * cloud.point_step;
+  cloud.is_dense = false;
+  if (!host.bytes.empty()) {
+    cloud.data = cuda_blackboard::make_unique<std::uint8_t[]>(host.bytes.size());
+    EXPECT_EQ(
+      cudaMemcpy(cloud.data.get(), host.bytes.data(), host.bytes.size(), cudaMemcpyHostToDevice),
+      cudaSuccess);
+  }
+  return cloud;
+}
+
+HostCloud to_host(const cuda_blackboard::CudaPointCloud2 & cloud, std::uint32_t xyz_offset = 0)
+{
+  HostCloud host{{}, cloud.point_step, xyz_offset};
+  host.bytes.resize(static_cast<std::size_t>(cloud.width) * cloud.height * cloud.point_step);
+  if (!host.bytes.empty()) {
+    EXPECT_EQ(
+      cudaMemcpy(host.bytes.data(), cloud.data.get(), host.bytes.size(), cudaMemcpyDeviceToHost),
+      cudaSuccess);
+  }
   return host;
 }
 
-std::vector<TestPoint> readBackPoints(const cuda_blackboard::CudaPointCloud2 & cloud)
+std::vector<Xyz> random_points(std::size_t count, float range)
 {
-  const auto bytes = readBack(cloud);
-  std::vector<TestPoint> points(bytes.size() / sizeof(TestPoint));
-  if (!points.empty()) {
-    std::memcpy(points.data(), bytes.data(), bytes.size());
+  std::mt19937 engine(42);
+  std::uniform_real_distribution<float> distribution(-range, range);
+  std::vector<Xyz> points(count);
+  for (auto & p : points) {
+    p = {distribution(engine), distribution(engine), distribution(engine)};
   }
   return points;
 }
 
-/// A box the tests share: [-10, 10] on x and y, [-5, 5] on z.
-CudaCropBoxFilter::BoxParams box(bool negative)
+/// The output must be exactly the input points that pass every box, whole and in input order.
+void expect_same_as_reference(
+  CudaCropBoxFilter & filter, const std::vector<CropBoxParameters> & boxes, const HostCloud & input)
 {
-  CudaCropBoxFilter::BoxParams params{};
-  params.min_x = -10.0f;
-  params.max_x = 10.0f;
-  params.min_y = -10.0f;
-  params.max_y = 10.0f;
-  params.min_z = -5.0f;
-  params.max_z = 5.0f;
-  params.negative = negative;
-  return params;
-}
-
-TestPoint point(float x, float y, float z)
-{
-  return TestPoint{x, y, z, 0.0f, 0, 0};
-}
-
-/// Host-side mirror of the shared box, so a test can predict the selection
-/// independently of the kernel it is checking.
-bool insideSharedBox(const TestPoint & p)
-{
-  const auto params = box(false);
-  const std::array<std::array<float, 3>, 3> axes{
-    {{p.x, params.min_x, params.max_x},
-     {p.y, params.min_y, params.max_y},
-     {p.z, params.min_z, params.max_z}}};
-  return std::all_of(axes.begin(), axes.end(), [](const std::array<float, 3> & axis) {
-    return axis[0] >= axis[1] && axis[0] <= axis[2];
-  });
-}
-
-/// The output is a flat, dense cloud whose row_step agrees with its width,
-/// whatever the input's organisation was.
-void expectFlatDenseCloud(const cuda_blackboard::CudaPointCloud2 & cloud)
-{
-  EXPECT_EQ(cloud.height, 1u);
-  EXPECT_TRUE(cloud.is_dense);
-  EXPECT_EQ(cloud.row_step, cloud.width * cloud.point_step);
-}
-
-void expectXValues(const std::vector<TestPoint> & points, const std::vector<float> & expected)
-{
-  ASSERT_EQ(points.size(), expected.size());
-  for (std::size_t i = 0; i < expected.size(); ++i) {
-    EXPECT_FLOAT_EQ(points[i].x, expected[i]) << "at kept index " << i;
-  }
-}
-
-void expectFinite(const TestPoint & p)
-{
-  EXPECT_TRUE(std::isfinite(p.x));
-  EXPECT_TRUE(std::isfinite(p.y));
-  EXPECT_TRUE(std::isfinite(p.z));
-}
-
-/// Alternating inside and outside points, so the kept ones are not contiguous in
-/// the input and the scatter actually has to move them. Every part of the
-/// payload, the alignment hole included, carries a distinct value.
-std::vector<TestPoint> alternatingInsideOutside(int count)
-{
-  std::vector<TestPoint> points;
-  points.reserve(static_cast<std::size_t>(count));
-  for (int i = 0; i < count; ++i) {
-    const float radius = (i % 2 == 0) ? 1.0f : 40.0f;
-    TestPoint p =
-      point(radius * static_cast<float>(i % 5 - 2), radius, 0.5f * static_cast<float>(i % 7 - 3));
-    p.intensity = static_cast<float>(i) * 1.25f;
-    p.ring = static_cast<std::uint16_t>(i * 37);
-    p.pad = static_cast<std::uint16_t>(0xA5A5u ^ i);
-    points.push_back(p);
-  }
-  return points;
-}
-
-std::vector<std::size_t> expectedKeptIndices(const std::vector<TestPoint> & points)
-{
-  std::vector<std::size_t> kept;
-  for (std::size_t i = 0; i < points.size(); ++i) {
-    if (insideSharedBox(points[i])) {
-      kept.push_back(i);
+  const auto result = filter.filter(to_device(input));
+  std::vector<std::uint8_t> expected;
+  for (std::size_t i = 0; i < input.size(); ++i) {
+    bool keep = true;
+    for (const auto & b : boxes) {
+      keep = keep && passes(b, input.xyz(i));
+    }
+    if (keep) {
+      const auto point = input.point(i);
+      expected.insert(expected.end(), point.begin(), point.end());
     }
   }
-  return kept;
+  EXPECT_EQ(to_host(*result.cloud).bytes, expected);
+  EXPECT_EQ(result.cloud->height, 1u);
+  EXPECT_EQ(result.cloud->row_step, result.cloud->width * result.cloud->point_step);
+  EXPECT_TRUE(result.cloud->is_dense);
 }
 
-std::vector<std::uint8_t> toBytes(const std::vector<TestPoint> & points)
+class CudaCropBoxFilterTest : public autoware::cuda_utils::CudaTest
 {
-  std::vector<std::uint8_t> bytes(points.size() * sizeof(TestPoint));
-  std::memcpy(bytes.data(), points.data(), bytes.size());
-  return bytes;
-}
-
-/// Compare the raw point_step blobs. Comparing fields would only prove the
-/// fields this filter already reads survived.
-void expectBlobsCopiedVerbatim(
-  const std::vector<std::uint8_t> & input_bytes, const std::vector<std::uint8_t> & output_bytes,
-  const std::vector<std::size_t> & expected, std::size_t step)
-{
-  for (std::size_t k = 0; k < expected.size(); ++k) {
-    const std::uint8_t * src = input_bytes.data() + expected[k] * step;
-    const std::uint8_t * dst = output_bytes.data() + k * step;
-    EXPECT_EQ(std::memcmp(src, dst, step), 0)
-      << "point " << k << " (input index " << expected[k] << ") was not copied verbatim";
-  }
-}
-
-bool haveCudaDevice()
-{
-  int count = 0;
-  return cudaGetDeviceCount(&count) == cudaSuccess && count > 0;
-}
-
-class CudaCropBoxFilterTest : public ::testing::Test
-{
-protected:
-  void SetUp() override
-  {
-    if (!haveCudaDevice()) {
-      GTEST_SKIP() << "no CUDA device available; the crop box has no CPU path to fall back to";
-    }
-  }
 };
 
-TEST_F(CudaCropBoxFilterTest, KeepsInsideDropsOutside)
+TEST_F(CudaCropBoxFilterTest, BoundsAreExclusiveOnAllSixFaces)
 {
-  CudaCropBoxFilter filter(box(false));
+  const std::vector<Xyz> faces = {{-10.0f, 0.0f, 0.0f}, {10.0f, 0.0f, 0.0f}, {0.0f, -10.0f, 0.0f},
+                                  {0.0f, 10.0f, 0.0f},  {0.0f, 0.0f, -5.0f}, {0.0f, 0.0f, 5.0f}};
+  CudaCropBoxFilter filter({box}, mem_pool_size);
+  EXPECT_EQ(filter.filter(to_device(make_host_cloud(faces))).cloud->width, 0u);
 
-  const std::vector<TestPoint> input = {
-    point(0.0f, 0.0f, 0.0f),     // origin, inside
-    point(9.9f, -9.9f, 4.9f),    // just inside every bound
-    point(10.1f, 0.0f, 0.0f),    // past max_x
-    point(-10.1f, 0.0f, 0.0f),   // past min_x
-    point(0.0f, 10.1f, 0.0f),    // past max_y
-    point(0.0f, -10.1f, 0.0f),   // past min_y
-    point(0.0f, 0.0f, 5.1f),     // past max_z
-    point(0.0f, 0.0f, -5.1f),    // past min_z
-    point(-1.0f, 2.0f, -3.0f)};  // inside
+  CudaCropBoxFilter negative_filter({negative_box}, mem_pool_size);
+  EXPECT_EQ(negative_filter.filter(to_device(make_host_cloud(faces))).cloud->width, faces.size());
 
-  const auto cloud = makeCloud(input);
-  const auto output = filter.filter(cloud);
-  ASSERT_NE(output, nullptr);
-  ASSERT_EQ(output->width, 3u);
-
-  expectXValues(readBackPoints(*output), {0.0f, 9.9f, -1.0f});
-  expectFlatDenseCloud(*output);
+  std::vector<Xyz> just_inside;
+  for (const auto & p : faces) {
+    just_inside.push_back(
+      {std::nextafter(p.x, 0.0f), std::nextafter(p.y, 0.0f), std::nextafter(p.z, 0.0f)});
+  }
+  EXPECT_EQ(
+    filter.filter(to_device(make_host_cloud(just_inside))).cloud->width, just_inside.size());
 }
 
-TEST_F(CudaCropBoxFilterTest, BoundsAreInclusiveOnAllSixFaces)
+TEST_F(CudaCropBoxFilterTest, MatchesReferenceForEveryCopyWidth)
 {
-  CudaCropBoxFilter filter(box(false));
-
-  // One point per face, exactly on the plane and interior on the other two axes.
-  // The CPU component uses >= / <=, so a point on a face belongs to the box; an
-  // off-by-one to strict comparison here would quietly shave the map edges.
-  const std::vector<TestPoint> input = {point(-10.0f, 0.0f, 0.0f), point(10.0f, 0.0f, 0.0f),
-                                        point(0.0f, -10.0f, 0.0f), point(0.0f, 10.0f, 0.0f),
-                                        point(0.0f, 0.0f, -5.0f),  point(0.0f, 0.0f, 5.0f)};
-
-  const auto cloud = makeCloud(input);
-  const auto output = filter.filter(cloud);
-  ASSERT_NE(output, nullptr);
-  EXPECT_EQ(output->width, 6u);
-
-  // The corner where three faces meet is the same rule applied three times.
-  const std::vector<TestPoint> corner = {point(10.0f, 10.0f, 5.0f), point(-10.0f, -10.0f, -5.0f)};
-  const auto corner_cloud = makeCloud(corner);
-  const auto corner_output = filter.filter(corner_cloud);
-  ASSERT_NE(corner_output, nullptr);
-  EXPECT_EQ(corner_output->width, 2u);
+  // 16 and 32 are copied in 16-byte chunks, 20 in 4-byte ones, 18 and 13 byte by byte
+  for (const std::uint32_t point_step : {16u, 32u, 20u, 18u, 13u}) {
+    SCOPED_TRACE(point_step);
+    const auto input = make_host_cloud(random_points(100'000, 20.0f), point_step);
+    for (const auto & b : {box, negative_box}) {
+      CudaCropBoxFilter filter({b}, mem_pool_size);
+      expect_same_as_reference(filter, {b}, input);
+    }
+  }
 }
 
-TEST_F(CudaCropBoxFilterTest, NegativeInvertsTheSelection)
+TEST_F(CudaCropBoxFilterTest, KeepsOnlyPointsThatPassEveryBox)
 {
-  const std::vector<TestPoint> input = {
-    point(0.0f, 0.0f, 0.0f), point(20.0f, 0.0f, 0.0f), point(0.0f, -30.0f, 0.0f),
-    point(1.0f, 1.0f, 1.0f)};
-
-  CudaCropBoxFilter positive(box(false));
-  const auto inside_cloud = makeCloud(input);
-  const auto inside = positive.filter(inside_cloud);
-  ASSERT_NE(inside, nullptr);
-  EXPECT_EQ(inside->width, 2u);
-
-  CudaCropBoxFilter negative(box(true));
-  const auto outside_cloud = makeCloud(input);
-  const auto outside = negative.filter(outside_cloud);
-  ASSERT_NE(outside, nullptr);
-  ASSERT_EQ(outside->width, 2u);
-
-  const auto kept = readBackPoints(*outside);
-  EXPECT_FLOAT_EQ(kept[0].x, 20.0f);
-  EXPECT_FLOAT_EQ(kept[1].y, -30.0f);
-
-  // A face point is inside, so negative must exclude it -- the inclusive bound
-  // and the inversion have to agree, or a point lands in both halves or neither.
-  const std::vector<TestPoint> face = {point(10.0f, 0.0f, 0.0f)};
-  const auto face_cloud = makeCloud(face);
-  const auto face_output = negative.filter(face_cloud);
-  ASSERT_NE(face_output, nullptr);
-  EXPECT_EQ(face_output->width, 0u);
+  const CropBoxParameters ego{-2.0f, 2.0f, -1.0f, 1.0f, -2.0f, 2.0f, true};
+  const std::vector<CropBoxParameters> boxes = {box, ego};
+  CudaCropBoxFilter filter(boxes, mem_pool_size);
+  expect_same_as_reference(filter, boxes, make_host_cloud(random_points(50'000, 12.0f)));
 }
 
-TEST_F(CudaCropBoxFilterTest, NonFinitePointsAreDroppedInBothPolarities)
+TEST_F(CudaCropBoxFilterTest, ReusedFilterDoesNotDependOnEarlierFrames)
 {
-  const float nan_value = std::numeric_limits<float>::quiet_NaN();
-  const float inf_value = std::numeric_limits<float>::infinity();
-
-  const std::vector<TestPoint> input = {point(nan_value, 0.0f, 0.0f), point(0.0f, nan_value, 0.0f),
-                                        point(0.0f, 0.0f, nan_value), point(inf_value, 0.0f, 0.0f),
-                                        point(1.0f, 1.0f, 1.0f),      point(50.0f, 50.0f, 50.0f)};
-
-  CudaCropBoxFilter positive(box(false));
-  const auto positive_cloud = makeCloud(input);
-  const auto inside = positive.filter(positive_cloud);
-  ASSERT_NE(inside, nullptr);
-  ASSERT_EQ(inside->width, 1u);
-  EXPECT_FLOAT_EQ(readBackPoints(*inside)[0].x, 1.0f);
-
-  // The one that matters: every comparison against NaN is false, so a filter
-  // that computed keep as !inside would hand NDT four NaN points here.
-  CudaCropBoxFilter negative(box(true));
-  const auto negative_cloud = makeCloud(input);
-  const auto outside = negative.filter(negative_cloud);
-  ASSERT_NE(outside, nullptr);
-  ASSERT_EQ(outside->width, 1u);
-
-  const auto kept = readBackPoints(*outside);
-  EXPECT_FLOAT_EQ(kept[0].x, 50.0f);
-  expectFinite(kept[0]);
+  CudaCropBoxFilter filter({box}, mem_pool_size);
+  for (const std::size_t count : {50'000u, 1u, 257u, 120'000u, 3u}) {
+    SCOPED_TRACE(count);
+    expect_same_as_reference(filter, {box}, make_host_cloud(random_points(count, 15.0f)));
+  }
 }
 
-TEST_F(CudaCropBoxFilterTest, WholePointBlobSurvivesByteForByte)
+TEST_F(CudaCropBoxFilterTest, NonFinitePointsAreDroppedAndCounted)
 {
-  CudaCropBoxFilter filter(box(false));
+  const float nan = std::numeric_limits<float>::quiet_NaN();
+  const float inf = std::numeric_limits<float>::infinity();
+  const auto input = make_host_cloud(
+    {{nan, 0.0f, 0.0f},
+     {0.0f, nan, 0.0f},
+     {1.0f, 1.0f, 1.0f},
+     {0.0f, 0.0f, -inf},
+     {50.0f, 50.0f, 50.0f},
+     {inf, 0.0f, 0.0f}});
 
-  const auto input = alternatingInsideOutside(64);
-  const auto expected = expectedKeptIndices(input);
-
-  const auto cloud = makeCloud(input);
-  const auto output = filter.filter(cloud);
-  ASSERT_NE(output, nullptr);
-  ASSERT_GT(output->width, 0u);
-  ASSERT_EQ(output->width, expected.size());
-
-  EXPECT_EQ(output->point_step, cloud.point_step);
-  EXPECT_EQ(output->fields.size(), cloud.fields.size());
-
-  expectBlobsCopiedVerbatim(toBytes(input), readBack(*output), expected, cloud.point_step);
+  for (const auto & b : {box, negative_box}) {
+    CudaCropBoxFilter filter({b}, mem_pool_size);
+    expect_same_as_reference(filter, {b}, input);
+    EXPECT_EQ(filter.filter(to_device(input)).num_nan_points, 4);
+  }
 }
 
-TEST_F(CudaCropBoxFilterTest, EmptyInputYieldsEmptyOutput)
+TEST_F(CudaCropBoxFilterTest, CropsAndOutputsInTheTargetFrame)
 {
-  CudaCropBoxFilter filter(box(false));
+  // 90 degrees about z, then 5 m along x: (x, y, z) becomes (5 - y, x, z)
+  geometry_msgs::msg::Transform transform;
+  transform.translation.x = 5.0;
+  transform.rotation.z = std::sqrt(0.5);
+  transform.rotation.w = std::sqrt(0.5);
 
-  const auto cloud = makeCloud({});
-  const auto output = filter.filter(cloud);
-  ASSERT_NE(output, nullptr);
-  EXPECT_EQ(output->width, 0u);
-  EXPECT_EQ(output->row_step, 0u);
-  EXPECT_EQ(output->fields.size(), cloud.fields.size());
+  // At an offset, so that the write-back is checked against the layout too
+  const auto input = make_host_cloud(
+    {{0.0f, 12.0f, 1.0f},   // to (-7, 0, 1): outside before the transform, inside after
+     {0.0f, -6.0f, 0.0f},   // to (11, 0, 0): inside before, outside after
+     {3.0f, 4.0f, -2.0f}},  // to (1, 3, -2)
+    24, 8);
+  CudaCropBoxFilter filter({box}, mem_pool_size);
+  const auto result = filter.filter(to_device(input), to_transform_struct(transform));
+  const auto output = to_host(*result.cloud, 8);
 
-  // A cloud whose points are all rejected takes the same path as an empty one.
-  const auto all_outside = makeCloud({point(100.0f, 100.0f, 100.0f)});
-  const auto empty_result = filter.filter(all_outside);
-  ASSERT_NE(empty_result, nullptr);
-  EXPECT_EQ(empty_result->width, 0u);
-  EXPECT_EQ(empty_result->row_step, 0u);
+  ASSERT_EQ(output.size(), 2u);
+  const Xyz expected[] = {{-7.0f, 0.0f, 1.0f}, {1.0f, 3.0f, -2.0f}};
+  const std::size_t source[] = {0, 2};
+  for (std::size_t i = 0; i < 2; ++i) {
+    const auto p = output.xyz(i);
+    EXPECT_NEAR(p.x, expected[i].x, 1e-5f);
+    EXPECT_NEAR(p.y, expected[i].y, 1e-5f);
+    EXPECT_NEAR(p.z, expected[i].z, 1e-5f);
+    for (std::size_t b = 0; b < output.point_step; ++b) {
+      if (b < 8 || b >= 20) {
+        EXPECT_EQ(output.point(i)[b], input.point(source[i])[b]) << "byte " << b;
+      }
+    }
+  }
 }
 
-TEST_F(CudaCropBoxFilterTest, RejectsALayoutWithoutFloat32Xyz)
+TEST_F(CudaCropBoxFilterTest, HandlesEmptyInputAndEmptyOutput)
 {
-  CudaCropBoxFilter filter(box(false));
-
-  // Same field names and offsets, declared FLOAT64. Reading four bytes at those
-  // offsets would produce plausible-looking garbage, so the filter must refuse
-  // rather than crop on it.
-  const auto cloud = makeCloud({point(0.0f, 0.0f, 0.0f)}, sensor_msgs::msg::PointField::FLOAT64);
-  EXPECT_EQ(filter.filter(cloud), nullptr);
-  // The report must name the field and its type. A generic "unusable layout"
-  // sends the reader looking for a missing field that is in fact present.
-  EXPECT_NE(filter.lastLayoutError().find("'x'"), std::string::npos)
-    << filter.lastLayoutError();
-  EXPECT_NE(filter.lastLayoutError().find("FLOAT64"), std::string::npos)
-    << filter.lastLayoutError();
-
-  // A cloud missing z entirely is refused too, and says so differently.
-  auto missing_z = makeCloud({point(0.0f, 0.0f, 0.0f)});
-  missing_z.fields.erase(missing_z.fields.begin() + 2);
-  EXPECT_EQ(filter.filter(missing_z), nullptr);
-  EXPECT_NE(filter.lastLayoutError().find("no field named 'z'"), std::string::npos)
-    << filter.lastLayoutError();
-
-  // A field declared past the end of the point is refused before any kernel
-  // reads out of bounds.
-  auto overrun = makeCloud({point(0.0f, 0.0f, 0.0f)});
-  overrun.fields[0].offset = overrun.point_step;
-  EXPECT_EQ(filter.filter(overrun), nullptr);
-  EXPECT_NE(filter.lastLayoutError().find("point_step"), std::string::npos)
-    << filter.lastLayoutError();
+  CudaCropBoxFilter filter({box}, mem_pool_size);
+  for (const auto & points : {std::vector<Xyz>{}, std::vector<Xyz>{{100.0f, 0.0f, 0.0f}}}) {
+    const auto input = to_device(make_host_cloud(points));
+    const auto result = filter.filter(input);
+    EXPECT_EQ(result.cloud->width, 0u);
+    EXPECT_EQ(result.cloud->row_step, 0u);
+    EXPECT_EQ(result.cloud->fields, input.fields);
+  }
 }
 
-TEST_F(CudaCropBoxFilterTest, AcceptsAnUnusualFieldOrder)
+TEST_F(CudaCropBoxFilterTest, RejectsCloudsWithoutFloatCoordinates)
 {
-  CudaCropBoxFilter filter(box(false));
+  CudaCropBoxFilter filter({box}, mem_pool_size);
+  const auto host = make_host_cloud({{0.0f, 0.0f, 0.0f}});
 
-  // The kernel addresses every coordinate as offset + index * point_step and
-  // never assumes an order, so a cloud whose field descriptors are listed z, y,
-  // x is as readable as one listed x, y, z. Refusing it -- which comparing
-  // against a named point type would -- would reject a cloud this can process.
-  auto reordered = makeCloud({point(1.0f, 2.0f, 3.0f)});
+  auto wrong_type = to_device(host);
+  wrong_type.fields[0].datatype = sensor_msgs::msg::PointField::FLOAT64;
+  EXPECT_THROW(filter.filter(wrong_type), std::invalid_argument);
+
+  auto missing = to_device(host);
+  missing.fields.pop_back();
+  EXPECT_THROW(filter.filter(missing), std::invalid_argument);
+
+  auto overrun = to_device(host);
+  overrun.fields[0].offset = overrun.point_step - 2;
+  EXPECT_THROW(filter.filter(overrun), std::invalid_argument);
+
+  auto reordered = to_device(host);
   std::swap(reordered.fields[0], reordered.fields[2]);
-  const auto output = filter.filter(reordered);
-  ASSERT_NE(output, nullptr);
-  EXPECT_EQ(output->width, 1u);
+  EXPECT_EQ(filter.filter(reordered).cloud->width, 1u);
+}
+
+TEST_F(CudaCropBoxFilterTest, RejectsInvalidConfiguration)
+{
+  EXPECT_THROW(CudaCropBoxFilter({}, mem_pool_size), std::invalid_argument);
+  EXPECT_THROW(CudaCropBoxFilter({box}, -1), std::invalid_argument);
 }
 
 }  // namespace
+}  // namespace autoware::cuda_pointcloud_preprocessor

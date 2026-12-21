@@ -17,46 +17,50 @@
 
 #include "autoware/cuda_pointcloud_preprocessor/cuda_crop_box_filter/cuda_crop_box_filter.hpp"
 
+#include <autoware_utils/ros/debug_publisher.hpp>
+#include <autoware_utils/ros/diagnostics_interface.hpp>
+#include <autoware_utils/system/stop_watch.hpp>
 #include <cuda_blackboard/cuda_adaptation.hpp>
 #include <cuda_blackboard/cuda_blackboard_publisher.hpp>
 #include <cuda_blackboard/cuda_blackboard_subscriber.hpp>
 #include <cuda_blackboard/cuda_pointcloud2.hpp>
 #include <rclcpp/rclcpp.hpp>
+#include <tf2_ros/buffer.hpp>
+#include <tf2_ros/transform_listener.hpp>
 
+#include <chrono>
 #include <memory>
 #include <string>
 
 namespace autoware::cuda_pointcloud_preprocessor
 {
 
-/// GPU crop box, shaped to drop into the localization preprocessing chain.
-///
-/// Reads and writes `cuda_blackboard::CudaPointCloud2`, so it chains
-/// GPU-resident with `CudaVoxelGridDownsampleFilterNode` downstream. The
-/// blackboard publisher also carries a plain `PointCloud2` for anything that has
-/// not been converted, which is how the chain still feeds a subscriber outside
-/// this process.
 class CudaCropBoxFilterNode : public rclcpp::Node
 {
 public:
   explicit CudaCropBoxFilterNode(const rclcpp::NodeOptions & node_options);
 
 private:
-  void pointcloudCallback(const cuda_blackboard::CudaPointCloud2::ConstSharedPtr msg);
+  void pointcloud_callback(const cuda_blackboard::CudaPointCloud2::ConstSharedPtr msg);
 
-  /// True when the cloud may be cropped with the configured box. Warns once on
-  /// the first mismatch; this filter has no transform to reconcile them with.
-  bool acceptsFrame(const std::string & frame_id);
+  void publish_frame_diagnostics(
+    const cuda_blackboard::CudaPointCloud2 & input, int num_output_points, int num_nan_points);
 
-  void warnAboutLayoutOnce();
+  std::string base_frame_;
+  double processing_time_threshold_sec_{};
 
-  std::string expected_frame_;
-  bool warned_about_frame_{false};
-  bool warned_about_layout_{false};
+  tf2_ros::Buffer tf2_buffer_;
+  tf2_ros::TransformListener tf2_listener_;
 
   std::unique_ptr<CudaCropBoxFilter> filter_;
-  std::shared_ptr<cuda_blackboard::CudaBlackboardSubscriber<cuda_blackboard::CudaPointCloud2>> sub_;
   std::unique_ptr<cuda_blackboard::CudaBlackboardPublisher<cuda_blackboard::CudaPointCloud2>> pub_;
+
+  std::unique_ptr<autoware_utils::StopWatch<std::chrono::milliseconds>> stop_watch_;
+  std::unique_ptr<autoware_utils::DebugPublisher> debug_publisher_;
+  std::unique_ptr<autoware_utils::DiagnosticsInterface> diagnostics_interface_;
+
+  // Last, so that no callback runs on destroyed members
+  std::shared_ptr<cuda_blackboard::CudaBlackboardSubscriber<cuda_blackboard::CudaPointCloud2>> sub_;
 };
 
 }  // namespace autoware::cuda_pointcloud_preprocessor
