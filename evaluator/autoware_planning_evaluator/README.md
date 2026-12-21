@@ -182,7 +182,7 @@ position at that exact time, assuming constant acceleration within the segment. 
 participant reacts to the other in this prediction.
 
 - `obstacle.stop_velocity_mps` suppresses future encounter metrics at or below this ego speed
-  (default 0.2777 m/s). PET checks object motion at the relevant entry or exit too.
+  (default 0.2777 m/s). PET also uses this threshold for object motion.
 - `obstacle.collision_thr_m` expands the ego footprint in the road plane.
 - `obstacle.min_time_interval_s` and `obstacle.min_spatial_interval_m` control sampling.
   Short encounters between samples can be missed.
@@ -198,19 +198,31 @@ participant reacts to the other in this prediction.
   It excludes rear impacts if the object was entirely behind ego just before contact and its
   forward motion exceeded its lateral motion. Side entry by either participant keeps the conflict,
   including when ego changes lanes in front of a faster vehicle.
-- **`obstacle_pet`** estimates the positive time in seconds between the first vehicle clearing
-  a conflict area and the other entering it. Either vehicle can go first. A predicted collision
-  anywhere in that object's samples excludes it even when TTC publication is disabled. The first
-  vehicle needs a confirmed exit. Both TTC and PET use the minimum valid value for `/worst`.
-  - Crossings use the full spatial overlap of the swept footprints, including oblique approaches.
-    Overlapping occupancy intervals and ordinary longitudinal following have no PET.
-  - A merge starts with lateral entry into the other path. To distinguish a shared lane from a
-    truncated crossing, the object center must follow the ego corridor downstream for at least
-    one ego vehicle length, with lateral offset within 0.10 m of its terminal offset. This is
-    a heuristic and may omit short or noisy merges. There is no minimum approach angle.
-  - At a merge, freeze the later participant's footprint at the nearest matching position to
-    the earlier participant's first intrusion. Measure when the earlier participant clears that
-    footprint. This keeps the common lane downstream outside the local conflict area.
+- **`obstacle_pet`** estimates the minimum positive gap in seconds between the vehicles occupying
+  the **same location** on their predicted paths. A crossing can have a positive gap even when both
+  vehicles are inside different parts of the intersection at the same time. A predicted collision
+  excludes that object even when TTC publication is disabled. Both TTC and PET take the minimum
+  applicable value for `/worst`.
+  - When ego arrives second, include lead vehicles. At a steady 10 m/s with a 6 m bumper gap, PET
+    is 0.6 s. When ego arrives first, require lateral entry by either vehicle or a lateral exit
+    by the object. This excludes ordinary rear followers while keeping shallow cut-ins without
+    an angle threshold. For a merge from behind, skip segment pairs where the smaller lateral
+    footprint projection already fits inside the larger one. This is a geometric heuristic.
+  - Ignore object segments at or below `stop_velocity_mps`. For an initially stopped object,
+    require the predicted center to move farther from its initial position than the threshold
+    speed times two seconds (or the shared horizon if shorter). This rejects short tracking jumps
+    while allowing a stopped vehicle to start moving. It can also suppress genuine small motions.
+  - For each sampled encounter, consider neighboring pairs of path segments with independent
+    ego and object times. On each separating axis, interpolate both footprints' projected limits
+    in time and retain time pairs with overlapping projections. Minimize the absolute time
+    difference over this set. Separate visits to the same location, including both legs of a
+    U-turn, can contribute different gaps. Simultaneous contact has no positive gap.
+  - This interpolation is exact for constant-velocity translation of convex footprints within
+    a segment. Rotation and acceleration between samples are approximations. A crossing with no
+    sampled spatial overlap can be missed. Both times must lie within the shared horizon.
+  - Before publishing a positive gap, check for simultaneous contact at prediction knots and
+    between ego samples with a target step of 10 ms, limited to 64 subdivisions per segment.
+    This extra check suppresses PET only. TTC and DRAC retain their own sampling rules.
 
 - **`obstacle_drac`** estimates the positive braking magnitude in m/s² that ego would need
   starting now for a predicted collision target. The largest finite per-object value is `/worst`.

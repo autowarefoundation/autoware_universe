@@ -731,6 +731,26 @@ TEST_F(EvalTest, TestObstaclePET)
   EXPECT_NEAR(publishTrajectoryAndGetMetric(makeStraightTrajectory(ego_speed)), expected_pet, 0.05);
 }
 
+TEST_F(EvalTest, WorstPetIncludesTheLeadCarButNotTheCloserRearFollower)
+{
+  constexpr double speed = 5.0;
+  constexpr double half_length = 2.0;
+  const double forward = vehicle_info_.max_longitudinal_offset_m + half_length;
+  const double behind = vehicle_info_.rear_overhang_m + half_length;
+  Objects objs;
+  objs.header.frame_id = "map";
+  objs.objects = {
+    planning_diagnostics::test::makeObstacle(1, -behind - 1.0, 0, 0, speed),
+    planning_diagnostics::test::makeObstacle(2, forward + 3.0, 0, 0, speed),
+    planning_diagnostics::test::makeObstacle(3, forward + 9.0, 0, 0, speed)};
+
+  setTargetMetric(planning_diagnostics::Metric::obstacle_pet, "/worst");
+  publishEgoPose(0.0, 0.0, 0.0, speed, 0.0);
+  publishObjects(objs);
+  // Of the two vehicles ahead, the nearer one leaves a 3 m gap.
+  EXPECT_NEAR(publishTrajectoryAndGetMetric(makeStraightTrajectory(speed)), 3.0 / speed, 0.001);
+}
+
 TEST_F(EvalTest, WorstPetIncludesCrossTrafficArrivingAfterEgo)
 {
   constexpr double ego_speed = 5.0;
@@ -762,7 +782,7 @@ TEST_F(EvalTest, WorstPetIncludesCrossTrafficArrivingAfterEgo)
 TEST_F(EvalTest, WorstPetIncludesShallowCutInWithSharedDownstreamPath)
 {
   constexpr double speed = 5.0;
-  constexpr double lead = 12.25;
+  const double lead = vehicle_info_.max_longitudinal_offset_m + 2.0 + 1.5;
   auto merging = planning_diagnostics::test::makeObstacle(1, lead, -3.0, 0.0, speed);
   // Shift laterally over 2.5 s (13.5 degrees), then follow ego's path for over 5 m.
   auto & path = merging.kinematics.predicted_paths.front().path;
@@ -773,11 +793,11 @@ TEST_F(EvalTest, WorstPetIncludesShallowCutInWithSharedDownstreamPath)
   objs.header.frame_id = "map";
   objs.objects = {merging, planning_diagnostics::test::makeObstacle(2, 10.0, -32.0, M_PI_2, 10.0)};
 
-  // At the first lateral intrusion, the car's rear must clear the local ego footprint
-  // before ego's front reaches the local car footprint. The other crossing has a 0.49 s gap.
+  // After the cut-in a 1.5 m bumper gap at 5 m/s gives 0.30 s at each shared
+  // position. The other crossing has a larger gap of about 0.49 s.
   const double contact_offset =
     vehicle_info_.max_longitudinal_offset_m + merging.shape.dimensions.x / 2.0;
-  const double expected_pet = (lead - 2.0 * contact_offset) / speed;
+  const double expected_pet = (lead - contact_offset) / speed;
 
   setTargetMetric(planning_diagnostics::Metric::obstacle_pet, "/worst");
   publishEgoPose(0.0, 0.0, 0.0, speed, 0.0);
