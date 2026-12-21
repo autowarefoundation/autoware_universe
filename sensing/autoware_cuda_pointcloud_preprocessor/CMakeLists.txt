@@ -89,6 +89,7 @@ cuda_add_library(cuda_pointcloud_preprocessor_lib SHARED
   src/cuda_outlier_filter/cuda_polar_voxel_noise_filter.cu
   src/cuda_pointcloud_preprocessor/undistort_kernels.cu
   src/cuda_downsample_filter/cuda_voxel_grid_downsample_filter.cu
+  src/cuda_downsample_filter/cuda_random_downsample_filter.cu
   src/cuda_outlier_filter/cuda_polar_voxel_outlier_filter.cu
   src/cuda_crop_box_filter/cuda_crop_box_filter.cu
 )
@@ -130,6 +131,7 @@ ament_auto_add_library(cuda_pointcloud_preprocessor SHARED
   src/cuda_concatenate_data/cuda_concatenate_and_time_sync_node.cpp
   src/cuda_pointcloud_preprocessor/cuda_pointcloud_preprocessor_node.cpp
   src/cuda_downsample_filter/cuda_voxel_grid_downsample_filter_node.cpp
+  src/cuda_downsample_filter/cuda_random_downsample_filter_node.cpp
   src/cuda_outlier_filter/cuda_polar_voxel_outlier_filter_node.cpp
   src/cuda_outlier_filter/cuda_polar_voxel_noise_filter_node.cpp
   src/cuda_crop_box_filter/cuda_crop_box_filter_node.cpp
@@ -174,6 +176,12 @@ rclcpp_components_register_node(cuda_pointcloud_preprocessor
 rclcpp_components_register_node(cuda_pointcloud_preprocessor
   PLUGIN "autoware::cuda_pointcloud_preprocessor::CudaCropBoxFilterNode"
   EXECUTABLE cuda_crop_box_filter_node
+)
+
+# ========== Random downsample filter ==========
+rclcpp_components_register_node(cuda_pointcloud_preprocessor
+  PLUGIN "autoware::cuda_pointcloud_preprocessor::CudaRandomDownsampleFilterNode"
+  EXECUTABLE cuda_random_downsample_filter_node
 )
 
 ################################################################################
@@ -234,6 +242,21 @@ if(BUILD_TESTING)
     ${CUDA_LIBRARIES}
   )
   target_include_directories(test_cuda_crop_box_filter SYSTEM PRIVATE
+    ${autoware_cuda_utils_INCLUDE_DIRS}
+    ${autoware_pointcloud_preprocessor_INCLUDE_DIRS}
+    ${autoware_point_types_INCLUDE_DIRS}
+    ${cuda_blackboard_INCLUDE_DIRS}
+  )
+
+  ament_add_gtest(test_cuda_random_downsample_filter
+    test/test_cuda_random_downsample_filter.cpp
+  )
+  target_link_libraries(test_cuda_random_downsample_filter
+    cuda_pointcloud_preprocessor_lib
+    autoware_cuda_utils::autoware_cuda_utils
+    ${CUDA_LIBRARIES}
+  )
+  target_include_directories(test_cuda_random_downsample_filter SYSTEM PRIVATE
     ${autoware_cuda_utils_INCLUDE_DIRS}
     ${autoware_pointcloud_preprocessor_INCLUDE_DIRS}
     ${autoware_point_types_INCLUDE_DIRS}
