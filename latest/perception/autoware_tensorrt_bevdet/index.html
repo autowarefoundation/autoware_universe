@@ -23204,6 +23204,17 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#use-with-the-autoware-camera-only-pipeline" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Use with the Autoware camera-only pipeline
+      
+    </span>
+  </a>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#limitation" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -23446,6 +23457,46 @@ ros2<span class="w"> </span>launch<span class="w"> </span>ros2_dataset_bridge<sp
 <li>Modify <code>precision</code> to <code>fp16</code> or <code>fp32</code></li>
 <li>Set <code>debug_mode</code> to <code>true</code> to enable publishing bounding box markers.</li>
 </ul>
+<h2 id="use-with-the-autoware-camera-only-pipeline">Use with the Autoware camera-only pipeline<a class="headerlink" href="#use-with-the-autoware-camera-only-pipeline" title="Permanent link">#</a></h2>
+<p><code>launch/camera_bev_detector.launch.xml</code> starts the detector with the default Autoware camera topics and publishes to <code>/perception/object_recognition/detection/camera_only/objects</code>. The object recognition launch files in <code>autoware_perception_launch</code> can read this topic as an external detection input.</p>
+<div class="highlight"><pre><span></span><code>ros2<span class="w"> </span>launch<span class="w"> </span>autoware_tensorrt_bevdet<span class="w"> </span>camera_bev_detector.launch.xml
+</code></pre></div>
+<p>The model expects this camera order:</p>
+<table>
+<thead>
+<tr>
+<th>Launch arguments</th>
+<th>Camera</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>input/camera0/image</code>, <code>input/camera0/info</code></td>
+<td>front left</td>
+</tr>
+<tr>
+<td><code>input/camera1/image</code>, <code>input/camera1/info</code></td>
+<td>front</td>
+</tr>
+<tr>
+<td><code>input/camera2/image</code>, <code>input/camera2/info</code></td>
+<td>front right</td>
+</tr>
+<tr>
+<td><code>input/camera3/image</code>, <code>input/camera3/info</code></td>
+<td>back left</td>
+</tr>
+<tr>
+<td><code>input/camera4/image</code>, <code>input/camera4/info</code></td>
+<td>back</td>
+</tr>
+<tr>
+<td><code>input/camera5/image</code>, <code>input/camera5/info</code></td>
+<td>back right</td>
+</tr>
+</tbody>
+</table>
+<p>If the vehicle numbers its cameras differently, override these arguments. The node also needs the transforms between <code>base_link</code> and each camera frame.</p>
 <h2 id="limitation">Limitation<a class="headerlink" href="#limitation" title="Permanent link">#</a></h2>
 <p>The model is trained on open-source dataset <code>NuScenes</code> and has poor generalization on its own dataset, If you want to use this model to infer your data, you need to retrain it.</p>
 <h2 id="training-bevdet-model">Training BEVDet Model<a class="headerlink" href="#training-bevdet-model" title="Permanent link">#</a></h2>
