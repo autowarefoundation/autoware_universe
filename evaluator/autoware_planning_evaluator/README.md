@@ -275,7 +275,7 @@ magnitudes that cause contact. The upper end of the union component containing z
 critical threshold. Stronger braking can cause another conflict later.
 
 For a constant-speed leader on a straight path, the result approaches the
-[classical following DRAC](https://sumo.dlr.de/docs/Simulation/Output/SSM_Device.html#drac)
+[classical following DRAC](https://github.com/eclipse-sumo/sumo/blob/main/docs/web/docs/Simulation/Output/SSM_Device.md#drac)
 `(v - v_lead)² / (2 gap)` when ego is faster and the prediction covers the critical time
 `2 gap / (v - v_lead)`. The gap is the current path distance to footprint contact.
 For a 10 m gap and a 2 m/s closing speed, a 6 s horizon gives 0.111 m/s² and a horizon
