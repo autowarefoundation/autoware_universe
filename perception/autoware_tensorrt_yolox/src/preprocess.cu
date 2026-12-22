@@ -12,6 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
+#include "bilinear.hpp"
+
 #include <autoware/tensorrt_yolox/preprocess.hpp>
 
 #include <algorithm>
@@ -40,24 +42,6 @@ dim3 cuda_gridsize(size_t n)
   return d;
 }
 
-__device__ double lerp1d(int a, int b, float w)
-{
-  return fma(w, (float)b, fma(-w, (float)a, (float)a));
-}
-
-__device__ float lerp2d(int f00, int f01, int f10, int f11, float centroid_h, float centroid_w)
-{
-  centroid_w = (1 + lroundf(centroid_w) - centroid_w) / 2;
-  centroid_h = (1 + lroundf(centroid_h) - centroid_h) / 2;
-
-  float r0, r1, r;
-  r0 = lerp1d(f00, f01, centroid_w);
-  r1 = lerp1d(f10, f11, centroid_w);
-
-  r = lerp1d(r0, r1, centroid_h);  //+ 0.00001
-  return r;
-}
-
 __global__ void resize_bilinear_letterbox_nhwc_to_nchw32_batch_kernel(
   int N, float * dst_img, unsigned char * src_img, int dst_h, int dst_w, int src_h, int src_w,
   float scale, int letter_bot, int letter_right, float norm, int batch)
@@ -80,12 +64,8 @@ __global__ void resize_bilinear_letterbox_nhwc_to_nchw32_batch_kernel(
 
   int f00, f01, f10, f11;
 
-  int src_h_idx = lroundf(centroid_h) - 1;
-  int src_w_idx = lroundf(centroid_w) - 1;
-  src_h_idx = (src_h_idx < 0) ? 0 : src_h_idx;
-  src_h_idx = (src_h_idx >= (src_h - 1)) ? src_h - 2 : src_h_idx;
-  src_w_idx = (src_w_idx < 0) ? 0 : src_w_idx;
-  src_w_idx = (src_w_idx >= (src_w - 1)) ? src_w - 2 : src_w_idx;
+  const LinearSample sample_h = linear_sample(centroid_h, src_h);
+  const LinearSample sample_w = linear_sample(centroid_w, src_w);
   // Unroll
   int stride = src_w * C;
   int b_stride = src_h * src_w * C;
@@ -93,14 +73,13 @@ __global__ void resize_bilinear_letterbox_nhwc_to_nchw32_batch_kernel(
   for (b = 0; b < batch; b++) {
     for (c = 0; c < C; c++) {
       // NHWC
-      f00 = src_h_idx * stride + src_w_idx * C + c + b * b_stride;
-      f01 = src_h_idx * stride + (src_w_idx + 1) * C + c + b * b_stride;
-      f10 = (src_h_idx + 1) * stride + src_w_idx * C + c + b * b_stride;
-      f11 = (src_h_idx + 1) * stride + (src_w_idx + 1) * C + c + b * b_stride;
+      f00 = sample_h.first * stride + sample_w.first * C + c + b * b_stride;
+      f01 = sample_h.first * stride + sample_w.second * C + c + b * b_stride;
+      f10 = sample_h.second * stride + sample_w.first * C + c + b * b_stride;
+      f11 = sample_h.second * stride + sample_w.second * C + c + b * b_stride;
 
       float rs = lroundf(lerp2d(
-        (int)src_img[f00], (int)src_img[f01], (int)src_img[f10], (int)src_img[f11], centroid_h,
-        centroid_w));
+        src_img[f00], src_img[f01], src_img[f10], src_img[f11], sample_h.weight, sample_w.weight));
 
       // NCHW
       int dst_index = w + (W * h) + (W * H * c) + b * (W * H * C);
@@ -152,31 +131,27 @@ __global__ void multi_scale_resize_bilinear_letterbox_nhwc_to_nchw32_batch_kerne
     float scale = (MIN(W / (float)crop_w, H / (float)crop_h));
     int letter_bot = (int)(scale * crop_h);
     int letter_right = (int)(scale * crop_w);
-    int src_h_idx, src_w_idx, stride;
     scale = 1.0 / scale;
     centroid_h = scale * (float)(h + 0.5);
     centroid_w = scale * (float)(w + 0.5);
-    src_h_idx = lroundf(centroid_h) - 1;
-    src_w_idx = lroundf(centroid_w) - 1;
-    src_h_idx = (src_h_idx < 0) ? 0 : src_h_idx;
-    src_h_idx = (src_h_idx >= (crop_h - 1)) ? crop_h - 2 : src_h_idx;
-    src_w_idx = (src_w_idx < 0) ? 0 : src_w_idx;
-    src_w_idx = (src_w_idx >= (crop_w - 1)) ? crop_w - 2 : src_w_idx;
+    const LinearSample sample_h = linear_sample(centroid_h, crop_h);
+    const LinearSample sample_w = linear_sample(centroid_w, crop_w);
     // Unroll
-    stride = src_w * C;
-    src_w_idx += crop_x;
-    src_h_idx += crop_y;
+    const int stride = src_w * C;
+    const int top = (crop_y + sample_h.first) * stride;
+    const int bottom = (crop_y + sample_h.second) * stride;
+    const int left = (crop_x + sample_w.first) * C;
+    const int right = (crop_x + sample_w.second) * C;
     for (c = 0; c < C; c++) {
       float rs;
       int dst_index;
       // NHWC
-      f00 = src_h_idx * stride + src_w_idx * C + c;
-      f01 = src_h_idx * stride + (src_w_idx + 1) * C + c;
-      f10 = (src_h_idx + 1) * stride + src_w_idx * C + c;
-      f11 = (src_h_idx + 1) * stride + (src_w_idx + 1) * C + c;
+      f00 = top + left + c;
+      f01 = top + right + c;
+      f10 = bottom + left + c;
+      f11 = bottom + right + c;
       rs = lroundf(lerp2d(
-        (int)src_img[f00], (int)src_img[f01], (int)src_img[f10], (int)src_img[f11], centroid_h,
-        centroid_w));
+        src_img[f00], src_img[f01], src_img[f10], src_img[f11], sample_h.weight, sample_w.weight));
       // NCHW
       dst_index = w + (W * h) + (W * H * c) + b * (W * H * C);
       dst_img[dst_index] = (float)rs;
