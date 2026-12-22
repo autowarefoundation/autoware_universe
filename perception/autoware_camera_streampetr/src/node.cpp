@@ -17,6 +17,7 @@
 #include "autoware/camera_streampetr/network/camera_ego_mask.hpp"
 
 #include <Eigen/Dense>
+#include <autoware_utils_image_transport/image_transport.hpp>
 #include <tf2/LinearMath/Transform.hpp>
 #include <tf2/convert.hpp>
 
@@ -37,7 +38,6 @@ namespace autoware::camera_streampetr
 
 namespace
 {
-
 // DiagnosticStatusWrapper's double overload prints large values in scientific notation,
 // so format them as fixed-point strings instead.
 std::string format_timestamp(const double seconds)
@@ -254,12 +254,11 @@ StreamPetrNode::StreamPetrNode(const rclcpp::NodeOptions & node_options)
     const std::string base_topic = this->get_node_topics_interface()->resolve_topic_name(
       "~/input/camera" + std::to_string(roi_i) + "/image");
     camera_image_topics_.push_back(base_topic);
-    camera_image_subs_.at(roi_i) = image_transport::create_subscription(
-      this, base_topic,
-      [this, roi_i](const Image::ConstSharedPtr & msg) {
-        this->camera_image_callback(msg, static_cast<int>(roi_i));
-      },
-      image_transport_type, rmw_qos_profile_sensor_data, sub_options);
+    const auto callback = [this, roi_i](const Image::ConstSharedPtr & msg) {
+      this->camera_image_callback(msg, static_cast<int>(roi_i));
+    };
+    camera_image_subs_.at(roi_i) = autoware_utils_image_transport::create_subscription(
+      *this, base_topic, callback, image_transport_type, rclcpp::SensorDataQoS{}, sub_options);
   }
 
   // Publishers

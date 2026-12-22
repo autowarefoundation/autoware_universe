@@ -93,9 +93,11 @@ if(TRT_AVAIL AND CUDA_AVAIL)
     autoware_cuda_utils::autoware_cuda_utils
   )
 
-  ament_target_dependencies(${PROJECT_NAME}_cuda_lib
-    autoware_point_types
+  ament_libraries_deduplicate(point_type_libraries ${autoware_point_types_LIBRARIES})
+  target_include_directories(${PROJECT_NAME}_cuda_lib SYSTEM PUBLIC
+    ${autoware_point_types_INCLUDE_DIRS}
   )
+  target_link_libraries(${PROJECT_NAME}_cuda_lib ${point_type_libraries})
 
   ament_auto_add_library(${PROJECT_NAME}_lib SHARED
     lib/preprocess/pointcloud_densification.cpp
@@ -148,7 +150,8 @@ if(TRT_AVAIL AND CUDA_AVAIL)
       test/ptv3_config_test.cpp
     )
     target_include_directories(ptv3_config_test PRIVATE include)
-    ament_target_dependencies(ptv3_config_test autoware_point_types)
+    target_include_directories(ptv3_config_test SYSTEM PUBLIC ${autoware_point_types_INCLUDE_DIRS})
+    target_link_libraries(ptv3_config_test ${point_type_libraries})
 
     ament_add_gtest(serialized_pooling_metadata_test
       test/serialized_pooling_metadata_test.cpp
@@ -194,7 +197,10 @@ if(TRT_AVAIL AND CUDA_AVAIL)
       ${CUDA_INCLUDE_DIRS}
     )
 
-    ament_target_dependencies(postprocess_kernel_test autoware_point_types)
+    target_include_directories(postprocess_kernel_test SYSTEM PUBLIC
+      ${autoware_point_types_INCLUDE_DIRS}
+    )
+    target_link_libraries(postprocess_kernel_test ${point_type_libraries})
 
     ament_add_gtest(detection3d_postprocess_test
       test/detection3d_postprocess_test.cpp

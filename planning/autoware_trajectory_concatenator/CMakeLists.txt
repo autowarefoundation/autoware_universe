@@ -36,11 +36,10 @@ if(BUILD_TESTING)
     )
     target_link_libraries(test_trajectory_concatenator_wrapper
       ${PROJECT_NAME}
-    )
-    ament_target_dependencies(test_trajectory_concatenator_wrapper
-      autoware_agnocast_wrapper
+      ${autoware_agnocast_wrapper_TARGETS}
     )
   endif()
 endif()
 
-ament_auto_package()
+list(APPEND ${PROJECT_NAME}_TARGETS ${PROJECT_NAME}_param)
+autoware_ament_auto_package(EXPORT_LIBRARY_TARGETS)

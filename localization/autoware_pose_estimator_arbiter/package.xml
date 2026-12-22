@@ -13,6 +13,7 @@
 
   <buildtool_depend>ament_cmake_auto</buildtool_depend>
   <build_depend>autoware_cmake</build_depend>
+  <build_depend>libpcl-all-dev</build_depend>
 
   <depend>autoware_adapi_v1_msgs</depend>
   <depend>autoware_lanelet2_utils</depend>

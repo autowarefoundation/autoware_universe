@@ -42,17 +42,16 @@ if(BUILD_TESTING)
     test/src/test_vehicle_cmd_filter.cpp
     test/src/test_filter_in_vehicle_cmd_gate_node.cpp
   )
-  ament_target_dependencies(test_vehicle_cmd_gate
-    rclcpp
-    tier4_control_msgs
-  )
   target_link_libraries(test_vehicle_cmd_gate
+    ${rclcpp_TARGETS}
+    ${tier4_control_msgs_TARGETS}
     vehicle_cmd_gate_node
     ${autoware_utils_system_TARGETS}
   )
 endif()
 
-ament_auto_package(
+autoware_ament_auto_package(
+  EXPORT_LIBRARY_TARGETS
   INSTALL_TO_SHARE
     launch
     config

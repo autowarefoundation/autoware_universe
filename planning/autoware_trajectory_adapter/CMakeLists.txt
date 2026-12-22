@@ -13,6 +13,7 @@ ament_auto_add_library(${trajectory_adapter_lib_target} SHARED
 
 autoware_agnocast_wrapper_setup(${trajectory_adapter_lib_target})
 
-ament_auto_package(
+autoware_ament_auto_package(
+  EXPORT_LIBRARY_TARGETS
   INSTALL_TO_SHARE
 )

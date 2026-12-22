@@ -27,12 +27,6 @@ target_link_libraries(${PROJECT_NAME}_lib
   ${PCL_LIBRARIES}
 )
 
-ament_target_dependencies(${PROJECT_NAME}_lib
-  autoware_object_recognition_utils
-  autoware_point_types
-  autoware_shape_estimation
-)
-
 target_include_directories(${PROJECT_NAME}_lib
   PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -59,9 +53,6 @@ target_link_libraries(${PROJECT_NAME}_voxel_grid_node_core
   ${PCL_LIBRARIES}
   ${PROJECT_NAME}_lib
 )
-ament_target_dependencies(${PROJECT_NAME}_voxel_grid_node_core
-  autoware_agnocast_wrapper
-)
 autoware_agnocast_wrapper_setup(${PROJECT_NAME}_voxel_grid_node_core)
 
 autoware_agnocast_wrapper_register_node(${PROJECT_NAME}_voxel_grid_node_core
@@ -77,10 +68,6 @@ ament_auto_add_library(${PROJECT_NAME}_label_based_node_core SHARED
 target_link_libraries(${PROJECT_NAME}_label_based_node_core
   ${PCL_LIBRARIES}
   ${PROJECT_NAME}_lib
-)
-ament_target_dependencies(${PROJECT_NAME}_label_based_node_core
-  autoware_agnocast_wrapper
-  autoware_shape_estimation
 )
 autoware_agnocast_wrapper_setup(${PROJECT_NAME}_label_based_node_core)
 
@@ -102,10 +89,6 @@ if(BUILD_TESTING)
   target_link_libraries(test_label_based_euclidean_cluster
     ${PROJECT_NAME}_lib
   )
-  ament_target_dependencies(test_label_based_euclidean_cluster
-    autoware_object_recognition_utils
-    autoware_point_types
-  )
   if(NOT "$ENV{ENABLE_AGNOCAST}" STREQUAL "1")
     ament_auto_add_gtest(test_label_based_euclidean_cluster_node
       test/test_label_based_euclidean_cluster_node.cpp
@@ -116,14 +99,10 @@ if(BUILD_TESTING)
     target_link_libraries(test_label_based_euclidean_cluster_node
       ${PROJECT_NAME}_label_based_node_core
     )
-    ament_target_dependencies(test_label_based_euclidean_cluster_node
-      autoware_object_recognition_utils
-      autoware_point_types
-    )
   endif()
 endif()
 
-autoware_ament_auto_package(INSTALL_TO_SHARE
+autoware_ament_auto_package(EXPORT_LIBRARY_TARGETS INSTALL_TO_SHARE
     launch
     config
     test

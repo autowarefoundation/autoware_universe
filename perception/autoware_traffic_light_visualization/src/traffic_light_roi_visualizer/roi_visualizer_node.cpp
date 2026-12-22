@@ -14,6 +14,7 @@
 
 #include "roi_visualizer_node.hpp"
 
+#include <autoware_utils_image_transport/image_transport.hpp>
 #include <autoware_utils_system/get_package_share_path.hpp>
 #include <rclcpp/rclcpp.hpp>
 
@@ -76,8 +77,8 @@ TrafficLightRoiVisualizerNode::TrafficLightRoiVisualizerNode(const rclcpp::NodeO
     this, get_clock(), 100ms, std::bind(&TrafficLightRoiVisualizerNode::connect_cb, this));
 
   if (use_image_transport_) {
-    image_pub_ = image_transport::create_publisher(
-      this, "~/output/image", rclcpp::QoS{1}.get_rmw_qos_profile());
+    image_pub_ =
+      autoware_utils_image_transport::create_publisher(*this, "~/output/image", rclcpp::QoS{1});
   } else {
     auto qos = rclcpp::QoS(1);
     simple_image_pub_ = this->create_publisher<sensor_msgs::msg::Image>("~/output/image", qos);
@@ -100,7 +101,8 @@ void TrafficLightRoiVisualizerNode::connect_cb()
       rough_roi_sub_.unsubscribe();
     }
   } else if (!image_sub_.getSubscriber()) {
-    image_sub_.subscribe(this, "~/input/image", "raw", rmw_qos_profile_sensor_data);
+    autoware_utils_image_transport::subscribe(
+      *this, image_sub_, "~/input/image", "raw", rclcpp::SensorDataQoS{});
     subscribe_with_qos(roi_sub_, this, "~/input/rois", rclcpp::QoS{1});
     subscribe_with_qos(traffic_signals_sub_, this, "~/input/traffic_signals", rclcpp::QoS{1});
     if (use_high_accuracy_detection_) {

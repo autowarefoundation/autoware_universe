@@ -14,6 +14,8 @@
 
 #include "traffic_light_fine_detector_node.hpp"
 
+#include <autoware_utils_image_transport/image_transport.hpp>
+
 #include <algorithm>
 #include <map>
 #include <memory>
@@ -115,7 +117,8 @@ void TrafficLightFineDetectorNode::connectCb()
     rough_roi_sub_.unsubscribe();
     expect_roi_sub_.unsubscribe();
   } else if (!image_sub_.getSubscriber()) {
-    image_sub_.subscribe(this, "~/input/image", "raw", rmw_qos_profile_sensor_data);
+    autoware_utils_image_transport::subscribe(
+      *this, image_sub_, "~/input/image", "raw", rclcpp::SensorDataQoS{});
     subscribe_with_qos(rough_roi_sub_, this, "~/input/rois", rclcpp::QoS{1});
     subscribe_with_qos(expect_roi_sub_, this, "~/expect/rois", rclcpp::QoS{1});
   }
