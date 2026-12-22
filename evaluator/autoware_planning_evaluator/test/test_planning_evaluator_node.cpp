@@ -21,6 +21,7 @@
 
 #include <autoware/planning_evaluator/metrics/deviation_metrics.hpp>
 #include <autoware/planning_evaluator/metrics/stability_metrics.hpp>
+#include <autoware/planning_evaluator/metrics_accumulator.hpp>
 #include <autoware/planning_evaluator/planning_evaluator_node.hpp>
 #include <autoware/planning_factor_interface/planning_factor_interface.hpp>
 #include <autoware_trajectory_validator/msg/metric_report.hpp>
@@ -660,10 +661,33 @@ TEST_F(EvalTest, TestObstacleTTC)
   for (auto & p : t.points) {
     p.longitudinal_velocity_mps = 1.0;
   }
-  // The first sampled footprint overlap is at x = 5 m, then at x = 4 m.
-  EXPECT_NEAR(publishTrajectoryAndGetMetric(t), 4.99, epsilon);
+  // Moving a waypoint must not shift the time at which the bumpers meet.
+  const double gap = 9.0 - 2.0 - vehicle_info_.max_longitudinal_offset_m - 0.01;
+  EXPECT_NEAR(publishTrajectoryAndGetMetric(t), gap, epsilon);
   t.points[3].pose.position.x = 4.0;
-  EXPECT_NEAR(publishTrajectoryAndGetMetric(t), 3.99, epsilon);
+  EXPECT_NEAR(publishTrajectoryAndGetMetric(t), gap, epsilon);
+}
+
+TEST_F(EvalTest, WorstTtcAndDracIncludeContactBetweenTrajectoryPoints)
+{
+  constexpr double speed = 10.0;
+  auto trajectory = makeStraightTrajectory(speed);
+  for (size_t i = 0; i < trajectory.points.size(); ++i) {
+    trajectory.points[i].pose.position.x = i;
+  }
+  // Contact only from 0.44 to 0.46 s, between the 4 m and 5 m waypoints.
+  const double x = vehicle_info_.max_longitudinal_offset_m + 1.0 + 4.4;
+  const double y = vehicle_info_.vehicle_width_m / 2.0 + 2.0 - 4.6;
+  Objects objs;
+  objs.header.frame_id = "map";
+  objs.objects = {planning_diagnostics::test::makeObstacle(1, x, y, M_PI_2, speed)};
+  publishEgoPose(0, 0, 0, speed, 0);
+  publishObjects(objs);
+  setTargetMetric(planning_diagnostics::Metric::obstacle_ttc, "/worst");
+  EXPECT_NEAR(publishTrajectoryAndGetMetric(trajectory), 0.44, 1e-5);
+  setTargetMetric(planning_diagnostics::Metric::obstacle_drac, "/worst");
+  publishObjects(objs);
+  EXPECT_NEAR(publishTrajectoryAndGetMetric(trajectory), 2 * 0.2 / (0.46 * 0.46), 0.002);
 }
 
 TEST_F(EvalTest, WorstTtcRetainsCollisionWhileEgoChangesLanes)
@@ -684,7 +708,9 @@ TEST_F(EvalTest, WorstTtcRetainsCollisionWhileEgoChangesLanes)
   setTargetMetric(planning_diagnostics::Metric::obstacle_ttc, "/worst");
   publishEgoPose(0.0, 0.0, 0.0, speed, 0.0);
   publishObjects(objs);
-  EXPECT_NEAR(publishTrajectoryAndGetMetric(trajectory), std::hypot(20.0, 2.0) / speed, 0.01);
+  const double gap = 23.0 - 2.0 - vehicle_info_.rear_overhang_m;
+  const double closing_speed = 20.0 - speed / std::hypot(1.0, 0.1);
+  EXPECT_NEAR(publishTrajectoryAndGetMetric(trajectory), gap / closing_speed, 1e-5);
 }
 
 TEST_F(EvalTest, TestObstacleOverlapCount)
@@ -872,6 +898,84 @@ TEST_F(EvalTest, TestObstacleDRAC)
   publishObjects(objs);
   EXPECT_NEAR(
     publishTrajectoryAndGetMetric(makeStraightTrajectory(ego_speed)), expected_drac, 0.01);
+}
+
+TEST_F(EvalTest, WorstDracIsInfiniteForAnUnavoidableHeadOnConflict)
+{
+  constexpr double speed = 10.0;
+  Objects objs;
+  objs.header.frame_id = "map";
+  objs.objects = {planning_diagnostics::test::makeObstacle(1, 24.0, 0.0, M_PI, speed)};
+  setTargetMetric(planning_diagnostics::Metric::obstacle_drac, "/worst");
+  publishEgoPose(0.0, 0.0, 0.0, speed, 0.0);
+  publishObjects(objs);
+  EXPECT_EQ(
+    publishTrajectoryAndGetMetric(makeStraightTrajectory(speed)),
+    std::numeric_limits<double>::infinity());
+}
+
+TEST_F(EvalTest, WorstDracDistinguishesLargeFiniteBrakingFromNoSolution)
+{
+  constexpr double speed = 10.0;
+  const auto trajectory = makeStraightTrajectory(speed);
+  const double x = vehicle_info_.max_longitudinal_offset_m + 2.0 + 1.25;
+  Objects objs;
+  objs.header.frame_id = "map";
+  objs.objects = {planning_diagnostics::test::makeObstacle(1, x, 0.0, 0.0, 0.0)};
+  setTargetMetric(planning_diagnostics::Metric::obstacle_drac, "/worst");
+  publishEgoPose(0.0, 0.0, 0.0, speed, 0.0);
+  publishObjects(objs);
+  // Stopping within the 1.25 m gap takes 40 m/s².
+  EXPECT_NEAR(publishTrajectoryAndGetMetric(trajectory), 40.0, 0.01);
+
+  objs.objects.push_back(planning_diagnostics::test::makeObstacle(2, 24.0, 0.0, M_PI, speed));
+  publishObjects(objs);
+  EXPECT_EQ(publishTrajectoryAndGetMetric(trajectory), std::numeric_limits<double>::infinity());
+}
+
+TEST(DracOutput, InfiniteFramesSurviveJsonSerializationAndPreserveTheFiniteMinimum)
+{
+  using planning_diagnostics::OutputMetric;
+  constexpr auto metric = OutputMetric::obstacle_drac;
+  planning_diagnostics::MetricsAccumulator summary;
+  const auto record = [&](double value) {
+    autoware_utils::Accumulator<double> worst;
+    worst.add(value);
+    summary.accumulate(metric, worst);
+  };
+  const auto read = [&]() { return nlohmann::json::parse(summary.getOutputJson(metric).dump()); };
+  record(std::numeric_limits<double>::infinity());
+  record(std::numeric_limits<double>::infinity());
+  const auto only_infinite = read();
+  EXPECT_EQ(only_infinite.at("min"), "inf");
+  EXPECT_EQ(only_infinite.at("max"), "inf");
+  EXPECT_EQ(only_infinite.at("mean"), "inf");
+  EXPECT_EQ(only_infinite.at("count"), 2);
+
+  record(40.0);
+  record(std::numeric_limits<double>::infinity());
+  record(1.5);
+  const auto mixed = read();
+  EXPECT_EQ(mixed.at("min"), 1.5);
+  EXPECT_EQ(mixed.at("max"), "inf");
+  EXPECT_EQ(mixed.at("mean"), "inf");
+  EXPECT_EQ(mixed.at("count"), 5);
+}
+
+TEST(DracOutput, FiniteFramesKeepNumericStatistics)
+{
+  constexpr auto metric = planning_diagnostics::OutputMetric::obstacle_drac;
+  planning_diagnostics::MetricsAccumulator summary;
+  for (const double value : {1.5, 40.0}) {
+    autoware_utils::Accumulator<double> worst;
+    worst.add(value);
+    summary.accumulate(metric, worst);
+  }
+  const auto result = nlohmann::json::parse(summary.getOutputJson(metric).dump());
+  EXPECT_EQ(result.at("min"), 1.5);
+  EXPECT_EQ(result.at("max"), 40.0);
+  EXPECT_EQ(result.at("mean"), 20.75);
+  EXPECT_EQ(result.at("count"), 2);
 }
 
 TEST_F(EvalTest, WorstDracIncludesTheLastPartialPredictionStep)

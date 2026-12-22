@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 
 namespace planning_diagnostics
 {
@@ -108,6 +109,79 @@ TEST_F(ObstacleMetrics, AtRestOnlyPublishCurrentOverlapsAndDistances)
   EXPECT_TRUE(calculator.getMetric(Metric::obstacle_ttc).empty());
   EXPECT_TRUE(calculator.getMetric(Metric::obstacle_pet).empty());
   EXPECT_TRUE(calculator.getMetric(Metric::obstacle_drac).empty());
+}
+
+TEST_F(ObstacleMetrics, RearApproachDuringLaunchAlsoExcludedAboveTheStopThreshold)
+{
+  objects.objects = {
+    planning_diagnostics::test::makeObstacle(1, -66, 0, 0, 10),
+    planning_diagnostics::test::makeObstacle(2, -111, 0, 0, 15)};
+  for (const double speed : {0.1, 0.3, 0.5, 1.0}) {
+    SCOPED_TRACE(speed);
+    calculator.clearData();
+    odometry.twist.twist.linear.x = speed;
+    for (size_t i = 0; i < trajectory.points.size(); ++i) {
+      trajectory.points[i].pose.position.x = 0.125 * i;
+      trajectory.points[i].longitudinal_velocity_mps = speed;
+    }
+    evaluate();
+    EXPECT_TRUE(calculator.getMetric(Metric::obstacle_ttc).empty());
+    EXPECT_TRUE(calculator.getMetric(Metric::obstacle_drac).empty());
+  }
+}
+
+TEST_F(ObstacleMetrics, StoppedBusCountsBicycleAtFrontRightCorner)
+{
+  calculator.setVehicleInfo(
+    autoware::vehicle_info_utils::createVehicleInfo(
+      0.3, 0.2, 5.0, 2.0, 1.0, 1.0, 0.2, 0.2, 3.0, 0.5));
+  odometry.twist.twist.linear.x = 0.0;
+  auto bike = planning_diagnostics::test::makeObstacle(1, 6.5, -1.6, 132 * M_PI / 180, 0);
+  bike.shape.dimensions.x = 1.8;
+  bike.shape.dimensions.y = 0.6;
+  objects.objects = {bike};
+  evaluate();
+  const auto overlaps = calculator.getMetric(Metric::obstacle_overlap_count);
+  ASSERT_EQ(overlaps.size(), 1U);
+  EXPECT_EQ(overlaps.front().second.max(), 1.0);
+  EXPECT_TRUE(calculator.getMetric(Metric::obstacle_ttc).empty());
+  EXPECT_TRUE(calculator.getMetric(Metric::obstacle_drac).empty());
+}
+
+TEST_F(ObstacleMetrics, AngledStationaryTruckCornerEntersTheEgoCorridor)
+{
+  constexpr double yaw = 138 * M_PI / 180;
+  const double reach = 2.0 * std::sin(yaw) - 0.9 * std::cos(yaw);
+  for (const double intrusion : {0.2, 0.5}) {
+    SCOPED_TRACE(intrusion);
+    calculator.clearData();
+    auto truck = planning_diagnostics::test::makeObstacle(1, 10, 1 + reach - intrusion, yaw, 0);
+    truck.shape.dimensions.y = 1.8;
+    objects.objects = {truck};
+    evaluate();
+    const auto ttc = calculator.getMetric(Metric::obstacle_ttc);
+    ASSERT_EQ(ttc.size(), 2U);
+    EXPECT_GT(ttc.front().second.min(), 0.0);
+    EXPECT_LT(ttc.front().second.min(), 1.0);
+    EXPECT_TRUE(calculator.getMetric(Metric::obstacle_pet).empty());
+  }
+}
+
+TEST_F(ObstacleMetrics, StopThresholdAppliesToEachFrameIncludingOdometryNoise)
+{
+  objects.objects = {planning_diagnostics::test::makeObstacle(1, 4.9, 0, 0, 0)};
+  for (const double speed : {0.25, 0.30, 0.25, 0.30, -0.01}) {
+    SCOPED_TRACE(speed);
+    calculator.clearData();
+    odometry.twist.twist.linear.x = speed;
+    for (auto & p : trajectory.points) {
+      p.longitudinal_velocity_mps = speed;
+    }
+    evaluate();
+    const size_t count = speed == 0.30 ? 2U : 0U;
+    EXPECT_EQ(calculator.getMetric(Metric::obstacle_ttc).size(), count);
+    EXPECT_EQ(calculator.getMetric(Metric::obstacle_drac).size(), count);
+  }
 }
 
 TEST_F(ObstacleMetrics, PetExcludesStationaryAndCollidingObjectsEvenWithTtcOff)
@@ -262,7 +336,8 @@ TEST_F(ObstacleMetrics, EgoLaneChangeRetainsRearCollisionAndNonCollidingMerge)
   evaluate();
   const auto ttc = calculator.getMetric(Metric::obstacle_ttc);
   ASSERT_EQ(ttc.size(), 2U);
-  EXPECT_NEAR(ttc.front().second.min(), 2.01, 0.01);
+  // The rear gap closes at the difference in longitudinal speeds.
+  EXPECT_NEAR(ttc.front().second.min(), 20.0 / (20.0 - 10.0 / std::hypot(1.0, 0.1)), 1e-5);
   const auto pet = calculator.getMetric(Metric::obstacle_pet);
   ASSERT_EQ(pet.size(), 2U);
   EXPECT_EQ(pet.front().first, "02000000000000000000000000000000");
@@ -282,6 +357,22 @@ TEST_F(ObstacleMetrics, PetCannotUseEgoArrivalBeyondThePredictionHorizon)
   evaluate();
   // Ego cannot reach the crossing before the 3 s prediction ends.
   EXPECT_TRUE(calculator.getMetric(Metric::obstacle_pet).empty());
+}
+
+TEST_F(ObstacleMetrics, DensePolygonBeyondTheFrontCornerDoesNotOverlap)
+{
+  auto car = planning_diagnostics::test::makeObstacle(1, 2.95, 1.95, 0, 0);
+  car.shape.type = Shape::POLYGON;
+  for (size_t i = 0; i < 128; ++i) {
+    auto & p = car.shape.footprint.points.emplace_back();
+    p.x = static_cast<float>(std::cos(-2.0 * M_PI * i / 128));
+    p.y = static_cast<float>(std::sin(-2.0 * M_PI * i / 128));
+  }
+  objects.objects = {car};
+  evaluate();
+  const auto overlaps = calculator.getMetric(Metric::obstacle_overlap_count);
+  ASSERT_EQ(overlaps.size(), 1U);
+  EXPECT_EQ(overlaps.front().second.max(), 0.0);
 }
 
 TEST_F(ObstacleMetrics, PetAtTheEdgeOfADensePolygon)
@@ -331,6 +422,46 @@ TEST_F(ObstacleMetrics, NoPetForParallelTrafficRearFollowersOrRecedingOncomingCa
   objects.objects.push_back(planning_diagnostics::test::makeObstacle(4, -14, 0, M_PI, 8));
   evaluate();
   EXPECT_TRUE(calculator.getMetric(Metric::obstacle_pet).empty());
+}
+
+TEST_F(ObstacleMetrics, OffsetRearFollowersOnStraightAndCurvedRoads)
+{
+  trajectory.points.resize(81);
+  for (const double curvature : {0.0, 0.025}) {
+    SCOPED_TRACE(curvature);
+    const auto pose_at = [curvature](double s, double offset) {
+      Pose pose;
+      const double yaw = s * curvature;
+      pose.position.x = curvature == 0 ? s : (1 / curvature - offset) * std::sin(yaw);
+      pose.position.y =
+        curvature == 0 ? offset : (1 - std::cos(yaw)) / curvature + offset * std::cos(yaw);
+      pose.orientation.z = std::sin(yaw / 2);
+      pose.orientation.w = std::cos(yaw / 2);
+      return pose;
+    };
+    for (size_t i = 0; i < trajectory.points.size(); ++i) {
+      trajectory.points[i].pose = pose_at(i, 0);
+    }
+    // The rear car follows for the entire horizon at 11 m/s and catches up at 12 m/s.
+    for (double speed : {11.0, 12.0}) {
+      SCOPED_TRACE(speed);
+      for (const double offset : {0.0, 0.1, 0.3}) {
+        SCOPED_TRACE(offset);
+        calculator.clearData();
+        auto car = planning_diagnostics::test::makeObstacle(1, -14, offset, 0, speed);
+        auto & path = car.kinematics.predicted_paths.front().path;
+        path.resize(17);
+        for (size_t i = 0; i < path.size(); ++i) {
+          path[i] = pose_at(-14 + speed * 0.5 * i, offset);
+        }
+        car.kinematics.initial_pose_with_covariance.pose = path.front();
+        objects.objects = {car};
+        evaluate();
+        EXPECT_TRUE(calculator.getMetric(Metric::obstacle_pet).empty());
+        EXPECT_TRUE(calculator.getMetric(Metric::obstacle_ttc).empty());
+      }
+    }
+  }
 }
 
 TEST_F(ObstacleMetrics, NoPetWhenPredictionEndsInsideCrossing)
@@ -396,7 +527,7 @@ TEST_F(ObstacleMetrics, PetUsesTheClosestApproachBetweenEgoSamples)
   EXPECT_NEAR(pet.back().second.min(), 0.3, 1e-4);
 }
 
-TEST_F(ObstacleMetrics, PetExcludesContactAtAPredictionKnotBetweenEgoSamples)
+TEST_F(ObstacleMetrics, ContactAtAPredictionKnotBetweenEgoSamples)
 {
   // At 0.4 and 0.5 s the gap is 10 cm. At the intermediate prediction
   // knot the vehicles briefly touch, so the apparent 0.01 s PET is invalid.
@@ -408,8 +539,85 @@ TEST_F(ObstacleMetrics, PetExcludesContactAtAPredictionKnotBetweenEgoSamples)
   }
   prediction.path[9].position.x = 8.49;
   objects.objects.push_back(target);
+  evaluate();
+  const auto ttc = calculator.getMetric(Metric::obstacle_ttc);
+  const auto drac = calculator.getMetric(Metric::obstacle_drac);
+  EXPECT_TRUE(calculator.getMetric(Metric::obstacle_pet).empty());
+
+  calculator.clearData();
   calculator.setMetricNeed(Metric::obstacle_ttc, false);
   evaluate();
+  EXPECT_TRUE(calculator.getMetric(Metric::obstacle_pet).empty());
+  ASSERT_EQ(ttc.size(), 2U);
+  EXPECT_NEAR(ttc.front().second.min(), 0.45, 0.005);
+  EXPECT_EQ(ttc.back().second.min(), ttc.front().second.min());
+  // The 1 cm intrusion at 0.45 s is the binding constraint.
+  ASSERT_EQ(drac.size(), 2U);
+  EXPECT_NEAR(drac.front().second.max(), 2.0 * 0.01 / (0.45 * 0.45), 0.001);
+  EXPECT_EQ(drac.back().second.max(), drac.front().second.max());
+  ASSERT_EQ(calculator.getMetric(Metric::obstacle_drac).size(), 2U);
+}
+
+TEST_F(ObstacleMetrics, BriefCrossingWithoutAnIntermediatePredictionKnot)
+{
+  const auto check = [&](double speed, double entry, double exit) {
+    SCOPED_TRACE(speed);
+    calculator.clearData();
+    // The combined half-extents of the perpendicular vehicles are 3 m on each axis.
+    objects.objects = {planning_diagnostics::test::makeObstacle(
+      1, 3.0 + 10.0 * entry, 3.0 - speed * exit, M_PI_2, speed)};
+    evaluate();
+    const auto ttc = calculator.getMetric(Metric::obstacle_ttc);
+    ASSERT_EQ(ttc.size(), 2U);
+    EXPECT_NEAR(ttc.front().second.min(), entry, 1e-5);
+    const auto drac = calculator.getMetric(Metric::obstacle_drac);
+    ASSERT_EQ(drac.size(), 2U);
+    EXPECT_NEAR(drac.front().second.max(), 20.0 * (exit - entry) / (exit * exit), 0.002);
+    EXPECT_TRUE(calculator.getMetric(Metric::obstacle_pet).empty());
+  };
+  check(10.0, 0.44, 0.46);
+  // A uniform 10 ms check also misses this faster crossing.
+  check(30.0, 0.443, 0.447);
+}
+
+TEST_F(ObstacleMetrics, SmallRelativeMotionCanReverseBetweenSamples)
+{
+  // The first segment takes 0.25 s. Under -2 m/s² the gap is
+  // 0.01 - 0.25t + t², positive at both ends but negative from 0.05 to 0.20 s.
+  odometry.twist.twist.linear.x = 4.25;
+  for (auto & p : trajectory.points) {
+    p.longitudinal_velocity_mps = 3.75;
+  }
+  objects.objects = {planning_diagnostics::test::makeObstacle(1, 4.01, 0, 0, 4)};
+  evaluate();
+  const auto ttc = calculator.getMetric(Metric::obstacle_ttc);
+  ASSERT_EQ(ttc.size(), 2U);
+  EXPECT_NEAR(ttc.front().second.min(), 0.05, 1e-5);
+  EXPECT_TRUE(calculator.getMetric(Metric::obstacle_pet).empty());
+  const auto drac = calculator.getMetric(Metric::obstacle_drac);
+  ASSERT_EQ(drac.size(), 2U);
+  EXPECT_NEAR(drac.front().second.max(), 3.125, 0.05);
+}
+
+TEST_F(ObstacleMetrics, RotationAloneCanSweepACornerIntoEgo)
+{
+  // Centers move together, 3.2 m apart. Both endpoint poses are clear,
+  // but the turning box reaches 2 sin(yaw) + cos(yaw) into the gap.
+  auto car = planning_diagnostics::test::makeObstacle(1, 0, 3.2, 0, 10);
+  auto & path = car.kinematics.predicted_paths.front();
+  path.time_step.nanosec = 100000000;
+  path.path.resize(6);
+  for (size_t i = 0; i < path.path.size(); ++i) {
+    path.path[i].position.x = i;
+  }
+  path.path.back().orientation.z = std::sin(M_PI_4);
+  path.path.back().orientation.w = std::cos(M_PI_4);
+  objects.objects = {car};
+  evaluate();
+  const double yaw = std::asin(2.2 / std::sqrt(5.0)) - std::atan(0.5);
+  const auto ttc = calculator.getMetric(Metric::obstacle_ttc);
+  ASSERT_EQ(ttc.size(), 2U);
+  EXPECT_NEAR(ttc.front().second.min(), 0.4 + 0.1 * yaw / M_PI_2, 1e-5);
   EXPECT_TRUE(calculator.getMetric(Metric::obstacle_pet).empty());
 }
 
@@ -483,7 +691,7 @@ TEST_F(ObstacleMetrics, DracChecksTheExactEndOfThePrediction)
   EXPECT_NEAR(drac.front().second.min(), 2.0 * (24.5 - 20.0) / (2.45 * 2.45), 0.001);
 }
 
-TEST_F(ObstacleMetrics, ContactOnlyAtPredictionEndStillEntersTtcAndDrac)
+TEST_F(ObstacleMetrics, ContactInsideFinalPartialPredictionStepEntersTtcAndDrac)
 {
   auto target = planning_diagnostics::test::makeObstacle(1, 13.5, -13.5, M_PI_2, 10);
   auto & path = target.kinematics.predicted_paths.front();
@@ -493,10 +701,10 @@ TEST_F(ObstacleMetrics, ContactOnlyAtPredictionEndStillEntersTtcAndDrac)
   path.path.back().position.y = -2.75;
   objects.objects.push_back(target);
   evaluate();
-  // No overlap at t=1.0. At t=1.075 both reach the crossing before t=1.1.
+  // Both enter the crossing at 1.05 s. The prediction ends at 1.075 s.
   const auto ttc = calculator.getMetric(Metric::obstacle_ttc);
   ASSERT_EQ(ttc.size(), 2U);
-  EXPECT_NEAR(ttc.front().second.min(), 1.075, 1e-6);
+  EXPECT_NEAR(ttc.front().second.min(), 1.05, 1e-6);
   EXPECT_TRUE(calculator.getMetric(Metric::obstacle_pet).empty());
   const auto drac = calculator.getMetric(Metric::obstacle_drac);
   ASSERT_EQ(drac.size(), 2U);
@@ -513,11 +721,11 @@ TEST_F(ObstacleMetrics, PredictionEndsInTheMiddleOfASparseEgoSegment)
   lead.kinematics.predicted_paths.front().path.resize(2);
   objects.objects = {lead, rear};
   evaluate();
-  // The rear car only touches the interpolated footprint at t=0.5 s.
+  // Rear contact at 0.1 s is ignored. Ego reaches the parked car at 0.4 s.
   const auto ttc = calculator.getMetric(Metric::obstacle_ttc);
   ASSERT_EQ(ttc.size(), 2U);
   EXPECT_EQ(ttc.front().first, "02000000000000000000000000000000");
-  EXPECT_NEAR(ttc.front().second.min(), 0.5, 1e-6);
+  EXPECT_NEAR(ttc.front().second.min(), 0.4, 1e-6);
   const auto drac = calculator.getMetric(Metric::obstacle_drac);
   ASSERT_EQ(drac.size(), 2U);
   EXPECT_NEAR(drac.front().second.min(), 8.0, 0.001);
@@ -557,14 +765,57 @@ TEST_F(ObstacleMetrics, DracForCrossingDelaysEntryUntilTheVehicleClears)
   EXPECT_NEAR(drac.front().second.min(), 1.6, 0.01);
 }
 
-TEST_F(ObstacleMetrics, HeadOnConflictThatBrakingCannotAvoidStillHasTtc)
+TEST_F(ObstacleMetrics, OppositeCrossingDirectionsHaveTheSameBrakingThreshold)
+{
+  trajectory.points.resize(81);
+  for (double direction : {-1.0, 1.0}) {
+    auto car =
+      planning_diagnostics::test::makeObstacle(1, 39.5, -direction * 23.7, direction * M_PI_2, 6);
+    auto & path = car.kinematics.predicted_paths.front();
+    path.time_step.nanosec = 200000000;
+    path.path.resize(41, path.path.front());
+    for (size_t i = 0; i < path.path.size(); ++i) {
+      path.path[i].position.x = 39.5;
+      path.path[i].position.y = direction * (-23.7 + 6.0 * (i / 5.0));
+    }
+    objects.objects = {car};
+    calculator.clearData();
+    evaluate();
+    // Both cars clear the near edge at s=36.5 m at t=4.45 s.
+    const auto drac = calculator.getMetric(Metric::obstacle_drac);
+    ASSERT_EQ(drac.size(), 2U);
+    EXPECT_NEAR(drac.front().second.max(), 16.0 / (4.45 * 4.45), 1e-4) << direction;
+  }
+}
+
+TEST_F(ObstacleMetrics, HeadOnConflictWithoutAFiniteBrakingSolution)
 {
   objects.objects.push_back(planning_diagnostics::test::makeObstacle(1, 24, 0, M_PI, 10));
   evaluate();
   const auto ttc = calculator.getMetric(Metric::obstacle_ttc);
   ASSERT_EQ(ttc.size(), 2U);
   EXPECT_NEAR(ttc.front().second.min(), 1.0, 0.01);
-  EXPECT_TRUE(calculator.getMetric(Metric::obstacle_drac).empty());
+  const auto drac = calculator.getMetric(Metric::obstacle_drac);
+  ASSERT_EQ(drac.size(), 2U);
+  EXPECT_EQ(drac.front().second.max(), std::numeric_limits<double>::infinity());
+  EXPECT_EQ(drac.back().first, "worst");
+  EXPECT_EQ(drac.back().second.max(), std::numeric_limits<double>::infinity());
+}
+
+TEST_F(ObstacleMetrics, CrossingWithOnlyTwentyCentimetersToStopHasFiniteDrac)
+{
+  odometry.twist.twist.linear.x = 8.0;
+  for (auto & p : trajectory.points) {
+    p.longitudinal_velocity_mps = 8.0;
+  }
+  // The car enters the lane at t=0.125 s. Its near side is 0.2 m ahead
+  // of the current front bumper, so stopping requires 8² / (2 × 0.2).
+  objects.objects.push_back(planning_diagnostics::test::makeObstacle(1, 3.2, -3.5, M_PI_2, 4));
+  evaluate();
+  const auto drac = calculator.getMetric(Metric::obstacle_drac);
+  ASSERT_EQ(drac.size(), 2U);
+  EXPECT_NEAR(drac.front().second.max(), 160.0, 0.02);
+  EXPECT_EQ(drac.back().second.max(), drac.front().second.max());
 }
 
 TEST_F(ObstacleMetrics, DracRetainsStationaryLimitForLongCrossing)
@@ -719,7 +970,7 @@ TEST_F(ObstacleMetrics, UTurnBrakingDelaysReturnLaneEntryOnly)
   evaluate();
   const auto ttc = calculator.getMetric(Metric::obstacle_ttc);
   ASSERT_EQ(ttc.size(), 2U);
-  EXPECT_NEAR(ttc.front().second.min(), 37.0 / 4.0, 0.001);
+  EXPECT_NEAR(ttc.front().second.min(), 36.75 / 4.0, 0.001);
   const auto drac = calculator.getMetric(Metric::obstacle_drac);
   ASSERT_EQ(drac.size(), 2U);
   // The first leg is already clear. Delay arrival at s=36.75 m until t=11 s.
@@ -737,7 +988,7 @@ TEST_F(ObstacleMetrics, UTurnCoastingBetweenOccupiedLegsNeedsNoBraking)
   evaluate();
   const auto ttc = calculator.getMetric(Metric::obstacle_ttc);
   ASSERT_EQ(ttc.size(), 2U);
-  EXPECT_NEAR(ttc.front().second.min(), 8.0 / 7.0 + 33.0 / 4.0, 0.001);
+  EXPECT_NEAR(ttc.front().second.min(), 8.0 / 7.0 + 32.75 / 4.0, 0.001);
   // Coasting clears the first leg by t=3.75 s and reaches only s=33 m by t=11 s.
   EXPECT_TRUE(calculator.getMetric(Metric::obstacle_drac).empty());
 }
@@ -771,10 +1022,10 @@ TEST_F(ObstacleMetrics, CurvedDeceleratingLeaderStopsInsideBend)
   evaluate();
   const auto ttc = calculator.getMetric(Metric::obstacle_ttc);
   ASSERT_EQ(ttc.size(), 2U);
-  EXPECT_NEAR(ttc.front().second.min(), 10 - std::sqrt(100 - 40 * chord), 0.001);
   // The inner corners touch when each box spans half the angle between centers.
   // The lead stops at 24 m. Account for the sampled path's chord lengths.
   const double contact_arc = 24 - 2 * radius * std::atan2(2.0, radius - 1.0);
+  EXPECT_NEAR(ttc.front().second.min(), 10 - std::sqrt(100 - 2 * contact_arc * chord), 0.001);
   const auto drac = calculator.getMetric(Metric::obstacle_drac);
   ASSERT_EQ(drac.size(), 2U);
   EXPECT_NEAR(drac.front().second.min(), 50.0 / (contact_arc * chord), 0.002);
@@ -801,10 +1052,10 @@ TEST_F(ObstacleMetrics, CurvedPlanUsesTravelDistanceAndChangingSpeedForCrossTraf
   evaluate();
 
   // Cross traffic occupies s = [39.5, 45.5] m from 4.2 to 4.8 s. With planned
-  // acceleration -0.5 m/s², the first overlapping sample is s = 40 m.
+  // acceleration -0.5 m/s², solve 10t - 0.25t² = 39.5 m for first contact.
   const auto ttc = calculator.getMetric(Metric::obstacle_ttc);
   ASSERT_EQ(ttc.size(), 2U);
-  EXPECT_NEAR(ttc.front().second.min(), 2.0 * (10.0 - std::sqrt(60.0)), 0.001);
+  EXPECT_NEAR(ttc.front().second.min(), 2.0 * (10.0 - std::sqrt(60.5)), 0.001);
   // Braking from now must delay arrival at s = 39.5 m until the crossing clears.
   const auto drac = calculator.getMetric(Metric::obstacle_drac);
   ASSERT_EQ(drac.size(), 2U);

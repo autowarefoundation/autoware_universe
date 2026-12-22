@@ -80,6 +80,7 @@
 
       min_time_interval_s: 0.05 # [s] minimum time interval between two successive points to use for ego trajectory resampling to save calculation.
       min_spatial_interval_m: 0.1 # [m] minimum spatial interval between two successive points to use for ego trajectory resampling to save calculation.
+      max_relative_displacement_m: 0.1 # [m] target relative travel between footprint contact checks
 
     stop_decision:
       topic_prefix: /planning/planning_factors/ # topic prefix for planning factors

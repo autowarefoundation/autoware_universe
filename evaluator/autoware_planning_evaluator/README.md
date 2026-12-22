@@ -184,8 +184,14 @@ participant reacts to the other in this prediction.
 - `obstacle.stop_velocity_mps` suppresses future encounter metrics at or below this ego speed
   (default 0.2777 m/s). PET also uses this threshold for object motion.
 - `obstacle.collision_thr_m` expands the ego footprint in the road plane.
-- `obstacle.min_time_interval_s` and `obstacle.min_spatial_interval_m` control sampling.
-  Short encounters between samples can be missed.
+- `obstacle.min_time_interval_s` and `obstacle.min_spatial_interval_m` thin the ego trajectory.
+- `obstacle.max_relative_displacement_m` sets the target travel between contact checks
+  (default 0.1 m). The evaluator splits the timeline at both vehicles' samples. It skips a
+  segment if the projections of both vehicles' swept footprints stay separate on an ego axis,
+  allowing for rotation. It checks potential encounters at a target spacing of 10 ms or less.
+  Higher relative speeds, acceleration or footprint rotation can shorten that step further.
+  Each interval has at most 256 subdivisions.
+  Brief contacts can still fall between checks.
 
 #### Implemented metrics
 
@@ -194,10 +200,12 @@ participant reacts to the other in this prediction.
 - **`obstacle_overlap_count/worst`** counts objects already overlapping the ego footprint in this
   frame, including while stopped. An empty object array gives zero. This count measures geometric
   overlap and cannot establish physical contact. These objects are excluded from future encounters.
-- **`obstacle_ttc`** gives the first positive sample time in seconds when both footprints overlap.
-  It excludes rear impacts if the object was entirely behind ego just before contact and its
-  forward motion exceeded its lateral motion. Side entry by either participant keeps the conflict,
-  including when ego changes lanes in front of a faster vehicle.
+- **`obstacle_ttc`** estimates the first contact time in seconds. When a check finds overlap,
+  bisection refines the transition from the preceding separated poses. The evaluator excludes
+  rear impacts when the object was entirely behind ego and its forward motion exceeded its
+  lateral motion. On a bend, either vehicle's forward axis can establish separation for
+  similarly oriented vehicles. Side entry by either participant keeps the conflict, including
+  when ego changes lanes in front of a faster vehicle.
 - **`obstacle_pet`** estimates the minimum positive gap in seconds between the vehicles occupying
   the **same location** on their predicted paths. A crossing can have a positive gap even when both
   vehicles are inside different parts of the intersection at the same time. A predicted collision
@@ -226,12 +234,10 @@ participant reacts to the other in this prediction.
   - This interpolation is exact for constant-velocity translation of convex footprints within
     a segment. Rotation and acceleration between samples are approximations. A crossing with no
     sampled spatial overlap can be missed. Both times must lie within the shared horizon.
-  - Before publishing a positive gap, check for simultaneous contact on the combined timeline
-    with a target step of 10 ms, limited to 64 subdivisions between adjacent samples.
-    This extra check suppresses PET only. TTC and DRAC retain their own sampling rules.
 
 - **`obstacle_drac`** estimates the positive braking magnitude in m/s² that ego would need
-  starting now for a predicted collision target. The largest finite per-object value is `/worst`.
+  starting now for a predicted collision target. The largest per-object value is `/worst`,
+  including positive infinity.
 
 #### Braking model
 
@@ -243,9 +249,9 @@ vary throughout its prediction. A plan that accelerates into a
 collision can therefore have a TTC even when maintaining the current speed requires no braking.
 
 All targets use the same finite horizon. For a collision target, the braking check includes
-the ego sample times, original prediction knots and final time. It subdivides each ego time
-interval with a target spacing of 20 ms, capped at 64 subdivisions per interval. This denser
-check only runs after a predicted collision has been identified.
+the ego sample times, original prediction knots, first detected overlapping pose and final time.
+It subdivides each resulting interval with a target spacing of 20 ms, capped at 64 subdivisions
+per interval. This check only runs after a predicted collision has been identified.
 
 At each time `t`, the evaluator finds contiguous stretches of the ego path where the two
 footprints would intersect. A bus spanning both legs of a U-turn can occupy two separate
@@ -263,9 +269,21 @@ For a constant-speed leader on a straight path, the result approaches the
 For a 10 m gap and a 2 m/s closing speed, a 6 s horizon gives 0.111 m/s² and a horizon
 of at least 10 s gives 0.200 m/s². Predictions are never extended to reach this limit.
 
-These values are critical thresholds without reaction delay or a vehicle braking limit. If
-coasting suffices or braking alone cannot prevent contact, the node omits the object's DRAC
-and retains TTC. A missing DRAC does not establish safety. Aggregating individual requirements
+These thresholds assume no reaction delay or vehicle braking limit. For a predicted collision
+the node retains TTC and distinguishes three outcomes.
+
+| Braking outcome within the prediction horizon | DRAC |
+| --- | --- |
+| Maintaining the current speed avoids contact | Omitted |
+| A finite constant deceleration avoids contact | Required magnitude, even above the vehicle's braking capability |
+| No finite constant deceleration avoids contact along this path | Positive infinity (`inf`) |
+
+The ROS metric value for positive infinity is the string `inf`. The JSON summary stores finite
+statistics as numbers. If any frame has infinite DRAC, the maximum and mean are the string
+`"inf"`. The minimum stays numeric if any finite frame exists, otherwise it is also `"inf"`.
+The count includes both finite and infinite results.
+
+A missing DRAC does not establish safety. Aggregating individual requirements
 does not establish that a single braking maneuver avoids all objects. The model uses planar
 footprints. Sparse samples can miss a brief contact or a gap between occupied stretches.
 Use caution on grade-separated roads and with truncated predictions.

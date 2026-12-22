@@ -105,7 +105,6 @@ struct EgoTrajectoryPoint
 struct ObstacleTrajectoryPoint
 {
   bool is_overlapping_with_ego_trajectory = false;
-  bool is_collision_with_ego_trajectory = false;
   size_t first_overlapping_ego_trajectory_index = std::numeric_limits<size_t>::max();
   size_t last_overlapping_ego_trajectory_index = 0;
 
@@ -139,6 +138,7 @@ struct ObstacleTrajectoryPoint
  * stop points in the ego trajectory.
  * @param [in] min_time_interval_s the minimum time interval to resample the ego trajectory
  * @param [in] min_spatial_interval_m the minimum spatial interval to resample the ego trajectory
+ * @param [in] max_relative_displacement_m target relative travel between contact checks
  */
 class ObstacleMetricsCalculator
 {
@@ -156,6 +156,7 @@ public:
     // for trajectory resampling
     double min_time_interval_s = 0.05;
     double min_spatial_interval_m = 0.1;
+    double max_relative_displacement_m = 0.1;
   } parameters;
 
   ObstacleMetricsCalculator()

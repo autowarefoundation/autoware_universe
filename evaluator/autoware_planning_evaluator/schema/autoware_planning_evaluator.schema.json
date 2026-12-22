@@ -148,6 +148,12 @@
               "type": "number",
               "default": 0.05
             },
+            "max_relative_displacement_m": {
+              "description": "[m] target relative travel between footprint contact checks",
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "default": 0.1
+            },
             "min_spatial_interval_m": {
               "description": "[m] minimum spatial interval between two successive points for ego trajectory resampling to speed up calculation",
               "type": "number",
