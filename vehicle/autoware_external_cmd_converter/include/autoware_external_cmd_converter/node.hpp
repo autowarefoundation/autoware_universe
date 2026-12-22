@@ -29,7 +29,6 @@
 #include <autoware_control_msgs/msg/control.hpp>
 #include <autoware_vehicle_msgs/msg/gear_command.hpp>
 #include <nav_msgs/msg/odometry.hpp>
-#include <tier4_control_msgs/msg/gate_mode.hpp>
 
 #include <memory>
 #include <string>
@@ -47,7 +46,6 @@ using autoware_adapi_v1_msgs::msg::SteeringCommand;
 using autoware_control_msgs::msg::Control;
 using autoware_vehicle_msgs::msg::GearCommand;
 using nav_msgs::msg::Odometry;
-using tier4_control_msgs::msg::GateMode;
 
 class ExternalCmdConverterNode : public autoware::agnocast_wrapper::Node
 {
@@ -97,7 +95,6 @@ private:
   autoware::agnocast_wrapper::diagnostic_updater::Updater updater_{this};
 
   void check_topic_status(diagnostic_updater::DiagnosticStatusWrapper & stat);
-  void check_emergency_stop(diagnostic_updater::DiagnosticStatusWrapper & stat);
   bool check_emergency_stop_topic_timeout();
   bool check_remote_topic_rate();
 

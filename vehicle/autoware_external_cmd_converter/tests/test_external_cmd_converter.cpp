@@ -34,7 +34,6 @@ using autoware_adapi_v1_msgs::msg::PedalsCommand;
 using autoware_control_msgs::msg::Control;
 using autoware_vehicle_msgs::msg::GearCommand;
 using nav_msgs::msg::Odometry;
-using tier4_control_msgs::msg::GateMode;
 
 class TestExternalCmdConverter : public ::testing::Test
 {
