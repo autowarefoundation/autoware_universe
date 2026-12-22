@@ -64,9 +64,7 @@ public:
   /**
    * @brief Test the external command converter's check_remote_topic_rate method under
    * different circumstances:
-   * @param received_data wether to simulate if the emergency heartbeat and gate mode messages have
-   * been received or not
-   * @param is_external set the gate mode to Auto or External
+   * @param received_data wether to simulate if the control command has been received or not
    * @param time_has_passed wether to sleep for a certain time to make sure the timeout period of
    * the function has expired or not.
    */
@@ -89,8 +87,8 @@ public:
   /**
    * @brief Test the external command converter's check_emergency_stop_topic_timeout method under
    * different circumstances:
-   * @param received_data wether to simulate if the emergency heartbeat and gate mode messages have
-   * been received or not
+   * @param received_data wether to simulate if the emergency heartbeat message has been received
+   * or not
    * @param time_has_passed wether to sleep for a certain time to make sure the timeout period of
    * the function has expired or not.
    */
