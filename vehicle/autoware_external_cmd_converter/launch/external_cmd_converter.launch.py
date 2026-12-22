@@ -78,31 +78,16 @@ def generate_launch_description():
             description="emergency stop timeout for external heartbeat",
         ),
         # input
-        DeclareLaunchArgument(
-            "in/pedals_cmd",
-            default_value="/external/selected/pedals_cmd",
-        ),
-        DeclareLaunchArgument(
-            "in/steering_cmd",
-            default_value="/external/selected/steering_cmd",
-        ),
-        DeclareLaunchArgument(
-            "in/gear_cmd",
-            default_value="/external/selected/gear_cmd",
-        ),
-        DeclareLaunchArgument(
-            "in/heartbeat",
-            default_value="/external/selected/heartbeat",
-        ),
+        DeclareLaunchArgument("in/pedals_cmd"),
+        DeclareLaunchArgument("in/steering_cmd"),
+        DeclareLaunchArgument("in/gear_cmd"),
+        DeclareLaunchArgument("in/heartbeat"),
         DeclareLaunchArgument(
             "in/odometry",
             default_value="/localization/kinematic_state",
         ),
         # output
-        DeclareLaunchArgument(
-            "out/control_cmd",
-            default_value="/external/selected/control_cmd",
-        ),
+        DeclareLaunchArgument("out/control_cmd"),
     ]
 
     agnocast_env = IncludeLaunchDescription(

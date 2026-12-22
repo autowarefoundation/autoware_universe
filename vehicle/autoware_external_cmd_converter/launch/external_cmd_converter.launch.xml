@@ -2,6 +2,12 @@
 <launch>
   <group>
     <push-ros-namespace namespace="control"/>
-    <include file="$(find-pkg-share autoware_external_cmd_converter)/launch/external_cmd_converter.launch.py"/>
+    <include file="$(find-pkg-share autoware_external_cmd_converter)/launch/external_cmd_converter.launch.py">
+      <arg name="in/pedals_cmd" value="~/pedals_cmd"/>
+      <arg name="in/steering_cmd" value="~/steering_cmd"/>
+      <arg name="in/gear_cmd" value="~/gear_cmd"/>
+      <arg name="in/heartbeat" value="~/heartbeat"/>
+      <arg name="out/control_cmd" value="~/control_cmd"/>
+    </include>
   </group>
 </launch>
