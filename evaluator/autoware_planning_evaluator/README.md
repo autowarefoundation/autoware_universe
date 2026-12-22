@@ -175,7 +175,9 @@ uses the planned speed profile by default, with the configured deceleration limi
 sampled segment of length `ds`, elapsed time is `2 ds / |v_start + v_end|`. The sum of these
 segment lengths gives distance along the path, including through a turn. Set
 `obstacle.use_ego_traj_vel` to `false` for constant ego speed. Predictions use the highest-confidence
-path at its own time step. With no usable timed path the object moves at its initial velocity.
+path at its own time step. The first prediction segment starts at the first predicted pose,
+even when it differs from the measurement used for current overlap and distance. With no
+usable timed path the object moves at its initial velocity.
 Evaluation ends at the first ego stop, trajectory end or end of the timed prediction, whichever
 comes first. When a prediction ends between two ego samples, the final check uses the ego
 position at that exact time, assuming constant acceleration within the segment. Neither
@@ -188,7 +190,8 @@ participant reacts to the other in this prediction.
 - `obstacle.max_relative_displacement_m` sets the target travel between contact checks
   (default 0.1 m). The evaluator splits the timeline at both vehicles' samples. It skips a
   segment if the projections of both vehicles' swept footprints stay separate on an ego axis,
-  allowing for rotation. It checks potential encounters at a target spacing of 10 ms or less.
+  allowing for changes in roll, pitch and yaw. It checks potential encounters at a target
+  spacing of 10 ms or less.
   Higher relative speeds, acceleration or footprint rotation can shorten that step further.
   Each interval has at most 256 subdivisions.
   Brief contacts can still fall between checks.
@@ -206,6 +209,12 @@ participant reacts to the other in this prediction.
   lateral motion. On a bend, either vehicle's forward axis can establish separation for
   similarly oriented vehicles. Side entry by either participant keeps the conflict, including
   when ego changes lanes in front of a faster vehicle.
+  - A rear vehicle can enter the lateral corridor before it reaches the start of the ego path.
+    In that case the evaluator traces continuous sideways motion back from contact, using the
+    local ego heading where the paths overlap. A slow drift away from the centerline after
+    crossing behind ego ends the entry.
+  - Once the vehicle settles into following, a later rear impact is excluded. The lateral
+    speed and width criteria are the same as for PET below.
 - **`obstacle_pet`** estimates the minimum positive gap in seconds between the vehicles occupying
   the **same location** on their predicted paths. A crossing can have a positive gap even when both
   vehicles are inside different parts of the intersection at the same time. A predicted collision
@@ -251,7 +260,10 @@ collision can therefore have a TTC even when maintaining the current speed requi
 All targets use the same finite horizon. For a collision target, the braking check includes
 the ego sample times, original prediction knots, first detected overlapping pose and final time.
 It subdivides each resulting interval with a target spacing of 20 ms, capped at 64 subdivisions
-per interval. This check only runs after a predicted collision has been identified.
+per interval. The braking search also keeps the first overlapping position and the final
+position on the ego path. For sparse waypoints it adds intermediate footprints at a target
+spacing of one vehicle width, with at most 256 subdivisions per segment. These additional
+footprints only affect braking calculations.
 
 At each time `t`, the evaluator finds contiguous stretches of the ego path where the two
 footprints would intersect. A bus spanning both legs of a U-turn can occupy two separate

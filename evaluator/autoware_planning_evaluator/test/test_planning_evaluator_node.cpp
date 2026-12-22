@@ -75,19 +75,18 @@ protected:
     rclcpp::init(0, nullptr);
     executor_ = std::make_unique<rclcpp::executors::SingleThreadedExecutor>();
 
-    rclcpp::NodeOptions options;
     const auto share_dir =
       autoware_utils_system::get_package_share_path("autoware_planning_evaluator").string();
     const auto autoware_test_utils_dir =
       autoware_utils_system::get_package_share_path("autoware_test_utils").string();
-    options.arguments(
+    options_.arguments(
       {"--ros-args", "-p", "output_metrics:=true", "--params-file",
        share_dir + "/config/planning_evaluator.param.yaml", "--params-file",
        autoware_test_utils_dir + "/config/test_common.param.yaml", "--params-file",
        autoware_test_utils_dir + "/config/test_vehicle_info.param.yaml"});
 
     dummy_node = std::make_shared<rclcpp::Node>("planning_evaluator_test_node");
-    eval_node = std::make_shared<EvalNode>(options);
+    eval_node = std::make_shared<EvalNode>(options_);
     // Enable all logging in the node
     auto ret = rcutils_logging_set_logger_level(
       dummy_node->get_logger().get_name(), RCUTILS_LOG_SEVERITY_DEBUG);
@@ -141,6 +140,7 @@ protected:
         const auto it =
           std::find_if(msg->metric_array.begin(), msg->metric_array.end(), is_target_metric);
         if (it != msg->metric_array.end()) {
+          latest_metrics_ = msg;
           metric_value_ = boost::lexical_cast<double>(it->value);
           metric_updated_ = true;
         }
@@ -321,9 +321,11 @@ protected:
   }
 
   // Latest metric value
+  MetricArrayMsg::ConstSharedPtr latest_metrics_;
   bool metric_updated_ = false;
   double metric_value_;
   // Node
+  rclcpp::NodeOptions options_;
   rclcpp::Node::SharedPtr dummy_node;
   EvalNode::SharedPtr eval_node;
   std::unique_ptr<rclcpp::executors::SingleThreadedExecutor> executor_;
@@ -914,6 +916,41 @@ TEST_F(EvalTest, WorstDracIsInfiniteForAnUnavoidableHeadOnConflict)
     std::numeric_limits<double>::infinity());
 }
 
+class PerObjectEvalTest : public EvalTest
+{
+protected:
+  void SetUp() override
+  {
+    options_.append_parameter_override("obstacle.worst_only", false);
+    EvalTest::SetUp();
+  }
+};
+
+TEST_F(PerObjectEvalTest, DracPublishesInfForTheObjectAndWorstInTheSameFrame)
+{
+  constexpr double speed = 10.0;
+  Objects objs;
+  objs.header.frame_id = "map";
+  objs.objects = {
+    planning_diagnostics::test::makeObstacle(1, 24.0, 0.0, M_PI, speed),
+    planning_diagnostics::test::makeObstacle(2, 16.0, 0.0, 0.0, 0.0)};
+  setTargetMetric(planning_diagnostics::Metric::obstacle_drac, "/worst");
+  publishEgoPose(0.0, 0.0, 0.0, speed, 0.0);
+  publishObjects(objs);
+  ASSERT_EQ(
+    publishTrajectoryAndGetMetric(makeStraightTrajectory(speed)),
+    std::numeric_limits<double>::infinity());
+
+  const auto & metrics = latest_metrics_->metric_array;
+  for (const auto * name :
+       {"obstacle_drac/01000000000000000000000000000000", "obstacle_drac/worst"}) {
+    const auto it = std::find_if(
+      metrics.begin(), metrics.end(), [name](const auto & metric) { return metric.name == name; });
+    ASSERT_NE(it, metrics.end()) << name;
+    EXPECT_EQ(it->value, "inf") << name;
+  }
+}
+
 TEST_F(EvalTest, WorstDracDistinguishesLargeFiniteBrakingFromNoSolution)
 {
   constexpr double speed = 10.0;
@@ -952,9 +989,9 @@ TEST(DracOutput, InfiniteFramesSurviveJsonSerializationAndPreserveTheFiniteMinim
   EXPECT_EQ(only_infinite.at("mean"), "inf");
   EXPECT_EQ(only_infinite.at("count"), 2);
 
-  record(40.0);
-  record(std::numeric_limits<double>::infinity());
-  record(1.5);
+  summary.accumulate(metric, 40.0);
+  summary.accumulate(metric, std::numeric_limits<double>::infinity());
+  summary.accumulate(metric, 1.5);
   const auto mixed = read();
   EXPECT_EQ(mixed.at("min"), 1.5);
   EXPECT_EQ(mixed.at("max"), "inf");
@@ -966,11 +1003,8 @@ TEST(DracOutput, FiniteFramesKeepNumericStatistics)
 {
   constexpr auto metric = planning_diagnostics::OutputMetric::obstacle_drac;
   planning_diagnostics::MetricsAccumulator summary;
-  for (const double value : {1.5, 40.0}) {
-    autoware_utils::Accumulator<double> worst;
-    worst.add(value);
-    summary.accumulate(metric, worst);
-  }
+  summary.accumulate(metric, 1.5);
+  summary.accumulate(metric, 40.0);
   const auto result = nlohmann::json::parse(summary.getOutputJson(metric).dump());
   EXPECT_EQ(result.at("min"), 1.5);
   EXPECT_EQ(result.at("max"), 40.0);

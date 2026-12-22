@@ -93,42 +93,12 @@ Projection project(const Polygon2d & polygon, double nx, double ny)
   return {lo, hi};
 }
 
-// Small rings are cheaper to scan. For larger closed rings, require strictly
-// clockwise turns and a single sweep of edge directions. This excludes stars.
-bool has_convex_order(const Polygon2d & polygon)
-{
-  const auto & ring = polygon.outer();
-  constexpr size_t direct_scan_vertices = 16;
-  if (
-    ring.size() <= direct_scan_vertices + 1 || ring.front().x() != ring.back().x() ||
-    ring.front().y() != ring.back().y()) {
-    return false;
-  }
-  size_t wraps = 0;
-  const auto * prev = &ring[ring.size() - 2];
-  for (size_t i = 0; i + 1 < ring.size(); ++i) {
-    const auto & a = ring[i];
-    const auto & b = ring[i + 1];
-    const double cross =
-      (a.x() - prev->x()) * (b.y() - a.y()) - (a.y() - prev->y()) * (b.x() - a.x());
-    if (!(cross < 0.0)) {
-      return false;
-    }
-    // Each full turn crosses from an upward to a non-upward edge once.
-    if (prev->y() < a.y() && b.y() <= a.y()) {
-      ++wraps;
-    }
-    prev = &a;
-  }
-  return wraps == 1;
-}
-
 // On a strictly convex ring a local projection extreme is global. Start
 // each search at the previous supporting vertex as the axis rotates.
 struct Support
 {
   const Polygon2d & polygon;
-  bool convex = has_convex_order(polygon);
+  bool convex = metrics::utils::is_large_convex_ring(polygon);
   size_t lo = 0;
   size_t hi = 0;
 
@@ -180,9 +150,20 @@ bool laterally_separated(const Polygon2d & a, const Polygon2d & b, double yaw)
   return ego.max < object.min || object.max < ego.min;
 }
 
-bool lateral_entry(
+bool ego_enters_from_side(
+  const std::vector<EgoTrajectoryPoint> & ego, ObstacleTrajectoryPoint & object,
+  const Shape & shape)
+{
+  const size_t first = object.first_overlapping_ego_trajectory_index;
+  object.setPolygon(shape);
+  return first > 0 &&
+         laterally_separated(
+           *object.polygon, *ego[first - 1].polygon, tf2::getYaw(object.pose.orientation));
+}
+
+bool object_enters_from_side(
   const std::vector<EgoTrajectoryPoint> & ego, std::vector<ObstacleTrajectoryPoint> & object,
-  size_t begin, size_t ego_entry_row, const Shape & shape)
+  size_t begin, const Shape & shape)
 {
   if (begin > 0) {
     const auto & host = ego[object[begin].first_overlapping_ego_trajectory_index];
@@ -204,12 +185,7 @@ bool lateral_entry(
       }
     }
   }
-  // Ego can also be the one changing lanes.
-  auto & host = object[ego_entry_row];
-  const size_t first = host.first_overlapping_ego_trajectory_index;
-  host.setPolygon(shape);
-  return first > 0 && laterally_separated(
-                        *host.polygon, *ego[first - 1].polygon, tf2::getYaw(host.pose.orientation));
+  return false;
 }
 
 // A point in this plane is a pair of independent times, one on each
@@ -328,6 +304,74 @@ bool is_following(
   return overlap >= aligned_fraction * std::min(a.max - a.min, b.max - b.min);
 }
 
+// A rear cut-in can start before the car reaches the first ego footprint.
+// Trace the lateral movement back from contact, stopping at a reversal or
+// an established following pose. Compare headings at the same path location
+// so that a bend alone does not look like a lane change.
+bool still_cutting_in(
+  const std::vector<EgoTrajectoryPoint> & ego, std::vector<ObstacleTrajectoryPoint> & object,
+  size_t begin, size_t contact, const Shape & shape, double stop_velocity_mps)
+{
+  if (begin == 0) {
+    return false;
+  }
+  const bool observed_entry = object_enters_from_side(ego, object, begin, shape);
+  const auto & entry = ego[object[begin].first_overlapping_ego_trajectory_index];
+  double direction = 0.0;
+  for (size_t k = contact; k > 0; --k) {
+    auto & from = object[k - 1];
+    auto & to = object[k];
+    const auto * host = &entry;
+    if (k >= begin) {
+      const auto distance = [&](const auto & p) {
+        return autoware_utils::calc_squared_distance2d(p.pose, to.pose);
+      };
+      host = &*std::min_element(
+        ego.begin() + to.first_overlapping_ego_trajectory_index,
+        ego.begin() + to.last_overlapping_ego_trajectory_index + 1,
+        [&](const auto & a, const auto & b) { return distance(a) < distance(b); });
+      to.setPolygon(shape);
+      if (is_following(*host, from, to, stop_velocity_mps)) {
+        return false;
+      }
+    }
+    // Once the entry itself is observed, minor changes in lateral motion
+    // do not cancel it. Check only whether the car settled into following.
+    if (observed_entry) {
+      if (k == begin) {
+        return true;
+      }
+      continue;
+    }
+    const double yaw = tf2::getYaw(host->pose.orientation);
+    const auto offset = [&](const Pose & pose) {
+      return std::cos(yaw) * (pose.position.y - host->pose.position.y) -
+             std::sin(yaw) * (pose.position.x - host->pose.position.x);
+    };
+    const double dy = offset(to.pose) - offset(from.pose);
+    if (k == contact) {
+      // A slow drift away from the centerline after crossing behind ego
+      // is no longer an entry. A fast crossing may still be in progress.
+      if (
+        dy * offset(to.pose) >= 0.0 &&
+        std::abs(dy) <= stop_velocity_mps * (to.time_from_start_s - from.time_from_start_s)) {
+        return false;
+      }
+      direction = std::copysign(1.0, dy);
+    }
+    if (direction * dy <= 0.0) {
+      return false;
+    }
+    if (k <= begin) {
+      from.setPolygon(shape);
+      if (laterally_separated(*entry.polygon, *from.polygon, tf2::getYaw(entry.pose.orientation))) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 // Keep each change of object motion, even inside an ego segment.
 void add_prediction_knots(
   std::vector<ObstacleTrajectoryPoint> & samples,
@@ -393,7 +437,8 @@ double calculate_pet(
       leaves_side = laterally_separated(
         *host.polygon, *object[i + 1].polygon, tf2::getYaw(host.pose.orientation));
     }
-    const bool enters_side = lateral_entry(ego, object, begin, entry_row, shape);
+    const bool enters_side = object_enters_from_side(ego, object, begin, shape) ||
+                             ego_enters_from_side(ego, object[entry_row], shape);
 
     // Once a rear merge has finished, a small drift must not restart it.
     // A subsequent exit starts only after the last aligned following pose.
@@ -511,21 +556,33 @@ struct Contact
   double ttc;
 };
 
-// Rotation moves a vertex by at most radius times the change in heading.
+struct FootprintRadii
+{
+  double ego;
+  double object;
+
+  double sum() const { return ego + object; }
+};
+
+// Roll and pitch also move the projected corners. Use the shortest rotation
+// between the two poses, matching the spherical interpolation of the path.
 double rotation_travel(const Pose & p, const Pose & q, double radius)
 {
-  const double angle = tf2::getYaw(q.orientation) - tf2::getYaw(p.orientation);
-  return radius * std::abs(std::remainder(angle, 2 * M_PI));
+  const auto & a = p.orientation;
+  const auto & b = q.orientation;
+  const Eigen::Quaterniond from(a.w, a.x, a.y, a.z);
+  const Eigen::Quaterniond to(b.w, b.x, b.y, b.z);
+  return radius * from.angularDistance(to);
 }
 
 // Each center stays on its segment, even under acceleration. Project both
 // swept intervals on the ego axes before constructing intermediate footprints.
 bool separated_during_segment(
   const EgoTrajectoryPoint & u, const EgoTrajectoryPoint & v, const ObstacleTrajectoryPoint & a,
-  const ObstacleTrajectoryPoint & b, double ego_radius, double object_radius)
+  const ObstacleTrajectoryPoint & b, FootprintRadii radii)
 {
   const double turn =
-    rotation_travel(u.pose, v.pose, ego_radius) + rotation_travel(a.pose, b.pose, object_radius);
+    rotation_travel(u.pose, v.pose, radii.ego) + rotation_travel(a.pose, b.pose, radii.object);
   const auto separate = [&](double nx, double ny) {
     const auto sweep = [&](const auto & from, const auto & to) {
       const auto bounds = project(*from.polygon, nx, ny);
@@ -546,14 +603,14 @@ bool separated_during_segment(
 
 size_t contact_subdivisions(
   const EgoTrajectoryPoint & a, const EgoTrajectoryPoint & b, const Pose & start, const Pose & end,
-  double ego_radius, double object_radius, double max_step)
+  FootprintRadii radii, double max_step)
 {
   const double dx = (b.pose.position.x - a.pose.position.x) - (end.position.x - start.position.x);
   const double dy = (b.pose.position.y - a.pose.position.y) - (end.position.y - start.position.y);
   const double dt = b.time_from_start_s - a.time_from_start_s;
   const double travel = std::hypot(dx, dy) + 0.5 * std::abs(b.velocity_mps - a.velocity_mps) * dt +
-                        rotation_travel(a.pose, b.pose, ego_radius) +
-                        rotation_travel(start, end, object_radius);
+                        rotation_travel(a.pose, b.pose, radii.ego) +
+                        rotation_travel(start, end, radii.object);
   // Even a small change in relative speed can close and reopen a narrow gap.
   // Retain the 10 ms time check and bound work on very long intervals.
   constexpr double time_step_s = 0.01;
@@ -565,10 +622,10 @@ size_t contact_subdivisions(
 template <typename Predict>
 std::optional<Contact> first_contact(
   const std::vector<EgoTrajectoryPoint> & ego, std::vector<ObstacleTrajectoryPoint> & object,
-  const Shape & shape, const VehicleInfo & vehicle, double margin, double ego_radius,
-  double object_radius, double max_step, Predict predict)
+  const Shape & shape, const VehicleInfo & vehicle, double margin, FootprintRadii radii,
+  double max_step, Predict predict)
 {
-  const double radius = ego_radius + object_radius;
+  const double radius = radii.sum();
   size_t j = 1;
   for (size_t i = 1; i < object.size(); ++i) {
     auto & a = object[i - 1];
@@ -592,12 +649,11 @@ std::optional<Contact> first_contact(
     }
 
     a.setPolygon(shape);
-    if (i > 1 && separated_during_segment(u, v, a, b, ego_radius, object_radius)) {
+    if (separated_during_segment(u, v, a, b, radii)) {
       continue;
     }
     const size_t n = contact_subdivisions(
-      interpolate_ego(u, v, start), interpolate_ego(u, v, end), a.pose, b.pose, ego_radius,
-      object_radius, max_step);
+      interpolate_ego(u, v, start), interpolate_ego(u, v, end), a.pose, b.pose, radii, max_step);
     const auto intersects = [&](double t) {
       auto host = interpolate_ego(u, v, t);
       const auto pose = predict(t);
@@ -622,12 +678,45 @@ std::optional<Contact> first_contact(
   return std::nullopt;
 }
 
+// A moving obstacle can leave the first contact position and still occupy the
+// road between two distant waypoints. Keep adjacent braking footprints within
+// one vehicle width, without changing the timing of the planned encounter.
+std::vector<EgoTrajectoryPoint> refine_braking_path(
+  const std::vector<EgoTrajectoryPoint> & path, const VehicleInfo & vehicle, double margin)
+{
+  std::vector<EgoTrajectoryPoint> refined;
+  for (size_t i = 1; i < path.size() && std::isfinite(path[i].time_from_start_s); ++i) {
+    const auto & a = path[i - 1];
+    const auto & b = path[i];
+    const double dt = b.time_from_start_s - a.time_from_start_s;
+    const double travel = dt * std::max(std::abs(a.velocity_mps), std::abs(b.velocity_mps));
+    if (travel > vehicle.vehicle_width_m) {
+      if (refined.empty()) {
+        refined.insert(refined.end(), path.begin(), path.begin() + i);
+      }
+      const auto count =
+        static_cast<size_t>(std::min(256.0, std::ceil(travel / vehicle.vehicle_width_m)));
+      for (size_t k = 1; k < count; ++k) {
+        auto p = interpolate_ego(a, b, a.time_from_start_s + dt * k / count);
+        p.setPolygon(vehicle, margin);
+        refined.push_back(std::move(p));
+      }
+    }
+    if (!refined.empty()) {
+      refined.push_back(b);
+    }
+  }
+  return refined;
+}
+
 template <typename Predict>
 double calculate_drac(
-  const std::vector<EgoTrajectoryPoint> & ego,
+  const std::vector<EgoTrajectoryPoint> & path,
   const std::vector<ObstacleTrajectoryPoint> & obstacle, const Shape & shape,
   const VehicleInfo & vehicle, double margin, double contact_radius, Predict predict)
 {
+  const auto refined = refine_braking_path(path, vehicle, margin);
+  const auto & ego = refined.empty() ? path : refined;
   const double v = std::abs(ego.front().velocity_mps);
   const auto boundary = [&](size_t outside, size_t inside, const Polygon2d & polygon) {
     const double fraction =
@@ -909,9 +998,14 @@ void ObstacleMetricsCalculator::ProcessObstaclesTrajectory()
 
   const auto & first_ego_point = ego_trajectory_points_.front();
 
-  const auto [ego_margin_min, ego_margin_max] =
-    metrics::utils::calculate_point_to_polygon_boundary_distances(
-      first_ego_point.pose, first_ego_point.polygon.value());
+  const auto ego_margin_min = metrics::utils::calculate_point_to_polygon_boundary_distances(
+                                first_ego_point.pose, first_ego_point.polygon.value())
+                                .first;
+  // An initially tilted footprint may expand as the vehicle levels out.
+  double ego_radius = 0.0;
+  for (const auto & p : vehicle_info_->createFootprint(parameters.collision_thr_m)) {
+    ego_radius = std::max(ego_radius, std::hypot(p.x(), p.y()));
+  }
 
   // Every interpolated position is inside the bounds of the path's sample
   // positions. Include both footprint radii when rejecting distant paths.
@@ -936,6 +1030,12 @@ void ObstacleMetricsCalculator::ProcessObstaclesTrajectory()
     const auto [obstacle_margin_min, obstacle_margin_max] =
       metrics::utils::calculate_point_to_polygon_boundary_distances(
         obstacle_pose, obstacle_polygon);
+    const auto & dimensions = object.shape.dimensions;
+    const FootprintRadii radii{
+      ego_radius, object.shape.type == Shape::BOUNDING_BOX
+                    ? 0.5 * std::hypot(dimensions.x, dimensions.y)
+                    : obstacle_margin_max};
+    const double contact_radius = radii.sum();
 
     // Honor prediction timestamps. With no timed path use the object-frame twist.
     const auto & paths = object.kinematics.predicted_paths;
@@ -948,8 +1048,13 @@ void ObstacleMetricsCalculator::ProcessObstaclesTrajectory()
     const double speed = std::hypot(obstacle_twist.x, obstacle_twist.y);
     const double yaw =
       tf2::getYaw(obstacle_pose.orientation) + std::atan2(obstacle_twist.y, obstacle_twist.x);
-    obstacle_trajectory_points_.emplace_back(obstacle_pose, 0.0);
-    obstacle_trajectory_points_.front().polygon = obstacle_polygon;
+    // Future checks must start at the same pose as the prediction interpolator.
+    // Current overlap and distance still use the measurement.
+    const auto & start_pose = timed ? path->path.front() : obstacle_pose;
+    obstacle_trajectory_points_.emplace_back(start_pose, 0.0);
+    if (start_pose == obstacle_pose) {
+      obstacle_trajectory_points_.front().polygon = obstacle_polygon;
+    }
 
     const auto predict = [&](double t) {
       if (!timed) {
@@ -965,19 +1070,18 @@ void ObstacleMetricsCalculator::ProcessObstaclesTrajectory()
     };
 
     const auto can_reach = [&]() {
-      const double radius = ego_margin_max + obstacle_margin_max;
       if (timed) {
         const Point2d initial{obstacle_pose.position.x, obstacle_pose.position.y};
         Box bounds(initial, initial);
         for (const auto & pose : path->path) {
           bg::expand(bounds, Point2d{pose.position.x, pose.position.y});
         }
-        return bg::distance(ego_bounds, bounds) <= radius;
+        return bg::distance(ego_bounds, bounds) <= contact_radius;
       }
       const double reach =
         speed > 0.0 ? speed * ego_trajectory_points_.back().time_from_start_s : 0.0;
       return calc_distance2d(first_ego_point.pose, obstacle_pose) <=
-             reach + ego_max_reachable_distance_ + radius;
+             reach + ego_max_reachable_distance_ + contact_radius;
     };
     if (std::abs(first_ego_point.velocity_mps) > parameters.stop_velocity_mps && can_reach()) {
       for (size_t i = 1; i < ego_trajectory_points_.size(); ++i) {
@@ -998,10 +1102,8 @@ void ObstacleMetricsCalculator::ProcessObstaclesTrajectory()
 
     if (metrics_need_[Metric::obstacle_distance]) {
       double obstacle_distance = std::numeric_limits<double>::max();
-      const auto & first_obstacle_point = obstacle_trajectory_points_.front();
-
-      for (auto & ego_trajectory_point : ego_trajectory_points_) {
-        const double dist = calc_distance2d(ego_trajectory_point.pose, first_obstacle_point.pose);
+      for (const auto & ego_trajectory_point : ego_trajectory_points_) {
+        const double dist = calc_distance2d(ego_trajectory_point.pose, obstacle_pose);
         obstacle_distance = std::min(obstacle_distance, dist);
       }
 
@@ -1012,7 +1114,6 @@ void ObstacleMetricsCalculator::ProcessObstaclesTrajectory()
         object_uuid, obstacle_distance_metric);
     }
 
-    const double contact_radius = ego_margin_max + obstacle_margin_max;
     if (
       calc_distance2d(first_ego_point.pose, obstacle_pose) <= contact_radius &&
       metrics::utils::polygon_intersects(*first_ego_point.polygon, obstacle_polygon)) {
@@ -1028,27 +1129,36 @@ void ObstacleMetricsCalculator::ProcessObstaclesTrajectory()
     }
     const auto contact = first_contact(
       ego_trajectory_points_, samples, object.shape, *vehicle_info_, parameters.collision_thr_m,
-      ego_margin_max, obstacle_margin_max, parameters.max_relative_displacement_m, predict);
+      radii, parameters.max_relative_displacement_m, predict);
 
-    // Keep a sampled overlap as well as the refined TTC. The braking search
-    // needs a point inside the occupied part of the path to bracket its edges.
+    // The first overlap and the end of the prediction can both constrain
+    // braking, even when they lie between the same two ego waypoints.
     std::vector<EgoTrajectoryPoint> extended;
-    const double t = contact ? contact->overlapping_time : samples.back().time_from_start_s;
-    const auto at = std::lower_bound(
-      ego_trajectory_points_.begin(), ego_trajectory_points_.end(), t,
-      [](const auto & p, double time) { return p.time_from_start_s < time; });
-    if (at->time_from_start_s > t) {
-      auto station = interpolate_ego(*std::prev(at), *at, t);
-      if (
-        contact || calc_distance2d(station.pose, samples.back().pose) <=
-                     ego_margin_max + obstacle_margin_max) {
-        extended = ego_trajectory_points_;
-        station.setPolygon(*vehicle_info_, parameters.collision_thr_m);
-        extended.insert(
-          extended.begin() + (at - ego_trajectory_points_.begin()), std::move(station));
+    const auto add_station = [&](double t) {
+      const auto at = std::lower_bound(
+        ego_trajectory_points_.begin(), ego_trajectory_points_.end(), t,
+        [](const auto & p, double time) { return p.time_from_start_s < time; });
+      if (at == ego_trajectory_points_.end() || at->time_from_start_s <= t) {
+        return;
       }
+      auto station = interpolate_ego(*std::prev(at), *at, t);
+      if (!contact && calc_distance2d(station.pose, samples.back().pose) > contact_radius) {
+        return;
+      }
+      if (extended.empty()) {
+        extended = ego_trajectory_points_;
+      }
+      station.setPolygon(*vehicle_info_, parameters.collision_thr_m);
+      extended.insert(extended.begin() + (at - ego_trajectory_points_.begin()), std::move(station));
+    };
+    // Insert in reverse order to keep the original indices valid.
+    const double horizon = samples.back().time_from_start_s;
+    add_station(horizon);
+    if (contact && contact->overlapping_time < horizon) {
+      add_station(contact->overlapping_time);
     }
     const auto & ego = extended.empty() ? ego_trajectory_points_ : extended;
+    const double inner_radius = ego_margin_min + obstacle_margin_min;
     const auto find_overlaps = [&](ObstacleTrajectoryPoint & obstacle_trajectory_point) {
       for (size_t j = 0; j < ego.size(); ++j) {
         const auto & ego_trajectory_point = ego[j];
@@ -1062,7 +1172,6 @@ void ObstacleMetricsCalculator::ProcessObstaclesTrajectory()
         if (dist_sq > contact_radius * contact_radius) {
           continue;
         }
-        const double inner_radius = ego_margin_min + obstacle_margin_min;
         bool is_overlapping = dist_sq <= inner_radius * inner_radius;
         if (!is_overlapping) {
           obstacle_trajectory_point.setPolygon(object.shape);
@@ -1096,6 +1205,7 @@ void ObstacleMetricsCalculator::ProcessObstaclesTrajectory()
     }
 
     const size_t i = contact->object_end;
+    const double t = contact->overlapping_time;
     if (t < samples[i].time_from_start_s) {
       samples.emplace(samples.begin() + i, predict(t), t);
     }
@@ -1117,9 +1227,12 @@ void ObstacleMetricsCalculator::ProcessObstaclesTrajectory()
         }
         --begin;
       }
+      if (!samples[begin].is_overlapping_with_ego_trajectory) {
+        continue;
+      }
       if (
-        !samples[begin].is_overlapping_with_ego_trajectory ||
-        !lateral_entry(ego, samples, begin, begin, object.shape)) {
+        !ego_enters_from_side(ego, samples[begin], object.shape) &&
+        !still_cutting_in(ego, samples, begin, i, object.shape, parameters.stop_velocity_mps)) {
         continue;
       }
     }
@@ -1130,8 +1243,8 @@ void ObstacleMetricsCalculator::ProcessObstaclesTrajectory()
     }
     if (metrics_need_[Metric::obstacle_drac]) {
       const double drac = calculate_drac(
-        ego, samples, object.shape, *vehicle_info_, parameters.collision_thr_m,
-        ego_margin_max + obstacle_margin_max, predict);
+        ego, samples, object.shape, *vehicle_info_, parameters.collision_thr_m, contact_radius,
+        predict);
       // Keep +inf when no finite braking magnitude avoids the encounter.
       // Coasting requires no positive DRAC and stays out of the aggregate.
       if (drac > 0.0) {
