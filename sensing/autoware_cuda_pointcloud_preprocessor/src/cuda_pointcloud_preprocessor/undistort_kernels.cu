@@ -82,7 +82,7 @@ std::int64_t relativeStamp(const MessageT & message, std::uint64_t pointcloud_st
 template <typename IntegratorT>
 std::uint32_t setupMotionBins(
   const std::deque<geometry_msgs::msg::TwistWithCovarianceStamped> & twist_queue,
-  const std::deque<geometry_msgs::msg::Vector3Stamped> & angular_velocity_queue,
+  const std::deque<geometry_msgs::msg::Vector3Stamped> & angular_velocity_queue, bool use_imu,
   std::uint64_t pointcloud_stamp_nsec, std::vector<typename IntegratorT::Bin> & host_motion_bins,
   thrust::device_vector<typename IntegratorT::Bin> & device_motion_bins, cudaStream_t & stream)
 {
@@ -98,15 +98,17 @@ std::uint32_t setupMotionBins(
   }
 
   std::vector<motion_table::AngularVelocitySample> angular_velocities;
-  for (auto it = firstRelevantSample(angular_velocity_queue, pointcloud_stamp_nsec);
-       it != angular_velocity_queue.end(); ++it) {
-    angular_velocities.push_back(
-      {relativeStamp(*it, pointcloud_stamp_nsec),
-       Eigen::Vector3d(it->vector.x, it->vector.y, it->vector.z).cast<float>()});
+  if (use_imu) {
+    for (auto it = firstRelevantSample(angular_velocity_queue, pointcloud_stamp_nsec);
+         it != angular_velocity_queue.end(); ++it) {
+      angular_velocities.push_back(
+        {relativeStamp(*it, pointcloud_stamp_nsec),
+         Eigen::Vector3d(it->vector.x, it->vector.y, it->vector.z).cast<float>()});
+    }
   }
 
-  motion_table::build<IntegratorT>(
-    twists, angular_velocities, !angular_velocities.empty(), host_motion_bins);
+  // Without angular velocities, `use_imu` makes every point count towards the timestamp mismatch
+  motion_table::build<IntegratorT>(twists, angular_velocities, use_imu, host_motion_bins);
 
   assert(host_motion_bins.size() <= device_motion_bins.size());
   CHECK_CUDA_ERROR(cudaMemcpyAsync(
@@ -139,23 +141,23 @@ void undistort3DLaunch(
 
 std::uint32_t setupMotionBins2D(
   const std::deque<geometry_msgs::msg::TwistWithCovarianceStamped> & twist_queue,
-  const std::deque<geometry_msgs::msg::Vector3Stamped> & angular_velocity_queue,
+  const std::deque<geometry_msgs::msg::Vector3Stamped> & angular_velocity_queue, bool use_imu,
   std::uint64_t pointcloud_stamp_nsec, std::vector<MotionBin2D> & host_motion_bins,
   thrust::device_vector<MotionBin2D> & device_motion_bins, cudaStream_t & stream)
 {
   return setupMotionBins<motion_table::Integrator2D>(
-    twist_queue, angular_velocity_queue, pointcloud_stamp_nsec, host_motion_bins,
+    twist_queue, angular_velocity_queue, use_imu, pointcloud_stamp_nsec, host_motion_bins,
     device_motion_bins, stream);
 }
 
 std::uint32_t setupMotionBins3D(
   const std::deque<geometry_msgs::msg::TwistWithCovarianceStamped> & twist_queue,
-  const std::deque<geometry_msgs::msg::Vector3Stamped> & angular_velocity_queue,
+  const std::deque<geometry_msgs::msg::Vector3Stamped> & angular_velocity_queue, bool use_imu,
   std::uint64_t pointcloud_stamp_nsec, std::vector<MotionBin3D> & host_motion_bins,
   thrust::device_vector<MotionBin3D> & device_motion_bins, cudaStream_t & stream)
 {
   return setupMotionBins<motion_table::Integrator3D>(
-    twist_queue, angular_velocity_queue, pointcloud_stamp_nsec, host_motion_bins,
+    twist_queue, angular_velocity_queue, use_imu, pointcloud_stamp_nsec, host_motion_bins,
     device_motion_bins, stream);
 }
 

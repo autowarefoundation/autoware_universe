@@ -174,6 +174,11 @@ void CudaPointcloudPreprocessor::setUndistortionType(const UndistortionType & un
   undistortion_type_ = undistortion_type;
 }
 
+void CudaPointcloudPreprocessor::setUseImu(const bool use_imu)
+{
+  use_imu_ = use_imu;
+}
+
 void CudaPointcloudPreprocessor::initializeBuffers()
 {
   const std::size_t max_points = capacity_.max_input_point_count;
@@ -329,21 +334,18 @@ std::unique_ptr<cuda_blackboard::CudaPointCloud2> CudaPointcloudPreprocessor::pr
 
   // Motion preprocessing
   const std::uint64_t pointcloud_stamp_nsec = detail::to_nsec(input_pointcloud_msg.header.stamp);
-  const bool has_motion_samples = !twist_queue.empty() || !angular_velocity_queue.empty();
 
+  // The table is also built without any motion sample: it then leaves the points where they are
+  // and makes all of them count towards the timestamp mismatch.
   std::uint32_t last_motion_bin_index{};
   if (undistortion_type_ == UndistortionType::Undistortion3D) {
-    if (has_motion_samples) {
-      last_motion_bin_index = setupMotionBins3D(
-        twist_queue, angular_velocity_queue, pointcloud_stamp_nsec, host_motion_bins_3d_,
-        device_motion_bins_3d_, stream_);
-    }
+    last_motion_bin_index = setupMotionBins3D(
+      twist_queue, angular_velocity_queue, use_imu_, pointcloud_stamp_nsec, host_motion_bins_3d_,
+      device_motion_bins_3d_, stream_);
   } else if (undistortion_type_ == UndistortionType::Undistortion2D) {
-    if (has_motion_samples) {
-      last_motion_bin_index = setupMotionBins2D(
-        twist_queue, angular_velocity_queue, pointcloud_stamp_nsec, host_motion_bins_2d_,
-        device_motion_bins_2d_, stream_);
-    }
+    last_motion_bin_index = setupMotionBins2D(
+      twist_queue, angular_velocity_queue, use_imu_, pointcloud_stamp_nsec, host_motion_bins_2d_,
+      device_motion_bins_2d_, stream_);
   } else {
     throw std::runtime_error("Invalid undistortion type");
   }
@@ -385,12 +387,12 @@ std::unique_ptr<cuda_blackboard::CudaPointCloud2> CudaPointcloudPreprocessor::pr
   }
 
   // Undistortion
-  if (undistortion_type_ == UndistortionType::Undistortion3D && has_motion_samples) {
+  if (undistortion_type_ == UndistortionType::Undistortion3D) {
     undistort3DLaunch(
       device_transformed_points, num_points,
       thrust::raw_pointer_cast(device_motion_bins_3d_.data()), last_motion_bin_index,
       device_mismatch_mask, threads_per_block_, blocks_per_grid, stream_);
-  } else if (undistortion_type_ == UndistortionType::Undistortion2D && has_motion_samples) {
+  } else if (undistortion_type_ == UndistortionType::Undistortion2D) {
     undistort2DLaunch(
       device_transformed_points, num_points,
       thrust::raw_pointer_cast(device_motion_bins_2d_.data()), last_motion_bin_index,
@@ -449,6 +451,7 @@ std::unique_ptr<cuda_blackboard::CudaPointCloud2> CudaPointcloudPreprocessor::pr
   stats_.num_crop_box_passed_points =
     static_cast<int>(processing_stats[crop_box_passed_stat_index]);
   stats_.num_nan_points = static_cast<int>(processing_stats[nan_stat_index]);
+  stats_.num_undistorted_points = num_points;
   stats_.mismatch_count = static_cast<int>(processing_stats[mismatch_stat_index]);
   stats_.max_points_per_ring = static_cast<int>(processing_stats[max_points_per_ring_stat_index]);
 

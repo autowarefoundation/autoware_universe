@@ -265,6 +265,7 @@ CudaPointcloudPreprocessorNode::CudaPointcloudPreprocessorNode(
   cuda_pointcloud_preprocessor_->setRingOutlierFilterActive(enable_ring_outlier_filter);
   cuda_pointcloud_preprocessor_->setCropBoxParameters(crop_box_parameters);
   cuda_pointcloud_preprocessor_->setUndistortionType(undistortion_type);
+  cuda_pointcloud_preprocessor_->setUseImu(use_imu_);
 
   // initialize debug tool
   {
@@ -448,7 +449,8 @@ void CudaPointcloudPreprocessorNode::publishDiagnostics(
 
   const auto skipped_nan_count = stats.num_nan_points;
   const auto mismatch_count = stats.mismatch_count;
-  const auto num_undistorted_points = stats.num_crop_box_passed_points;
+  // The mismatch is counted over all undistorted points, before the crop box removes any
+  const auto num_undistorted_points = stats.num_undistorted_points;
 
   const auto mismatch_fraction =
     num_undistorted_points > 0

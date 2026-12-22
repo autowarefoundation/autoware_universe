@@ -47,6 +47,10 @@ struct PreprocessorCapacity
 
 struct ProcessingStats
 {
+  // Points that were undistorted: those of the input, up to the capacity. They include the points
+  // that the later stages remove.
+  int num_undistorted_points{0};
+  // Undistorted points without a twist nearby, or without an IMU sample nearby if the IMU is used
   int mismatch_count{0};
   int num_crop_box_passed_points{0};
   int num_nan_points{0};
@@ -66,6 +70,9 @@ public:
   void setRingOutlierFilterParameters(const RingOutlierFilterParameters & ring_outlier_parameters);
   void setRingOutlierFilterActive(const bool enable_filter);
   void setUndistortionType(const UndistortionType & undistortion_type);
+  /// Whether the angular velocities passed to `process()` are used. If so, they are expected, and
+  /// points without one nearby count towards the timestamp mismatch.
+  void setUseImu(bool use_imu);
 
   void preallocateOutput();
   [[nodiscard]] ProcessingStats getProcessingStats() const { return stats_; }
@@ -86,6 +93,7 @@ private:
   CropBoxParameters mirror_crop_box_parameters_{};
   RingOutlierFilterParameters ring_outlier_parameters_{};
   UndistortionType undistortion_type_{UndistortionType::Invalid};
+  bool use_imu_{false};
   bool enable_ring_outlier_filter_{true};
 
   PreprocessorCapacity capacity_{};

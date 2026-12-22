@@ -48,18 +48,19 @@ void undistort3DLaunch(
 
 /// Builds the motion table of the pointcloud stamped `pointcloud_stamp_nsec` into
 /// `host_motion_bins` and copies it to `device_motion_bins`, which must hold
-/// `motion_table::max_bin_count` bins. Both queues must be sorted by stamp. The angular velocities
-/// take precedence over those of the twists.
+/// `motion_table::max_bin_count` bins. Both queues must be sorted by stamp. If `use_imu`, the
+/// angular velocities are expected and take precedence over those of the twists. They are ignored
+/// otherwise.
 /// \return the index of the last bin.
 std::uint32_t setupMotionBins2D(
   const std::deque<geometry_msgs::msg::TwistWithCovarianceStamped> & twist_queue,
-  const std::deque<geometry_msgs::msg::Vector3Stamped> & angular_velocity_queue,
+  const std::deque<geometry_msgs::msg::Vector3Stamped> & angular_velocity_queue, bool use_imu,
   std::uint64_t pointcloud_stamp_nsec, std::vector<MotionBin2D> & host_motion_bins,
   thrust::device_vector<MotionBin2D> & device_motion_bins, cudaStream_t & stream);
 
 std::uint32_t setupMotionBins3D(
   const std::deque<geometry_msgs::msg::TwistWithCovarianceStamped> & twist_queue,
-  const std::deque<geometry_msgs::msg::Vector3Stamped> & angular_velocity_queue,
+  const std::deque<geometry_msgs::msg::Vector3Stamped> & angular_velocity_queue, bool use_imu,
   std::uint64_t pointcloud_stamp_nsec, std::vector<MotionBin3D> & host_motion_bins,
   thrust::device_vector<MotionBin3D> & device_motion_bins, cudaStream_t & stream);
 

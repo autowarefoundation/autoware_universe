@@ -16,6 +16,7 @@
 #include "autoware/cuda_pointcloud_preprocessor/point_types.hpp"
 #include "autoware/cuda_pointcloud_preprocessor/queue_bounds.hpp"
 
+#include <Eigen/Geometry>
 #include <autoware/cuda_utils/cuda_check_error.hpp>
 #include <autoware/cuda_utils/cuda_gtest_utils.hpp>
 #include <autoware/point_types/types.hpp>
@@ -29,10 +30,12 @@
 #include <cuda_runtime.h>
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <deque>
+#include <limits>
 #include <map>
 #include <memory>
 #include <optional>
@@ -192,13 +195,19 @@ struct ProcessedCloud
   ProcessingStats stats;
 };
 
+struct MotionQueues
+{
+  std::deque<geometry_msgs::msg::TwistWithCovarianceStamped> twists;
+  std::deque<geometry_msgs::msg::Vector3Stamped> angular_velocities;
+};
+
 ProcessedCloud process_cloud(
   CudaPointcloudPreprocessor & preprocessor, const sensor_msgs::msg::PointCloud2 & input_cloud,
-  const std::deque<geometry_msgs::msg::TwistWithCovarianceStamped> & twist_queue = {},
-  const std::deque<geometry_msgs::msg::Vector3Stamped> & angular_velocity_queue = {})
+  const MotionQueues & queues,
+  const geometry_msgs::msg::TransformStamped & transform = make_identity_transform())
 {
-  const auto output_cloud = preprocessor.process(
-    input_cloud, make_identity_transform(), twist_queue, angular_velocity_queue);
+  const auto output_cloud =
+    preprocessor.process(input_cloud, transform, queues.twists, queues.angular_velocities);
   ProcessedCloud processed;
   processed.width = output_cloud->width;
   processed.point_step = output_cloud->point_step;
@@ -214,6 +223,39 @@ ProcessedCloud process_cloud(
   // The node hands the published cloud back the same way.
   preprocessor.preallocateOutput();
   return processed;
+}
+
+ProcessedCloud process_cloud(
+  CudaPointcloudPreprocessor & preprocessor, const sensor_msgs::msg::PointCloud2 & input_cloud,
+  const std::deque<geometry_msgs::msg::TwistWithCovarianceStamped> & twist_queue = {},
+  const std::deque<geometry_msgs::msg::Vector3Stamped> & angular_velocity_queue = {})
+{
+  return process_cloud(
+    preprocessor, input_cloud, MotionQueues{twist_queue, angular_velocity_queue});
+}
+
+using Stamps = std::vector<std::uint32_t>;
+
+/// The nanoseconds of the stamps of the queued messages.
+template <typename MessageT>
+Stamps stamps_of(const std::deque<MessageT> & queue)
+{
+  Stamps stamps;
+  for (const auto & message : queue) {
+    stamps.push_back(message.header.stamp.nanosec);
+  }
+  return stamps;
+}
+
+/// The nanoseconds of the stamps of the incoming messages.
+template <typename MessageT>
+Stamps stamps_of(const std::vector<std::shared_ptr<const MessageT>> & messages)
+{
+  Stamps stamps;
+  for (const auto & message : messages) {
+    stamps.push_back(message->header.stamp.nanosec);
+  }
+  return stamps;
 }
 
 // Constructing a CudaPointcloudPreprocessor allocates device memory, so the cases
@@ -277,21 +319,30 @@ TEST_F(CudaPointcloudPreprocessorDeviceTest, OrdersOutputByRingThenInputOrder)
   }
 }
 
-TEST(QueueBounds, PrunesOldTwistsBeforeComputingFreeCapacity)
+// Of the entries older than the pointcloud, the newest is kept: the points take their velocity
+// from it if nothing is stamped at or after them.
+TEST(QueueBounds, KeepsOnlyTheNewestOldTwistBeforeComputingFreeCapacity)
 {
   std::deque<geometry_msgs::msg::TwistWithCovarianceStamped> queue{
-    make_twist(100), make_twist(200)};
+    make_twist(50), make_twist(100), make_twist(200)};
   std::vector<geometry_msgs::msg::TwistWithCovarianceStamped::ConstSharedPtr> messages{
-    make_twist_ptr(50), make_twist_ptr(160), make_twist_ptr(170), make_twist_ptr(180)};
+    make_twist_ptr(60), make_twist_ptr(40), make_twist_ptr(160), make_twist_ptr(170)};
+
+  const auto dropped_count = detail::prepare_queue_update(queue, messages, 5U, 150U);
+
+  EXPECT_EQ(stamps_of(queue), (Stamps{100U, 200U}));
+  EXPECT_EQ(stamps_of(messages), (Stamps{60U, 160U, 170U}));
+  EXPECT_EQ(dropped_count, 0U);
+}
+
+TEST(QueueBounds, KeepsTheNewestEntryIfAllAreOld)
+{
+  std::deque<geometry_msgs::msg::TwistWithCovarianceStamped> queue{make_twist(50), make_twist(100)};
+  std::vector<geometry_msgs::msg::TwistWithCovarianceStamped::ConstSharedPtr> messages;
 
   const auto dropped_count = detail::prepare_queue_update(queue, messages, 4U, 150U);
 
-  ASSERT_EQ(queue.size(), 1U);
-  EXPECT_EQ(queue.front().header.stamp.nanosec, 200U);
-  ASSERT_EQ(messages.size(), 3U);
-  EXPECT_EQ(messages.at(0)->header.stamp.nanosec, 160U);
-  EXPECT_EQ(messages.at(1)->header.stamp.nanosec, 170U);
-  EXPECT_EQ(messages.at(2)->header.stamp.nanosec, 180U);
+  EXPECT_EQ(stamps_of(queue), (Stamps{100U}));
   EXPECT_EQ(dropped_count, 0U);
 }
 
@@ -316,18 +367,15 @@ TEST(QueueBounds, DropsOldestNewTwistsWhenCapacityIsExhausted)
 TEST(QueueBounds, AppliesSamePruneAndDropRulesToImuQueue)
 {
   std::deque<geometry_msgs::msg::Vector3Stamped> queue{
-    make_angular_velocity(100), make_angular_velocity(200)};
+    make_angular_velocity(50), make_angular_velocity(100), make_angular_velocity(200)};
   std::vector<sensor_msgs::msg::Imu::ConstSharedPtr> messages{
-    make_imu_ptr(50), make_imu_ptr(210), make_imu_ptr(220), make_imu_ptr(230)};
+    make_imu_ptr(40), make_imu_ptr(60), make_imu_ptr(210), make_imu_ptr(220), make_imu_ptr(230)};
 
-  const auto dropped_count = detail::prepare_queue_update(queue, messages, 3U, 150U);
+  const auto dropped_count = detail::prepare_queue_update(queue, messages, 4U, 150U);
 
-  ASSERT_EQ(queue.size(), 1U);
-  EXPECT_EQ(queue.front().header.stamp.nanosec, 200U);
-  ASSERT_EQ(messages.size(), 2U);
-  EXPECT_EQ(messages.at(0)->header.stamp.nanosec, 220U);
-  EXPECT_EQ(messages.at(1)->header.stamp.nanosec, 230U);
-  EXPECT_EQ(dropped_count, 1U);
+  EXPECT_EQ(stamps_of(queue), (Stamps{100U, 200U}));
+  EXPECT_EQ(stamps_of(messages), (Stamps{220U, 230U}));
+  EXPECT_EQ(dropped_count, 2U);
 }
 
 TEST(QueueBounds, SortsIncomingMessagesBeforeDroppingOldestOverflow)
@@ -344,6 +392,29 @@ TEST(QueueBounds, SortsIncomingMessagesBeforeDroppingOldestOverflow)
   EXPECT_EQ(messages.at(0)->header.stamp.nanosec, 230U);
   EXPECT_EQ(messages.at(1)->header.stamp.nanosec, 240U);
   EXPECT_EQ(dropped_count, 2U);
+}
+
+// Of two messages with the same stamp, the one that arrived first is used, as in the CPU
+// distortion corrector.
+TEST(QueueBounds, InsertsBehindQueuedMessagesWithTheSameStamp)
+{
+  std::deque<geometry_msgs::msg::TwistWithCovarianceStamped> queue;
+  const auto insert = [&queue](const std::uint32_t nanosec, const double linear_x) {
+    auto twist = make_twist(nanosec);
+    twist.twist.twist.linear.x = linear_x;
+    detail::insert_sorted(queue, twist);
+  };
+
+  insert(100, 1.0);
+  insert(200, 2.0);
+  insert(100, 3.0);
+  insert(50, 4.0);
+
+  std::vector<double> speeds;
+  for (const auto & twist : queue) {
+    speeds.push_back(twist.twist.twist.linear.x);
+  }
+  EXPECT_EQ(speeds, (std::vector<double>{4.0, 1.0, 3.0, 2.0}));
 }
 
 TEST(QueueBounds, AllowsIncomingMessageWithinBackwardJumpThreshold)
@@ -393,6 +464,7 @@ TEST_F(CudaPointcloudPreprocessorDeviceTest, OutputDoesNotDependOnEarlierLargerF
     preprocessor.setRingOutlierFilterParameters(ring_outlier_parameters);
     preprocessor.setRingOutlierFilterActive(true);
     preprocessor.setUndistortionType(CudaPointcloudPreprocessor::UndistortionType::Undistortion2D);
+    preprocessor.setUseImu(true);
   };
 
   // Points per ring: small, growing, shrinking well below, one truncated to
@@ -594,23 +666,15 @@ TEST_F(CudaPointcloudPreprocessorDeviceTest, UndistortionLeavesXyzirctTimeStamps
   EXPECT_TRUE(moved) << "the twist did not move any point, so undistortion was not exercised";
 }
 
-// The CPU distortion corrector builds the same motion table, so both must move every point to the
-// same place. The points' stamps run against their order in the cloud, with the newest point
-// first, so the result must not rely on where a point sits in the cloud.
-TEST_F(CudaPointcloudPreprocessorDeviceTest, UndistortionMatchesCpuCorrectorForAnyPointOrder)
-{
-  constexpr int point_count = 64;
-  std::vector<InputPointType> points;
-  for (int i = 0; i < point_count; ++i) {
-    auto point = make_point(5.0F + 0.5F * i, (point_count - 1 - i) * 1'500'000U, i % 4);
-    point.y = 20.0F - 0.7F * i;
-    point.z = -1.0F + 0.05F * i;
-    point.intensity = static_cast<std::uint8_t>(i / 4);
-    points.push_back(point);
-  }
-  const auto by_key = index_by_channel_and_intensity(points);
+// ---------------------------------------------------------------------------------------------
+// Parity with the CPU distortion corrector, which builds the same motion table: both must move
+// every point to the same place and flag the same points.
 
-  std::deque<geometry_msgs::msg::TwistWithCovarianceStamped> twist_queue;
+/// Twists every 20 ms and angular velocities every 10 ms that cover a cloud stamped at 1 s, with
+/// motion along and around every axis, changing from sample to sample.
+MotionQueues make_motion_queues()
+{
+  MotionQueues queues;
   for (int i = 0; i < 7; ++i) {
     auto twist = make_twist(i * 20'000'000U + 3'000'000U, 1);
     twist.twist.twist.linear.x = 10.0 + i;
@@ -619,75 +683,314 @@ TEST_F(CudaPointcloudPreprocessorDeviceTest, UndistortionMatchesCpuCorrectorForA
     twist.twist.twist.angular.x = 0.02;
     twist.twist.twist.angular.y = -0.03;
     twist.twist.twist.angular.z = 0.1 + 0.02 * i;
-    twist_queue.push_back(twist);
+    queues.twists.push_back(twist);
   }
-  std::deque<geometry_msgs::msg::Vector3Stamped> imu_queue;
   for (int i = 0; i < 14; ++i) {
     auto angular_velocity = make_angular_velocity(i * 10'000'000U + 7'000'000U, 1);
     angular_velocity.vector.x = 0.05 - 0.01 * i;
     angular_velocity.vector.y = 0.04;
     angular_velocity.vector.z = -0.2 + 0.03 * i;
-    imu_queue.push_back(angular_velocity);
+    queues.angular_velocities.push_back(angular_velocity);
   }
+  return queues;
+}
 
+/// Points at ranges of 5 m to 300 m in all directions, keyed by (channel, intensity). Their stamps
+/// run against their order in the cloud, with the newest point first, so the result must not rely
+/// on where a point sits in the cloud.
+std::vector<InputPointType> make_points_with_newest_first(const int point_count = 256)
+{
+  std::vector<InputPointType> points;
+  for (int i = 0; i < point_count; ++i) {
+    const float range = 5.0F + 295.0F * static_cast<float>(i) / static_cast<float>(point_count - 1);
+    const float azimuth = 0.7F * static_cast<float>(i);
+    auto point = make_point(
+      range * std::cos(azimuth), static_cast<std::uint32_t>(point_count - 1 - i) * 375'000U, i % 4);
+    point.y = range * std::sin(azimuth);
+    point.z = -2.0F + 0.02F * static_cast<float>(i);
+    point.intensity = static_cast<std::uint8_t>(i / 4);
+    points.push_back(point);
+  }
+  return points;
+}
+
+/// A lidar that is neither at the origin of the base frame nor aligned with it.
+geometry_msgs::msg::TransformStamped make_lidar_transform()
+{
+  auto transform = make_identity_transform();
+  transform.transform.translation.x = 1.2;
+  transform.transform.translation.y = -0.4;
+  transform.transform.translation.z = 2.1;
+  const Eigen::Quaterniond rotation = Eigen::AngleAxisd(0.4, Eigen::Vector3d::UnitZ()) *
+                                      Eigen::AngleAxisd(-0.05, Eigen::Vector3d::UnitY()) *
+                                      Eigen::AngleAxisd(0.02, Eigen::Vector3d::UnitX());
+  transform.transform.rotation.x = rotation.x();
+  transform.transform.rotation.y = rotation.y();
+  transform.transform.rotation.z = rotation.z();
+  transform.transform.rotation.w = rotation.w();
+  return transform;
+}
+
+struct CpuResult
+{
+  std::map<std::pair<std::uint16_t, std::uint8_t>, InputPointType> points;
+  int mismatch_count{0};
+};
+
+/// What the CPU distortion corrector makes of `points`, given in the lidar frame of `transform`,
+/// with the motion samples of `queues` arriving in order. As the CUDA preprocessor, it returns
+/// the points in the base frame.
+template <typename CorrectorT>
+CpuResult undistort_on_cpu(
+  const std::vector<InputPointType> & points, const MotionQueues & queues, const bool use_imu,
+  const geometry_msgs::msg::TransformStamped & transform)
+{
+  CorrectorT corrector;
   auto base_link_transform = make_identity_transform();
   base_link_transform.child_frame_id = base_link_transform.header.frame_id;
 
-  const auto check = [&](auto cpu_corrector, const auto undistortion_type, const bool use_imu) {
-    SCOPED_TRACE(use_imu ? "with IMU" : "without IMU");
+  for (const auto & twist : queues.twists) {
+    corrector.insert_twist(std::make_shared<geometry_msgs::msg::TwistWithCovarianceStamped>(twist));
+  }
+  corrector.set_imu_transform(base_link_transform);
+  for (const auto & angular_velocity : queues.angular_velocities) {
+    sensor_msgs::msg::Imu imu;
+    imu.header = angular_velocity.header;
+    imu.angular_velocity = angular_velocity.vector;
+    corrector.insert_imu(std::make_shared<sensor_msgs::msg::Imu>(imu));
+  }
 
-    auto preprocessor = make_passthrough_preprocessor(
-      points.size(), CudaPointcloudPreprocessor::OutputPointFormat::XYZIRCT);
-    preprocessor.setUndistortionType(undistortion_type);
-    const auto output = process_cloud(
-      preprocessor, make_input_cloud(points), twist_queue,
-      use_imu ? imu_queue : std::deque<geometry_msgs::msg::Vector3Stamped>{});
+  const auto & translation = transform.transform.translation;
+  const auto & rotation = transform.transform.rotation;
+  const Eigen::Isometry3d to_base_link =
+    Eigen::Translation3d(translation.x, translation.y, translation.z) *
+    Eigen::Quaterniond(rotation.w, rotation.x, rotation.y, rotation.z);
+  auto base_link_points = points;
+  for (auto & point : base_link_points) {
+    const Eigen::Vector3f moved =
+      (to_base_link * Eigen::Vector3d(point.x, point.y, point.z)).cast<float>();
+    point.x = moved.x();
+    point.y = moved.y();
+    point.z = moved.z();
+  }
 
-    for (const auto & twist : twist_queue) {
-      cpu_corrector.insert_twist(
-        std::make_shared<geometry_msgs::msg::TwistWithCovarianceStamped>(twist));
-    }
-    cpu_corrector.set_imu_transform(base_link_transform);
-    for (const auto & angular_velocity : imu_queue) {
-      sensor_msgs::msg::Imu imu;
-      imu.header = angular_velocity.header;
-      imu.angular_velocity = angular_velocity.vector;
-      cpu_corrector.insert_imu(std::make_shared<sensor_msgs::msg::Imu>(imu));
-    }
-    auto cpu_cloud = make_input_cloud(points);
-    cpu_cloud.header.frame_id = base_link_transform.child_frame_id;
-    cpu_corrector.undistort_pointcloud(use_imu, std::nullopt, base_link_transform, cpu_cloud);
-    std::vector<InputPointType> cpu_points(points.size());
-    std::memcpy(cpu_points.data(), cpu_cloud.data.data(), cpu_cloud.data.size());
-    const auto cpu_by_key = index_by_channel_and_intensity(cpu_points);
+  auto cloud = make_input_cloud(base_link_points);
+  cloud.header.frame_id = base_link_transform.header.frame_id;
+  corrector.undistort_pointcloud(use_imu, std::nullopt, base_link_transform, cloud);
+  std::memcpy(base_link_points.data(), cloud.data.data(), cloud.data.size());
+  return {
+    index_by_channel_and_intensity(base_link_points), corrector.get_timestamp_mismatch_count()};
+}
 
-    EXPECT_EQ(output.stats.mismatch_count, 0);
-    ASSERT_EQ(output.width, points.size());
-    bool moved = false;
-    for (const auto & point : as_points<PointXYZIRCT>(output)) {
-      const auto & expected = cpu_by_key.at({point.channel, point.intensity});
-      EXPECT_NEAR(point.x, expected.x, 1e-5F);
-      EXPECT_NEAR(point.y, expected.y, 1e-5F);
-      EXPECT_NEAR(point.z, expected.z, 1e-5F);
-
-      const auto & input = by_key.at({point.channel, point.intensity});
-      moved |= input.time_stamp > 0U && std::fabs(point.x - input.x) > 1e-2F;
-    }
-    EXPECT_TRUE(moved) << "no point moved, so undistortion was not exercised";
-  };
-
-  for (const bool use_imu : {false, true}) {
-    check(
-      autoware::pointcloud_preprocessor::DistortionCorrector2D{},
-      CudaPointcloudPreprocessor::UndistortionType::Undistortion2D, use_imu);
-    check(
-      autoware::pointcloud_preprocessor::DistortionCorrector3D{},
-      CudaPointcloudPreprocessor::UndistortionType::Undistortion3D, use_imu);
+/// Expects the mismatch count of `expected` and every output point at its place in `expected`,
+/// to within a few float steps at the range of the point: CPU and GPU evaluate the same
+/// expressions, but contract them differently.
+void expect_matches_cpu(const ProcessedCloud & output, const CpuResult & expected)
+{
+  EXPECT_EQ(output.stats.mismatch_count, expected.mismatch_count);
+  ASSERT_EQ(output.width, expected.points.size());
+  for (const auto & point : as_points<PointXYZIRCT>(output)) {
+    const auto & expected_point = expected.points.at({point.channel, point.intensity});
+    const float range = std::hypot(expected_point.x, expected_point.y, expected_point.z);
+    const float tolerance = 1e-5F + 4.0F * std::numeric_limits<float>::epsilon() * range;
+    EXPECT_NEAR(point.x, expected_point.x, tolerance);
+    EXPECT_NEAR(point.y, expected_point.y, tolerance);
+    EXPECT_NEAR(point.z, expected_point.z, tolerance);
   }
 }
 
+/// The largest distance by which a point of `output` differs from its input point `points`,
+/// which are in the frame of the output.
+float max_displacement(const ProcessedCloud & output, const std::vector<InputPointType> & points)
+{
+  const auto by_key = index_by_channel_and_intensity(points);
+  float displacement = 0.0F;
+  for (const auto & point : as_points<PointXYZIRCT>(output)) {
+    const auto & input = by_key.at({point.channel, point.intensity});
+    displacement =
+      std::max(displacement, std::hypot(point.x - input.x, point.y - input.y, point.z - input.z));
+  }
+  return displacement;
+}
+
+template <typename CorrectorT>
+void expect_undistortion_matches_cpu(
+  const CudaPointcloudPreprocessor::UndistortionType undistortion_type, const bool use_imu)
+{
+  SCOPED_TRACE(use_imu ? "with IMU" : "without IMU");
+  const auto points = make_points_with_newest_first();
+  const auto queues = make_motion_queues();
+  const auto transform = make_lidar_transform();
+
+  auto preprocessor = make_passthrough_preprocessor(
+    points.size(), CudaPointcloudPreprocessor::OutputPointFormat::XYZIRCT);
+  preprocessor.setUndistortionType(undistortion_type);
+  preprocessor.setUseImu(use_imu);
+  const auto output = process_cloud(preprocessor, make_input_cloud(points), queues, transform);
+
+  const auto expected = undistort_on_cpu<CorrectorT>(points, queues, use_imu, transform);
+  expect_matches_cpu(output, expected);
+  EXPECT_EQ(expected.mismatch_count, 0);
+}
+
+TEST_F(CudaPointcloudPreprocessorDeviceTest, Undistortion2DMatchesCpuCorrectorForAnyPointOrder)
+{
+  using autoware::pointcloud_preprocessor::DistortionCorrector2D;
+  const auto type = CudaPointcloudPreprocessor::UndistortionType::Undistortion2D;
+  expect_undistortion_matches_cpu<DistortionCorrector2D>(type, false);
+  expect_undistortion_matches_cpu<DistortionCorrector2D>(type, true);
+}
+
+TEST_F(CudaPointcloudPreprocessorDeviceTest, Undistortion3DMatchesCpuCorrectorForAnyPointOrder)
+{
+  using autoware::pointcloud_preprocessor::DistortionCorrector3D;
+  const auto type = CudaPointcloudPreprocessor::UndistortionType::Undistortion3D;
+  expect_undistortion_matches_cpu<DistortionCorrector3D>(type, false);
+  expect_undistortion_matches_cpu<DistortionCorrector3D>(type, true);
+}
+
+/// Feeds `messages` into `queue` the way the node does before it processes a pointcloud stamped
+/// `pointcloud_stamp_nsec`.
+template <typename QueueT>
+void update_queue(
+  QueueT & queue, const std::vector<typename QueueT::value_type> & messages,
+  const std::uint64_t pointcloud_stamp_nsec)
+{
+  std::vector<std::shared_ptr<const typename QueueT::value_type>> message_ptrs;
+  for (const auto & message : messages) {
+    message_ptrs.push_back(std::make_shared<const typename QueueT::value_type>(message));
+  }
+  detail::prepare_queue_update(queue, message_ptrs, 100U, pointcloud_stamp_nsec);
+  for (const auto & message : message_ptrs) {
+    detail::insert_sorted(queue, *message);
+  }
+}
+
+// Points along x, one every 5 ms, in the base frame.
+std::vector<InputPointType> make_points_every_5_ms(const int point_count = 20)
+{
+  std::vector<InputPointType> points;
+  for (int i = 0; i < point_count; ++i) {
+    auto point = make_point(10.0F + static_cast<float>(i), i * 5'000'000U, 0);
+    point.intensity = static_cast<std::uint8_t>(i);
+    points.push_back(point);
+  }
+  return points;
+}
+
+// If no twist is stamped at or after the pointcloud, the points take their velocity from the
+// newest one before it, for as long as that one is close enough. The queue has to keep it.
+TEST_F(CudaPointcloudPreprocessorDeviceTest, UsesTheNewestTwistBeforeThePointcloud)
+{
+  const auto points = make_points_every_5_ms();
+  const auto input_cloud = make_input_cloud(points);
+  const std::uint64_t pointcloud_stamp_nsec = detail::to_nsec(input_cloud.header.stamp);
+
+  MotionQueues queues;
+  auto old_twist = make_twist(950'000'000U, 0);
+  old_twist.twist.twist.linear.x = 99.0;
+  auto twist = make_twist(980'000'000U, 0);
+  twist.twist.twist.linear.x = 10.0;
+  update_queue(queues.twists, {old_twist}, pointcloud_stamp_nsec - 100'000'000U);
+  update_queue(queues.twists, {twist}, pointcloud_stamp_nsec);
+  // Both precede the pointcloud. The queue kept one, and the newer one arrived after that.
+  ASSERT_EQ(queues.twists.size(), 2U);
+
+  auto preprocessor = make_passthrough_preprocessor(
+    points.size(), CudaPointcloudPreprocessor::OutputPointFormat::XYZIRCT);
+  const auto output = process_cloud(preprocessor, input_cloud, queues.twists);
+
+  using autoware::pointcloud_preprocessor::DistortionCorrector2D;
+  const auto expected =
+    undistort_on_cpu<DistortionCorrector2D>(points, queues, false, make_identity_transform());
+  expect_matches_cpu(output, expected);
+  // The twist counts until 100 ms after its stamp, which is 80 ms into the cloud
+  EXPECT_GT(expected.mismatch_count, 0);
+  for (const auto & point : as_points<PointXYZIRCT>(output)) {
+    if (point.time_stamp != 50'000'000U) continue;
+    EXPECT_NEAR(point.x, points.at(point.intensity).x + 0.5F, 1e-5F);
+  }
+}
+
+// An IMU that is enabled but delivers nothing must not pass as a successful correction.
+TEST_F(CudaPointcloudPreprocessorDeviceTest, FlagsEveryPointIfTheImuIsUsedButSilent)
+{
+  const auto points = make_points_every_5_ms();
+  auto queues = make_motion_queues();
+  queues.angular_velocities.clear();
+
+  auto preprocessor = make_passthrough_preprocessor(
+    points.size(), CudaPointcloudPreprocessor::OutputPointFormat::XYZIRCT);
+  preprocessor.setUseImu(true);
+  const auto output = process_cloud(preprocessor, make_input_cloud(points), queues.twists);
+
+  using autoware::pointcloud_preprocessor::DistortionCorrector2D;
+  const auto expected =
+    undistort_on_cpu<DistortionCorrector2D>(points, queues, true, make_identity_transform());
+  expect_matches_cpu(output, expected);
+  EXPECT_EQ(expected.mismatch_count, static_cast<int>(points.size()));
+  EXPECT_GT(max_displacement(output, points), 1e-2F) << "the twist did not move any point";
+}
+
+// Queued angular velocities are ignored unless the IMU is used.
+TEST_F(CudaPointcloudPreprocessorDeviceTest, IgnoresAngularVelocitiesIfTheImuIsNotUsed)
+{
+  const auto points = make_points_every_5_ms();
+  const auto queues = make_motion_queues();
+
+  auto preprocessor = make_passthrough_preprocessor(
+    points.size(), CudaPointcloudPreprocessor::OutputPointFormat::XYZIRCT);
+  const auto with_queue =
+    process_cloud(preprocessor, make_input_cloud(points), queues.twists, queues.angular_velocities);
+  const auto without_queue = process_cloud(preprocessor, make_input_cloud(points), queues.twists);
+
+  EXPECT_EQ(with_queue.data, without_queue.data);
+  EXPECT_EQ(with_queue.stats.mismatch_count, 0);
+}
+
+// A cloud that was not corrected for lack of motion samples must not pass as a corrected one.
+TEST_F(CudaPointcloudPreprocessorDeviceTest, FlagsEveryPointWithoutMotionSamples)
+{
+  const auto points = make_points_every_5_ms();
+  auto preprocessor = make_passthrough_preprocessor(
+    points.size(), CudaPointcloudPreprocessor::OutputPointFormat::XYZIRCT);
+
+  const auto output = process_cloud(preprocessor, make_input_cloud(points));
+
+  using autoware::pointcloud_preprocessor::DistortionCorrector2D;
+  const auto expected =
+    undistort_on_cpu<DistortionCorrector2D>(points, {}, false, make_identity_transform());
+  expect_matches_cpu(output, expected);
+  EXPECT_EQ(expected.mismatch_count, static_cast<int>(points.size()));
+  EXPECT_EQ(max_displacement(output, points), 0.0F);
+}
+
+// The mismatch is counted over all undistorted points, so that is what it has to be divided by:
+// the crop box removes points only afterwards.
+TEST_F(CudaPointcloudPreprocessorDeviceTest, CountsMismatchesAmongAllUndistortedPoints)
+{
+  const auto points = make_points_every_5_ms();  // x = 10 .. 29
+  auto preprocessor = make_passthrough_preprocessor(
+    points.size(), CudaPointcloudPreprocessor::OutputPointFormat::XYZIRCT);
+  CropBoxParameters crop_box{};
+  crop_box.min_x = 0.0F;
+  crop_box.max_x = 19.5F;  // removes the first half of the points
+  crop_box.min_y = -1.0F;
+  crop_box.max_y = 1.0F;
+  crop_box.min_z = -1.0F;
+  crop_box.max_z = 1.0F;
+  crop_box.negative = true;
+  preprocessor.setCropBoxParameters({crop_box});
+
+  const auto output = process_cloud(preprocessor, make_input_cloud(points));
+
+  EXPECT_EQ(output.stats.num_crop_box_passed_points, static_cast<int>(points.size() / 2));
+  EXPECT_EQ(output.stats.num_undistorted_points, static_cast<int>(points.size()));
+  EXPECT_EQ(output.stats.mismatch_count, output.stats.num_undistorted_points);
+}
+
 // Every point but the first precedes the first point of the cloud.
-TEST_F(CudaPointcloudPreprocessorDeviceTest, UndistortsPointsStampedBeforeTheFirstPointOfTheCloud)
+TEST_F(CudaPointcloudPreprocessorDeviceTest, CorrectsPointsStampedBeforeTheFirstPointOfTheCloud)
 {
   const std::vector<InputPointType> points = {
     make_point(1.0F, 50'000'000U, 0), make_point(2.0F, 10'000'000U, 1),
