@@ -54,6 +54,26 @@ std::int64_t to_nanoseconds(const builtin_interfaces::msg::Time & stamp)
   return static_cast<std::int64_t>(stamp.sec) * 1'000'000'000 + stamp.nanosec;
 }
 
+// Inserts `sample` behind every queued sample that is not newer, which keeps `queue` sorted by
+// stamp whatever order the samples arrive in. Of two samples with the same stamp, the one that
+// arrived first stays in front.
+template <typename QueueT, typename SampleT>
+void insert_sorted(QueueT & queue, const SampleT & sample)
+{
+  const std::int64_t stamp_ns = to_nanoseconds(sample.header.stamp);
+  if (queue.empty() || to_nanoseconds(queue.back().header.stamp) <= stamp_ns) {
+    queue.push_back(sample);
+    return;
+  }
+
+  const auto it = std::upper_bound(
+    std::begin(queue), std::end(queue), stamp_ns,
+    [](const std::int64_t stamp, const auto & queued) {
+      return stamp < to_nanoseconds(queued.header.stamp);
+    });
+  queue.insert(it, sample);
+}
+
 // A rigid transform, applied to points in place.
 struct Transform3f
 {
@@ -126,7 +146,7 @@ void DistortionCorrectorBase::insert_twist(
     twist_queue_.pop_front();
   }
 
-  twist_queue_.push_back(msg);
+  insert_sorted(twist_queue_, msg);
 }
 
 void DistortionCorrectorBase::set_imu_transform(
@@ -179,7 +199,7 @@ void DistortionCorrectorBase::enqueue_imu(const sensor_msgs::msg::Imu::ConstShar
     angular_velocity_queue_.pop_front();
   }
 
-  angular_velocity_queue_.push_back(transformed_angular_velocity);
+  insert_sorted(angular_velocity_queue_, transformed_angular_velocity);
 }
 
 void DistortionCorrectorBase::collect_motion_samples(
@@ -242,6 +262,16 @@ PointcloudValidity DistortionCorrectorBase::check_pointcloud_validity(
   }
 
   if (!utils::is_data_layout_compatible_with_point_xyzircaedt(pointcloud)) {
+    return PointcloudValidity::kIncompatibleLayout;
+  }
+
+  // The points are corrected in place as `PointXYZIRCAEDT`, one every `point_step` bytes of `data`
+  const std::size_t point_step = pointcloud.point_step;
+  const std::size_t packed_row_step = point_step * pointcloud.width;
+  const bool has_padded_rows = pointcloud.height > 1 && pointcloud.row_step != packed_row_step;
+  if (
+    point_step < sizeof(autoware::point_types::PointXYZIRCAEDT) || has_padded_rows ||
+    pointcloud.data.size() < packed_row_step * pointcloud.height) {
     return PointcloudValidity::kIncompatibleLayout;
   }
 
@@ -348,10 +378,7 @@ UndistortionResult DistortionCorrector<IntegratorT>::undistort_pointcloud(
 
   result.validity = check_pointcloud_validity(pointcloud);
   if (result.validity != PointcloudValidity::kValid) return result;
-  if (twist_queue_.empty()) {
-    result.twist_queue_empty = true;
-    return result;
-  }
+  result.twist_queue_empty = twist_queue_.empty();
 
   set_pointcloud_transform(lidar_to_base_link);
   if (angle_conversion_opt.has_value() && !pointcloud_transform_needed_) {
@@ -361,7 +388,19 @@ UndistortionResult DistortionCorrector<IntegratorT>::undistort_pointcloud(
       "Please change the input pointcloud or set update_azimuth_and_distance to false.");
   }
 
+  // `check_pointcloud_validity()` made sure that `data` holds this many points
+  const std::size_t point_step = pointcloud.point_step;
+  const std::size_t num_points = static_cast<std::size_t>(pointcloud.width) * pointcloud.height;
+
   collect_motion_samples(pointcloud.header.stamp, use_imu);
+  if (twist_samples_.empty() && angular_velocity_samples_.empty()) {
+    // There is no motion to correct for. The points stay where they are, and all of them count
+    // towards the timestamp mismatch.
+    timestamp_mismatch_count_ = static_cast<int>(num_points);
+    timestamp_mismatch_fraction_ = num_points > 0 ? 1.0 : 0.0;
+    return result;
+  }
+
   motion_table::build<IntegratorT>(
     twist_samples_, angular_velocity_samples_, use_imu, motion_bins_);
 
@@ -371,10 +410,6 @@ UndistortionResult DistortionCorrector<IntegratorT>::undistort_pointcloud(
   const Transform3f base_to_lidar(base_link_to_lidar_);
   const bool transform_needed = pointcloud_transform_needed_;
 
-  const std::size_t point_step = pointcloud.point_step;
-  const std::size_t num_points = std::min(
-    static_cast<std::size_t>(pointcloud.width) * pointcloud.height,
-    pointcloud.data.size() / point_step);
   std::uint8_t * const data = pointcloud.data.data();
 
   std::uint32_t flags = 0;
@@ -417,7 +452,9 @@ UndistortionResult DistortionCorrector<IntegratorT>::undistort_pointcloud(
   timestamp_mismatch_fraction_ =
     num_points > 0 ? static_cast<float>(mismatch_count) / static_cast<float>(num_points) : 0.0f;
 
-  result.twist_timestamp_too_late = (flags & motion_table::flag_twist_missing) != 0U;
+  // An empty twist queue is reported as such, not as a twist that is too far from the points
+  result.twist_timestamp_too_late =
+    !result.twist_queue_empty && (flags & motion_table::flag_twist_missing) != 0U;
   result.imu_timestamp_too_late = (flags & motion_table::flag_imu_missing) != 0U;
   return result;
 }

@@ -65,6 +65,8 @@ enum class PointcloudValidity {
 struct UndistortionResult
 {
   PointcloudValidity validity{PointcloudValidity::kValid};
+  // No twist was queued: the translation is not corrected, and every point counts towards the
+  // timestamp mismatch. The rotation is still corrected if IMU samples are used and available.
   bool twist_queue_empty{false};
   bool twist_timestamp_too_late{false};
   bool imu_timestamp_too_late{false};
@@ -103,8 +105,10 @@ public:
 
   std::deque<geometry_msgs::msg::TwistStamped> get_twist_queue();
   std::deque<geometry_msgs::msg::Vector3Stamped> get_angular_velocity_queue();
-  // Samples are expected in timestamp order. A sample older than the queue front clears the queue
-  // (e.g. a rosbag restart); samples older than the newest one by more than 1 s are dropped.
+  // Samples may arrive in any order: the queue is kept sorted by stamp, and of two samples with the
+  // same stamp, the one that arrived first comes first. A sample older than the queue front clears
+  // the queue (e.g. a rosbag restart); samples older than the incoming one by more than 1 s are
+  // dropped.
   void insert_twist(const geometry_msgs::msg::TwistWithCovarianceStamped::ConstSharedPtr twist_msg);
 
   // The IMU-to-base-frame transform must be provided (via set_imu_transform) before processing IMU
