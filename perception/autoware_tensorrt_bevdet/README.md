@@ -133,6 +133,27 @@ The configuration file in `config/bevdet.param.yaml` can be modified to suit you
 - Modify `precision` to `fp16` or `fp32`
 - Set `debug_mode` to `true` to enable publishing bounding box markers.
 
+## Use with the Autoware camera-only pipeline
+
+`launch/camera_bev_detector.launch.xml` starts the detector with the default Autoware camera topics and publishes to `/perception/object_recognition/detection/camera_only/objects`. The object recognition launch files in `autoware_perception_launch` can read this topic as an external detection input.
+
+```bash
+ros2 launch autoware_tensorrt_bevdet camera_bev_detector.launch.xml
+```
+
+The model expects this camera order:
+
+| Launch arguments                            | Camera      |
+| ------------------------------------------- | ----------- |
+| `input/camera0/image`, `input/camera0/info` | front left  |
+| `input/camera1/image`, `input/camera1/info` | front       |
+| `input/camera2/image`, `input/camera2/info` | front right |
+| `input/camera3/image`, `input/camera3/info` | back left   |
+| `input/camera4/image`, `input/camera4/info` | back        |
+| `input/camera5/image`, `input/camera5/info` | back right  |
+
+If the vehicle numbers its cameras differently, override these arguments. The node also needs the transforms between `base_link` and each camera frame.
+
 ## Limitation
 
 The model is trained on open-source dataset `NuScenes` and has poor generalization on its own dataset, If you want to use this model to infer your data, you need to retrain it.
