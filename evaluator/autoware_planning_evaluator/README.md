@@ -272,11 +272,11 @@ of at least 10 s gives 0.200 m/s². Predictions are never extended to reach this
 These thresholds assume no reaction delay or vehicle braking limit. For a predicted collision
 the node retains TTC and distinguishes three outcomes.
 
-| Braking outcome within the prediction horizon | DRAC |
-| --- | --- |
-| Maintaining the current speed avoids contact | Omitted |
-| A finite constant deceleration avoids contact | Required magnitude, even above the vehicle's braking capability |
-| No finite constant deceleration avoids contact along this path | Positive infinity (`inf`) |
+| Braking outcome within the prediction horizon                  | DRAC                                                            |
+| -------------------------------------------------------------- | --------------------------------------------------------------- |
+| Maintaining the current speed avoids contact                   | Omitted                                                         |
+| A finite constant deceleration avoids contact                  | Required magnitude, even above the vehicle's braking capability |
+| No finite constant deceleration avoids contact along this path | Positive infinity (`inf`)                                       |
 
 The ROS metric value for positive infinity is the string `inf`. The JSON summary stores finite
 statistics as numbers. If any frame has infinite DRAC, the maximum and mean are the string
