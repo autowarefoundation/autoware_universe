@@ -18,10 +18,12 @@ if(BUILD_TESTING)
     test/test_node_interface.cpp
     test/test_planning_factor.cpp
   )
-  target_link_libraries(test_${PROJECT_NAME} ${PROJECT_NAME})
+  target_link_libraries(test_${PROJECT_NAME} ${PROJECT_NAME} ${autoware_utils_system_TARGETS})
 endif()
 
-ament_auto_package(INSTALL_TO_SHARE config test/test_config)
+install(DIRECTORY test/test_config DESTINATION share/${PROJECT_NAME})
+
+autoware_ament_auto_package(EXPORT_LIBRARY_TARGETS INSTALL_TO_SHARE config)
 
 install(PROGRAMS
   scripts/time_to_collision_plotter.py

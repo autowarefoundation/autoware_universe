@@ -15,7 +15,7 @@ find_package(PCL REQUIRED COMPONENTS common kdtree)
 find_package(Sophus REQUIRED)
 
 # OpenCV
-find_package(OpenCV REQUIRED)
+find_package(OpenCV REQUIRED COMPONENTS core imgproc dnn)
 
 # ===================================================
 # Executable
@@ -28,8 +28,13 @@ ament_auto_add_library(${PROJECT_NAME}
   src/camera/camera_pose_initializer_core.cpp)
 target_include_directories(${PROJECT_NAME} PUBLIC include)
 target_include_directories(${PROJECT_NAME} SYSTEM PRIVATE ${EIGEN3_INCLUDE_DIRS} ${PCL_INCLUDE_DIRS} ${OpenCV_INCLUDE_DIRS})
-target_link_libraries(${PROJECT_NAME} ${PCL_LIBRARIES} Sophus::Sophus)
-ament_target_dependencies(${PROJECT_NAME} OpenCV)
+target_link_libraries(${PROJECT_NAME}
+  ${PCL_LIBRARIES}
+  Sophus::Sophus
+  opencv_core
+  opencv_imgproc
+  opencv_dnn
+)
 
 rclcpp_components_register_node(${PROJECT_NAME}
   PLUGIN "yabloc::CameraPoseInitializer"

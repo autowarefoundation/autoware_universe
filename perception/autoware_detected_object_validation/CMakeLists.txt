@@ -106,7 +106,7 @@ if(BUILD_TESTING AND (NOT "$ENV{ENABLE_AGNOCAST}" STREQUAL "1"))
   )
 endif()
 
-autoware_ament_auto_package(INSTALL_TO_SHARE
+autoware_ament_auto_package(EXPORT_LIBRARY_TARGETS INSTALL_TO_SHARE
   launch
   config
 )

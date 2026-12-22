@@ -66,4 +66,7 @@ if(BUILD_TESTING)
   target_link_libraries(gtest_${PROJECT_NAME} ${PROJECT_NAME} yaml-cpp)
 endif()
 
-ament_auto_package(USE_SCOPED_HEADER_INSTALL_DIR INSTALL_TO_SHARE config example launch)
+autoware_ament_auto_package(
+  EXPORT_LIBRARY_TARGETS
+  USE_SCOPED_HEADER_INSTALL_DIR INSTALL_TO_SHARE config example launch
+)

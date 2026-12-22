@@ -14,8 +14,8 @@
 
 #include "autoware/predicted_path_postprocessor/processor/refine_penetration_by_static_objects.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <autoware_utils_geometry/geometry.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 
 #include <unique_identifier_msgs/msg/uuid.hpp>
 
@@ -42,7 +42,8 @@ protected:
     rclcpp::init(0, nullptr);
 
     const auto package_dir =
-      ament_index_cpp::get_package_share_directory("autoware_predicted_path_postprocessor");
+      autoware_utils_system::get_package_share_path("autoware_predicted_path_postprocessor")
+        .string();
 
     auto node_options = rclcpp::NodeOptions();
     node_options.arguments(

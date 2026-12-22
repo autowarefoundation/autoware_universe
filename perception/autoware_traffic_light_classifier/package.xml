@@ -17,8 +17,8 @@
 
   <build_depend>ament_cmake_gtest</build_depend>
   <build_depend>autoware_cmake</build_depend>
+  <build_depend>autoware_utils_image_transport</build_depend>
 
-  <depend>ament_index_cpp</depend>
   <depend>autoware_cuda_dependency_meta</depend>
   <depend>autoware_cuda_utils</depend>
   <depend>autoware_tensorrt_classifier</depend>
@@ -34,6 +34,7 @@
   <depend>sensor_msgs</depend>
   <depend>tier4_perception_msgs</depend>
   <test_depend>ament_cmake_ros</test_depend>
+  <test_depend>autoware_utils_system</test_depend>
 
   <export>
     <build_type>ament_cmake</build_type>

@@ -15,6 +15,7 @@
 #include "system_monitor/boost_process.hpp"
 #include "system_monitor/process_monitor/process_monitor.hpp"
 
+#include <rclcpp/executors/single_threaded_executor.hpp>
 #include <rclcpp/rclcpp.hpp>
 
 #include <boost/algorithm/string.hpp>
@@ -223,6 +224,14 @@ protected:
 
   void TearDown() { rclcpp::shutdown(); }
 
+  void publishAndSpin()
+  {
+    monitor_->update();
+    rclcpp::WallRate(2).sleep();
+    rclcpp::executors::SingleThreadedExecutor executor;
+    executor.spin_node_some(monitor_->get_node_base_interface());
+  }
+
   bool findValue(const DiagStatus status, const std::string & key, std::string & value)  // NOLINT
   {
     for (auto itr = status.values.begin(); itr != status.values.end(); ++itr) {
@@ -293,12 +302,7 @@ DummyProcFilePair dummy_proc_pairs[] = {
 TEST_F(ProcessMonitorTestSuite, tasksSummaryTest)
 {
   monitor_->forceTimerEvent();
-  // Publish topic
-  monitor_->update();
-
-  // Give time to publish
-  rclcpp::WallRate(2).sleep();
-  rclcpp::spin_some(monitor_->get_node_base_interface());
+  publishAndSpin();
 
   // Verify
   DiagStatus status;
@@ -309,12 +313,7 @@ TEST_F(ProcessMonitorTestSuite, tasksSummaryTest)
 TEST_F(ProcessMonitorTestSuite, highLoadProcTest)
 {
   monitor_->forceTimerEvent();
-  // Publish topic
-  monitor_->update();
-
-  // Give time to publish
-  rclcpp::WallRate(2).sleep();
-  rclcpp::spin_some(monitor_->get_node_base_interface());
+  publishAndSpin();
 
   // Verify
   DiagStatus status;
@@ -329,12 +328,7 @@ TEST_F(ProcessMonitorTestSuite, highLoadProcTest)
 TEST_F(ProcessMonitorTestSuite, highMemProcTest)
 {
   monitor_->forceTimerEvent();
-  // Publish topic
-  monitor_->update();
-
-  // Give time to publish
-  rclcpp::WallRate(2).sleep();
-  rclcpp::spin_some(monitor_->get_node_base_interface());
+  publishAndSpin();
 
   // Verify
   DiagStatus status;
@@ -365,12 +359,7 @@ TEST_P(ProcessMonitorTestSuiteWithDummyProc, dummyProcTest)
 
   monitor_->forceTimerEvent();
 
-  // Publish topic
-  monitor_->update();
-
-  // Give time to publish
-  rclcpp::WallRate(2).sleep();
-  rclcpp::spin_some(monitor_->get_node_base_interface());
+  publishAndSpin();
 
   const std::string resultFilePath = test_data_dir + "/result";
   const std::string expectedFilePath = test_data_dir + "/expected";
@@ -410,12 +399,7 @@ TEST_P(ProcessMonitorTestSuiteWithDummyProcPair, dummyProcPairTest)
   ASSERT_EQ(result2, 0);
   monitor_->forceTimerEvent();
 
-  // Publish topic
-  monitor_->update();
-
-  // Give time to publish
-  rclcpp::WallRate(2).sleep();
-  rclcpp::spin_some(monitor_->get_node_base_interface());
+  publishAndSpin();
 
   const std::string resultFilePath = test_data_dir + "/result";
   const std::string expectedFilePath = test_data_dir + "/expected";

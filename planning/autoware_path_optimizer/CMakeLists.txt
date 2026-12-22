@@ -83,13 +83,13 @@ rclcpp_components_register_node(${PROJECT_NAME}
 
 if(BUILD_TESTING)
   ament_add_ros_isolated_gtest(test_${PROJECT_NAME} test/test_path_optimizer_node_interface.cpp)
-  target_link_libraries(test_${PROJECT_NAME} ${PROJECT_NAME})
+  target_link_libraries(test_${PROJECT_NAME} ${PROJECT_NAME} ${autoware_utils_system_TARGETS})
 endif()
 
-ament_auto_package(INSTALL_TO_SHARE launch config rviz)
+list(APPEND ${PROJECT_NAME}_TARGETS acados_interface)
+autoware_ament_auto_package(EXPORT_LIBRARY_TARGETS INSTALL_TO_SHARE launch config rviz)
 
 install(PROGRAMS scripts/calculation_time_plotter.py DESTINATION lib/${PROJECT_NAME})
-install(TARGETS acados_interface LIBRARY DESTINATION lib)
 install(FILES src/acados_mpc/include/acados_interface.hpp
   DESTINATION include/autoware/path_optimizer)
 

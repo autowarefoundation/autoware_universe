@@ -36,7 +36,6 @@
 #include <QSpinBox>
 #include <QString>
 #include <QVBoxLayout>
-#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <rviz_common/panel.hpp>
 

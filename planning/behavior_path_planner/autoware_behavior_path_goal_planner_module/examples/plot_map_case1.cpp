@@ -15,7 +15,6 @@
 #include "autoware/behavior_path_goal_planner_module/goal_searcher.hpp"
 #include "autoware/behavior_path_goal_planner_module/util.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <autoware/behavior_path_goal_planner_module/manager.hpp>
 #include <autoware/behavior_path_goal_planner_module/pull_over_planner/bezier_pull_over.hpp>
 #include <autoware/behavior_path_goal_planner_module/pull_over_planner/shift_pull_over.hpp>
@@ -31,6 +30,7 @@
 #include <autoware_lanelet2_extension/projection/mgrs_projector.hpp>
 #include <autoware_test_utils/mock_data_parser.hpp>
 #include <autoware_utils/geometry/boost_geometry.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 
 #include <autoware_internal_planning_msgs/msg/path_with_lane_id.hpp>
 #include <autoware_map_msgs/msg/lanelet_map_bin.hpp>
@@ -69,6 +69,7 @@ using autoware::behavior_path_planner::PullOverPath;
 using autoware::behavior_path_planner::utils::parking_departure::calcFeasibleDecelDistance;
 using autoware_internal_planning_msgs::msg::PathWithLaneId;
 using autoware_planning_msgs::msg::LaneletRoute;
+using autoware_utils_system::get_package_share_path;
 
 std::vector<std::string> g_colors = {
   "#F0F8FF", "#FAEBD7", "#00FFFF", "#7FFFD4", "#F0FFFF", "#F5F5DC", "#FFE4C4", "#000000", "#FFEBCD",
@@ -529,33 +530,32 @@ int main(int argc, char ** argv)
   node_options.arguments(
     std::vector<std::string>{
       "--ros-args", "--params-file",
-      ament_index_cpp::get_package_share_directory("autoware_behavior_path_planner") +
+      get_package_share_path("autoware_behavior_path_planner").string() +
         "/config/behavior_path_planner.param.yaml",
       "--params-file",
-      ament_index_cpp::get_package_share_directory("autoware_behavior_path_planner") +
+      get_package_share_path("autoware_behavior_path_planner").string() +
         "/config/drivable_area_expansion.param.yaml",
       "--params-file",
-      ament_index_cpp::get_package_share_directory("autoware_behavior_path_planner") +
+      get_package_share_path("autoware_behavior_path_planner").string() +
         "/config/scene_module_manager.param.yaml",
       "--params-file",
-      ament_index_cpp::get_package_share_directory("autoware_test_utils") +
-        "/config/test_common.param.yaml",
+      get_package_share_path("autoware_test_utils").string() + "/config/test_common.param.yaml",
       "--params-file",
-      ament_index_cpp::get_package_share_directory("autoware_test_utils") +
+      get_package_share_path("autoware_test_utils").string() +
         "/config/test_nearest_search.param.yaml",
       "--params-file",
-      ament_index_cpp::get_package_share_directory("autoware_test_utils") +
+      get_package_share_path("autoware_test_utils").string() +
         "/config/test_vehicle_info.param.yaml",
       "--params-file",
-      ament_index_cpp::get_package_share_directory("autoware_behavior_path_goal_planner_module") +
+      get_package_share_path("autoware_behavior_path_goal_planner_module").string() +
         "/config/goal_planner.param.yaml"});
   auto node = rclcpp::Node::make_shared("plot_map", node_options);
 
   auto planner_data = instantiate_planner_data(
     node,
-    ament_index_cpp::get_package_share_directory("autoware_test_utils") +
+    get_package_share_path("autoware_test_utils").string() +
       "/test_map/road_shoulder/lanelet2_map.osm",
-    ament_index_cpp::get_package_share_directory("autoware_behavior_path_goal_planner_module") +
+    get_package_share_path("autoware_behavior_path_goal_planner_module").string() +
       "/config/sample_planner_data_case1.yaml");
 
   lanelet::ConstLanelet current_route_lanelet;

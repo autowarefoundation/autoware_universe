@@ -29,6 +29,7 @@
 #include <pcl_conversions/pcl_conversions.h>
 #include <rcutils/filesystem.h>  // To be replaced by std::filesystem in C++17
 
+#include <cstddef>
 #include <string>
 
 namespace autoware::compare_map_segmentation
@@ -76,24 +77,34 @@ void CompareElevationMapFilterComponent::filter(
   }
 
   pcl::PointCloud<pcl::PointXYZ>::Ptr pcl_input(new pcl::PointCloud<pcl::PointXYZ>);
-  pcl::PointCloud<pcl::PointXYZ>::Ptr pcl_output(new pcl::PointCloud<pcl::PointXYZ>);
 
   elevation_map_.setTimestamp(input->header.stamp.nanosec);
   pcl::fromROSMsg(*input, *pcl_input);
-  pcl_output->points.reserve(pcl_input->points.size());
-  for (const auto & point : pcl_input->points) {
+  // Copy the kept points from the input, so that the output keeps all their fields.
+  const size_t point_step = input->point_step;
+  output.data.clear();
+  for (size_t i = 0; i < pcl_input->points.size(); ++i) {
+    const auto & point = pcl_input->points[i];
     if (elevation_map_.isInside(grid_map::Position(point.x, point.y))) {
       float elevation_value = elevation_map_.atPosition(
         layer_name_, grid_map::Position(point.x, point.y),
         grid_map::InterpolationMethods::INTER_LINEAR);
       const float height_diff = point.z - elevation_value;
       if (height_diff > height_diff_thresh_) {
-        pcl_output->points.push_back(point);
+        const auto begin = input->data.begin() + static_cast<std::ptrdiff_t>(i * point_step);
+        output.data.insert(
+          output.data.end(), begin, begin + static_cast<std::ptrdiff_t>(point_step));
       }
     }
   }
 
-  pcl::toROSMsg(*pcl_output, output);
+  output.fields = input->fields;
+  output.is_bigendian = input->is_bigendian;
+  output.point_step = input->point_step;
+  output.height = 1;
+  output.width = static_cast<uint32_t>(output.data.size() / point_step);
+  output.row_step = static_cast<uint32_t>(output.data.size());
+  output.is_dense = input->is_dense;
   output.header.stamp = input->header.stamp;
   output.header.frame_id = elevation_map_.getFrameId();
 }

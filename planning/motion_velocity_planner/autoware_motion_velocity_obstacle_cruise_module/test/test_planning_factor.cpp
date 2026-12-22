@@ -15,6 +15,7 @@
 #include "obstacle_cruise_module.hpp"
 
 #include <autoware_test_utils/autoware_test_utils.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 
 #include <gtest/gtest.h>
 
@@ -31,14 +32,15 @@ protected:
 
     auto node_options = rclcpp::NodeOptions{};
     const auto autoware_test_utils_dir =
-      ament_index_cpp::get_package_share_directory("autoware_test_utils");
+      autoware_utils_system::get_package_share_path("autoware_test_utils").string();
     std::vector<std::string> yaml_files = {
       autoware_test_utils_dir + "/config/test_motion_velocity_planner.param.yaml",
       autoware_test_utils_dir + "/config/test_common.param.yaml",
       autoware_test_utils_dir + "/config/test_nearest_search.param.yaml",
       autoware_test_utils_dir + "/config/test_vehicle_info.param.yaml",
-      ament_index_cpp::get_package_share_directory(
-        "autoware_motion_velocity_obstacle_cruise_module") +
+      autoware_utils_system::get_package_share_path(
+        "autoware_motion_velocity_obstacle_cruise_module")
+          .string() +
         "/config/obstacle_cruise.param.yaml"};
     autoware::test_utils::updateNodeOptions(node_options, yaml_files);
 

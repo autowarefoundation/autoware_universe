@@ -14,7 +14,8 @@
 
 #include "roi_visualizer_node.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
+#include <autoware_utils_image_transport/image_transport.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 #include <rclcpp/rclcpp.hpp>
 
 #if __has_include(<cv_bridge/cv_bridge.hpp>)
@@ -25,17 +26,23 @@
 
 #include <memory>
 #include <string>
+#include <type_traits>
 
 namespace
 {
-// message_filters on ROS 2 Lyrical and later takes rclcpp::QoS, and removed subscriber.h.
-auto to_message_filters_qos(const rclcpp::QoS & qos)
+// message_filters::Subscriber::subscribe() takes only rmw_qos_profile_t on Humble and Jazzy, and
+// only rclcpp::QoS on Lyrical.
+template <typename SubscriberT>
+void subscribe_with_qos(
+  SubscriberT & subscriber, rclcpp::Node * node, const std::string & topic, const rclcpp::QoS & qos)
 {
-#if __has_include(<message_filters/subscriber.h>)
-  return qos.get_rmw_qos_profile();
-#else
-  return qos;
-#endif
+  // Cppcheck 2.13 cannot parse a bare decltype as the return type, and it wants const for auto &.
+  auto accepts_qos = [](auto && s) -> std::void_t<decltype(s.subscribe(node, topic, qos))> {};
+  if constexpr (std::is_invocable_v<decltype(accepts_qos), SubscriberT &>) {
+    subscriber.subscribe(node, topic, qos);
+  } else {
+    subscriber.subscribe(node, topic, qos.get_rmw_qos_profile());
+  }
 }
 }  // namespace
 
@@ -44,7 +51,7 @@ namespace autoware::traffic_light
 TrafficLightRoiVisualizerNode::TrafficLightRoiVisualizerNode(const rclcpp::NodeOptions & options)
 : Node("traffic_light_roi_visualizer_node", options),
   visualizer_(
-    ament_index_cpp::get_package_share_directory("autoware_traffic_light_visualization") +
+    autoware_utils_system::get_package_share_path("autoware_traffic_light_visualization").string() +
     "/images/")
 {
   using std::placeholders::_1;
@@ -70,8 +77,8 @@ TrafficLightRoiVisualizerNode::TrafficLightRoiVisualizerNode(const rclcpp::NodeO
     this, get_clock(), 100ms, std::bind(&TrafficLightRoiVisualizerNode::connect_cb, this));
 
   if (use_image_transport_) {
-    image_pub_ = image_transport::create_publisher(
-      this, "~/output/image", rclcpp::QoS{1}.get_rmw_qos_profile());
+    image_pub_ =
+      autoware_utils_image_transport::create_publisher(*this, "~/output/image", rclcpp::QoS{1});
   } else {
     auto qos = rclcpp::QoS(1);
     simple_image_pub_ = this->create_publisher<sensor_msgs::msg::Image>("~/output/image", qos);
@@ -94,12 +101,12 @@ void TrafficLightRoiVisualizerNode::connect_cb()
       rough_roi_sub_.unsubscribe();
     }
   } else if (!image_sub_.getSubscriber()) {
-    image_sub_.subscribe(this, "~/input/image", "raw", rmw_qos_profile_sensor_data);
-    roi_sub_.subscribe(this, "~/input/rois", to_message_filters_qos(rclcpp::QoS{1}));
-    traffic_signals_sub_.subscribe(
-      this, "~/input/traffic_signals", to_message_filters_qos(rclcpp::QoS{1}));
+    autoware_utils_image_transport::subscribe(
+      *this, image_sub_, "~/input/image", "raw", rclcpp::SensorDataQoS{});
+    subscribe_with_qos(roi_sub_, this, "~/input/rois", rclcpp::QoS{1});
+    subscribe_with_qos(traffic_signals_sub_, this, "~/input/traffic_signals", rclcpp::QoS{1});
     if (use_high_accuracy_detection_) {
-      rough_roi_sub_.subscribe(this, "~/input/rough/rois", to_message_filters_qos(rclcpp::QoS{1}));
+      subscribe_with_qos(rough_roi_sub_, this, "~/input/rough/rois", rclcpp::QoS{1});
     }
   }
 }

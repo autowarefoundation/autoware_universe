@@ -110,6 +110,11 @@ void VoxelGridDownsampleFilterComponent::faster_filter(
   faster_voxel_filter.set_voxel_size(voxel_size_x_, voxel_size_y_, voxel_size_z_);
   faster_voxel_filter.set_field_offsets(input, this->get_logger());
   faster_voxel_filter.filter(input, output, transform_info, this->get_logger());
+  // The centroids were transformed to input_frame. FilterBase does not set this frame itself,
+  // because not every filter on the new API transforms its output.
+  if (transform_info.need_transform) {
+    output.header.frame_id = tf_input_frame_;
+  }
 }
 
 rcl_interfaces::msg::SetParametersResult VoxelGridDownsampleFilterComponent::param_callback(

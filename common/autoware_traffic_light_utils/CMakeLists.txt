@@ -19,4 +19,4 @@ if(BUILD_TESTING)
   target_link_libraries(test_traffic_light_utils ${PROJECT_NAME})
 endif()
 
-ament_auto_package()
+autoware_ament_auto_package(EXPORT_LIBRARY_TARGETS)

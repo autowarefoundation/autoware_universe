@@ -28,7 +28,7 @@ target_link_libraries(${trajectory_ranker_lib_target}
 )
 
 target_compile_options(${trajectory_ranker_lib_target} PUBLIC
-  -Wno-error=deprecated-declarations
+  $<BUILD_INTERFACE:-Wno-error=deprecated-declarations>
 )
 
 ament_auto_add_library(${PROJECT_NAME}_plugins SHARED
@@ -85,10 +85,13 @@ if(BUILD_TESTING)
   target_link_libraries(test_trajectory_ranker_integration
     ${trajectory_ranker_lib_target}
     ${PROJECT_NAME}_plugins
+    ${autoware_utils_system_TARGETS}
   )
 endif()
 
-ament_auto_package(
+list(APPEND ${PROJECT_NAME}_TARGETS ${PROJECT_NAME}_param)
+autoware_ament_auto_package(
+  EXPORT_LIBRARY_TARGETS
   INSTALL_TO_SHARE
   config
 )

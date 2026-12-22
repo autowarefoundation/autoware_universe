@@ -71,9 +71,7 @@ ament_auto_add_library(${PROJECT_NAME} SHARED
   src/tensorrt_yolox_detector.cpp
 )
 
-ament_target_dependencies(${PROJECT_NAME}
-  OpenCV
-)
+target_link_libraries(${PROJECT_NAME} opencv_core opencv_imgproc opencv_imgcodecs opencv_dnn)
 
 if(TRT_AVAIL AND CUDA_AVAIL)
   # Officially, add_library supports .cu file compilation.
@@ -105,7 +103,7 @@ if(TRT_AVAIL AND CUDA_AVAIL)
 
   target_include_directories(${PROJECT_NAME}_gpu_preprocess PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include/${PROJECT_NAME}>
+    $<INSTALL_INTERFACE:include>
   )
 
   target_link_libraries(${PROJECT_NAME}
@@ -113,10 +111,7 @@ if(TRT_AVAIL AND CUDA_AVAIL)
     ${PROJECT_NAME}_gpu_preprocess
   )
 
-  install(
-    TARGETS ${PROJECT_NAME}_gpu_preprocess
-    LIBRARY DESTINATION lib
-  )
+  list(APPEND ${PROJECT_NAME}_TARGETS ${PROJECT_NAME}_gpu_preprocess)
 else()
   target_link_libraries(${PROJECT_NAME}
     ${autoware_tensorrt_common_LIBRARIES}
@@ -131,11 +126,11 @@ ament_auto_add_library(yolox_single_image_inference_node SHARED
   src/yolox_single_image_inference_node.cpp
 )
 
-ament_target_dependencies(yolox_single_image_inference_node
-  OpenCV
-)
-
 target_link_libraries(yolox_single_image_inference_node
+  opencv_core
+  opencv_imgproc
+  opencv_imgcodecs
+  opencv_highgui
   ${PROJECT_NAME}
   stdc++fs
 )
@@ -153,13 +148,7 @@ ament_auto_add_library(${PROJECT_NAME}_node SHARED
   src/tensorrt_yolox_node.cpp
 )
 
-ament_target_dependencies(${PROJECT_NAME}_node
-  OpenCV
-)
-
-target_link_libraries(${PROJECT_NAME}_node
-  ${PROJECT_NAME}
-)
+target_link_libraries(${PROJECT_NAME}_node opencv_core ${PROJECT_NAME})
 
 target_compile_definitions(${PROJECT_NAME}_node PRIVATE
   TENSORRT_VERSION_MAJOR=${TENSORRT_VERSION_MAJOR}
@@ -207,7 +196,7 @@ if(BUILD_TESTING)
   endif()
 endif()
 
-autoware_ament_auto_package(INSTALL_TO_SHARE
+autoware_ament_auto_package(EXPORT_LIBRARY_TARGETS INSTALL_TO_SHARE
   launch
   config
 )

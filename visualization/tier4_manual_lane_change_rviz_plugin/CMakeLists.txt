@@ -27,16 +27,13 @@ add_library(tier4_manual_lane_change_rviz_plugin SHARED
 )
 
 # Link libraries
-ament_target_dependencies(tier4_manual_lane_change_rviz_plugin
-  rclcpp
-  std_msgs
-  rviz_common
-  autoware_planning_msgs
-  tier4_external_api_msgs
-  tier4_planning_msgs
-)
-
 target_link_libraries(tier4_manual_lane_change_rviz_plugin
+  ${rclcpp_TARGETS}
+  ${std_msgs_TARGETS}
+  ${rviz_common_TARGETS}
+  ${autoware_planning_msgs_TARGETS}
+  ${tier4_external_api_msgs_TARGETS}
+  ${tier4_planning_msgs_TARGETS}
   Qt${QT_VERSION_MAJOR}::Widgets
 )
 

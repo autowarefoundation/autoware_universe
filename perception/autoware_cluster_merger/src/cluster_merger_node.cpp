@@ -18,18 +18,23 @@
 
 #include <memory>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 namespace
 {
-// message_filters on ROS 2 Lyrical and later takes rclcpp::QoS, and removed subscriber.h.
+// The constructor of message_filters::Subscriber takes only rmw_qos_profile_t on Humble and Jazzy,
+// and only rclcpp::QoS on Lyrical.
+template <typename SubscriberT>
 auto to_message_filters_qos(const rclcpp::QoS & qos)
 {
-#if __has_include(<message_filters/subscriber.h>)
-  return qos.get_rmw_qos_profile();
-#else
-  return qos;
-#endif
+  if constexpr (
+    std::is_constructible_v<
+      SubscriberT, rclcpp::Node *, const std::string &, const rclcpp::QoS &>) {
+    return qos;
+  } else {
+    return qos.get_rmw_qos_profile();
+  }
 }
 }  // namespace
 
@@ -40,8 +45,10 @@ ClusterMergerNode::ClusterMergerNode(const rclcpp::NodeOptions & node_options)
 : rclcpp::Node("cluster_merger_node", node_options),
   tf_buffer_(get_clock()),
   tf_listener_(tf_buffer_),
-  objects0_sub_(this, "input/cluster0", to_message_filters_qos(rclcpp::QoS{1})),
-  objects1_sub_(this, "input/cluster1", to_message_filters_qos(rclcpp::QoS{1})),
+  objects0_sub_(
+    this, "input/cluster0", to_message_filters_qos<decltype(objects0_sub_)>(rclcpp::QoS{1})),
+  objects1_sub_(
+    this, "input/cluster1", to_message_filters_qos<decltype(objects1_sub_)>(rclcpp::QoS{1})),
   sync_(SyncPolicy(10), objects0_sub_, objects1_sub_)
 {
   output_frame_id_ = declare_parameter<std::string>("output_frame_id");

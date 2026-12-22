@@ -11,7 +11,7 @@ add_compile_options(-Wno-deprecated-declarations)
 
 find_package(CUDA)
 find_package(TENSORRT)
-find_package(OpenCV REQUIRED)
+find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs)
 
 if(NOT (${CUDA_FOUND} AND ${TENSORRT_FOUND}))
   message(WARNING "cuda, tensorrt libraries are not found")
@@ -22,10 +22,8 @@ ament_auto_add_library(${PROJECT_NAME} SHARED
   src/tensorrt_classifier.cpp
 )
 
-ament_target_dependencies(${PROJECT_NAME}
-  rclcpp
-  OpenCV
-)
+target_include_directories(${PROJECT_NAME} SYSTEM PUBLIC ${OpenCV_INCLUDE_DIRS})
+target_link_libraries(${PROJECT_NAME} opencv_core opencv_imgproc opencv_imgcodecs)
 
   list(APPEND CUDA_NVCC_FLAGS "-gencode arch=compute_75,code=sm_75")
   list(APPEND CUDA_NVCC_FLAGS "-gencode arch=compute_86,code=sm_86")
@@ -51,7 +49,7 @@ cuda_add_library(${PROJECT_NAME}_gpu_preprocess
 target_include_directories(${PROJECT_NAME}_gpu_preprocess
   PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include/${PROJECT_NAME}>
+    $<INSTALL_INTERFACE:include>
     ${TENSORRT_INCLUDE_DIRS}
 )
 
@@ -59,11 +57,6 @@ target_link_libraries(${PROJECT_NAME}
   ${TENSORRT_LIBRARIES}
   ${PROJECT_NAME}_gpu_preprocess
   stdc++fs
-)
-
-install(
-  TARGETS ${PROJECT_NAME}_gpu_preprocess
-  LIBRARY DESTINATION lib
 )
 
 target_compile_definitions(${PROJECT_NAME} PRIVATE
@@ -82,4 +75,5 @@ ament_export_dependencies(CUDA)
 ament_export_dependencies(tensorrt_cmake_module)
 ament_export_dependencies(TENSORRT)
 
-ament_auto_package()
+list(APPEND ${PROJECT_NAME}_TARGETS ${PROJECT_NAME}_gpu_preprocess)
+autoware_ament_auto_package(EXPORT_LIBRARY_TARGETS)

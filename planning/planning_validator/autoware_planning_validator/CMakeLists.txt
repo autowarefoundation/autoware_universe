@@ -18,11 +18,6 @@ ament_auto_add_library(autoware_planning_validator_component SHARED
   src/utils.cpp
 )
 
-ament_target_dependencies(autoware_planning_validator_component
-  autoware_adapi_v1_msgs
-  autoware_agnocast_wrapper
-)
-
 autoware_agnocast_wrapper_register_node(${PROJECT_NAME}_component
   PLUGIN "autoware::planning_validator::PlanningValidatorNode"
   EXECUTABLE ${PROJECT_NAME}_node
@@ -61,19 +56,17 @@ if(BUILD_TESTING AND NOT "$ENV{ENABLE_AGNOCAST}" STREQUAL "1")
     test/src/test_main.cpp
     test/src/test_planning_validator_node_interface.cpp
   )
-  ament_target_dependencies(test_autoware_planning_validator
-    rclcpp
-    autoware_planning_msgs
-    autoware_planning_validator_test_utils
-  )
   target_link_libraries(test_autoware_planning_validator
+    ${rclcpp_TARGETS}
+    ${autoware_planning_msgs_TARGETS}
+    ${autoware_planning_validator_test_utils_TARGETS}
     ${PROJECT_NAME}_component
-    ${autoware_planning_validator_test_utils_LIBRARIES}
+    ${autoware_utils_system_TARGETS}
   )
   set_tests_properties(test_autoware_planning_validator PROPERTIES TIMEOUT 120)
 endif()
 
-ament_auto_package(INSTALL_TO_SHARE
+autoware_ament_auto_package(EXPORT_LIBRARY_TARGETS INSTALL_TO_SHARE
   config
   launch
 )

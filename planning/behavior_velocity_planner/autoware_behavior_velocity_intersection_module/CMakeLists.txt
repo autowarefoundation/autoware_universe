@@ -37,7 +37,7 @@ target_link_libraries(${PROJECT_NAME}
   ${OpenCV_LIBRARIES}
 )
 
-ament_auto_package(INSTALL_TO_SHARE config test_data)
+autoware_ament_auto_package(EXPORT_LIBRARY_TARGETS INSTALL_TO_SHARE config test_data)
 
 if(BUILD_TESTING)
   find_package(ament_cmake_ros REQUIRED)
@@ -50,6 +50,7 @@ if(BUILD_TESTING)
   target_link_libraries(test_${PROJECT_NAME}
     ${PROJECT_NAME}
     yaml-cpp
+    ${autoware_utils_system_TARGETS}
   )
 endif()
 

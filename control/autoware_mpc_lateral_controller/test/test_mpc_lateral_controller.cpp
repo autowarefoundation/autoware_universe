@@ -595,6 +595,68 @@ TEST(MpcLateralControllerTest, KinematicsNoDelayModelSteersAnArcAtTheAngleTheRad
   EXPECT_NEAR(command, angle_holding_the_circle, arc_relative_tolerance * angle_holding_the_circle);
 }
 
+TEST(MpcLateralControllerTest, UpdatedDelayMatchesTheSameDelayAtConstruction)
+{
+  auto config = make_default_config();
+  config.input_delay = 0.17;
+  config.use_steer_prediction = true;
+  MpcLateralController updated(config, no_log);
+  auto param = updated.mpcParam();
+  param.input_delay = 3 * ctrl_period;
+  updated.setMpcParam(param);
+
+  config.input_delay = param.input_delay;
+  MpcLateralController reference(config, no_log);
+  auto clock = CycleClock().first_at(0.0).every(ctrl_period);
+  const auto input = Input().following(left_curve_path()).planned_at(3.0).driving_at(3.0);
+  for (int i = 0; i < 12; ++i) {
+    const auto stamp = at(clock.next_cycle());
+    const auto actual = updated.runDetailed(input, stamp);
+    const auto expected = reference.runDetailed(input, stamp);
+    ASSERT_TRUE(actual.mpc.result);
+    ASSERT_TRUE(expected.mpc.result);
+    EXPECT_FLOAT_EQ(
+      actual.output.control_cmd.steering_tire_angle,
+      expected.output.control_cmd.steering_tire_angle);
+  }
+}
+
+TEST(MpcLateralControllerTest, ChangingDelayDuringATurnPreservesTheSteeringEstimate)
+{
+  auto config = make_default_config();
+  config.use_steer_prediction = true;
+  MpcLateralController controller(config, no_log);
+  auto clock = CycleClock().first_at(10.0).every(ctrl_period);
+  const auto input = Input().following(left_curve_path()).planned_at(3.0).driving_at(3.0);
+  constexpr size_t predicted_steer = 16;  // MPC diagnostic channel
+  std::vector<double> commands;
+  double before = 0.0;
+  for (int i = 0; i < 20; ++i) {
+    const auto cycle = controller.runDetailed(input, at(clock.next_cycle()));
+    ASSERT_TRUE(cycle.mpc.result);
+    commands.push_back(cycle.mpc.ctrl_cmd.steering_tire_angle);
+    before = cycle.mpc.diagnostic.data.at(predicted_steer);
+  }
+  ASSERT_GT(before, 0.0);
+
+  auto param = controller.mpcParam();
+  const double decay = std::exp(-ctrl_period / param.steer_tau);
+  for (const size_t delay_steps : {3U, 0U, 5U, 2U}) {
+    SCOPED_TRACE(delay_steps);
+    param.input_delay = delay_steps * ctrl_period;
+    controller.setMpcParam(param);
+
+    // The command issued this many cycles ago acts over the next interval.
+    const double applied = commands.at(commands.size() - 1 - delay_steps);
+    const auto next = controller.runDetailed(input, at(clock.next_cycle()));
+    ASSERT_TRUE(next.mpc.result);
+    const double predicted = next.mpc.diagnostic.data.at(predicted_steer);
+    EXPECT_NEAR(predicted, decay * before + (1.0 - decay) * applied, 1e-6);
+    before = predicted;
+    commands.push_back(next.mpc.ctrl_cmd.steering_tire_angle);
+  }
+}
+
 /// use_steer_prediction selects where the optimisation gets its initial angle. One source
 /// is the measurement. The other is an estimate derived from the commands already issued.
 /// The measured angle here is away from zero, and the commands issued along a straight path

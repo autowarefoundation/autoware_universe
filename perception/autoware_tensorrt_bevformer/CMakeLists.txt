@@ -131,17 +131,10 @@ if(TRT_AVAIL AND CUDA_AVAIL)
     src/preprocessing/augmentation_transforms.cpp
   )
 
+  find_package(Eigen3 REQUIRED)
   ament_auto_add_library(${PROJECT_NAME} SHARED ${SOURCES})
-  ament_target_dependencies(${PROJECT_NAME}
-    rclcpp
-    std_msgs
-    visualization_msgs
-    tf2_geometry_msgs
-    ament_index_cpp
-    Eigen3
-  )
-
   target_link_libraries(${PROJECT_NAME}
+    Eigen3::Eigen
     ${CUDA_LIBRARIES}
     ${OpenCV_LIBRARIES}
     ${NVINFER}

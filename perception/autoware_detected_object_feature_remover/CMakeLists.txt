@@ -6,12 +6,7 @@ find_package(autoware_agnocast_wrapper REQUIRED)
 autoware_package()
 
 find_package(PCL REQUIRED COMPONENTS common)
-find_package(OpenCV REQUIRED)
-
-set(DETECTED_OBJECT_FEATURE_REMOVER_DEPENDENCIES
-  PCL
-  OpenCV
-)
+find_package(OpenCV REQUIRED COMPONENTS core imgproc)
 
 ament_auto_add_library(${PROJECT_NAME} SHARED
   lib/convert.cpp
@@ -22,10 +17,7 @@ target_include_directories(${PROJECT_NAME} PRIVATE
   ${autoware_agnocast_wrapper_INCLUDE_DIRS}
 )
 
-ament_target_dependencies(${PROJECT_NAME}
-  ${DETECTED_OBJECT_FEATURE_REMOVER_DEPENDENCIES}
-  autoware_agnocast_wrapper
-)
+target_link_libraries(${PROJECT_NAME} ${PCL_LIBRARIES} opencv_core opencv_imgproc)
 
 autoware_agnocast_wrapper_setup(${PROJECT_NAME})
 
@@ -42,10 +34,6 @@ if(BUILD_TESTING AND (NOT "$ENV{ENABLE_AGNOCAST}" STREQUAL "1"))
     test/test_detected_object_feature_remover_node.cpp
   )
   target_link_libraries(test_${PROJECT_NAME} ${${PROJECT_NAME}_LIBRARIES})
-  ament_target_dependencies(test_${PROJECT_NAME}
-    ${${PROJECT_NAME}_FOUND_BUILD_DEPENDS}
-    ${${PROJECT_NAME}_FOUND_TEST_DEPENDS}
-  )
 endif()
 
 ament_auto_package(
