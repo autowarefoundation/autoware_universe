@@ -50,7 +50,7 @@
         },
         "pub_debug_grid": {
           "type": "boolean",
-          "description": "Flag to publish the debug grid.",
+          "description": "Earlier versions used this flag to publish the intermediate grid map. It now has no effect.",
           "default": false
         }
       },

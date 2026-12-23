@@ -101,7 +101,7 @@ If you set `downsample_input_pointcloud` to `true`, the input pointcloud will be
 | `map_resolution`              | double | The map cell resolution [m]                                                                                                      |
 | `grid_map_type`               | string | The type of grid map for estimating `UNKNOWN` region behind obstacle point clouds                                                |
 | `scan_origin`                 | string | The origin of the scan. It should be a sensor frame.                                                                             |
-| `pub_debug_grid`              | bool   | Whether to publish debug grid maps                                                                                               |
+| `pub_debug_grid`              | bool   | Earlier versions used this flag to publish the intermediate grid map. It now has no effect.                                      |
 | `downsample_input_pointcloud` | bool   | Whether to downsample the input pointclouds. The downsampled pointclouds are used for the ray tracing.                           |
 | `downsample_voxel_size`       | double | The voxel size for the downsampled pointclouds.                                                                                  |
 
@@ -126,14 +126,20 @@ In several places we have modified the external code written in BSD3 license.
 
 ## How to debug
 
-If `grid_map_type` is "OccupancyGridMapProjectiveBlindSpot" and `pub_debug_grid` is `true`, it is possible to check the each process of grid map generation by running
+Use RViz to see how ray tracing marks free, unknown and occupied cells. The viewer needs a `grid_map_msgs/msg/GridMap` from a recording or another publisher. The point cloud node publishes the final `nav_msgs/msg/OccupancyGrid`, which does not contain the intermediate layers.
+
+Start the viewer.
 
 ```shell
 ros2 launch autoware_probabilistic_occupancy_grid_map debug.launch.xml
 ```
 
-and visualizing the following occupancy grid map topics (which are listed in config/grid_map_param.yaml):
+In RViz, enable a Map display for each step you want to inspect. The viewer only publishes an output when it has a subscriber and the input contains the corresponding layer from [grid_map.param.yaml](config/grid_map.param.yaml).
 
-- `/perception/occupancy_grid_map/grid_1st_step`: `FREE` cells are filled
-- `/perception/occupancy_grid_map/grid_2nd_step`: `UNKNOWN` cells are filled
-- `/perception/occupancy_grid_map/grid_3rd_step`: `OCCUPIED` cells are filled
+| Ray tracing step    | Input layer               | RViz topic                                     |
+| ------------------- | ------------------------- | ---------------------------------------------- |
+| Mark free cells     | `filled_free_to_farthest` | `/perception/occupancy_grid_map/grid_1st_step` |
+| Mark unknown cells  | `added_unknown`           | `/perception/occupancy_grid_map/grid_2nd_step` |
+| Mark occupied cells | `added_obstacle`          | `/perception/occupancy_grid_map/grid_3rd_step` |
+
+Once RViz subscribes, play the recording or publish the grid map on `/perception/occupancy_grid_map/occupancy_grid_map_node/debug/grid_map`.

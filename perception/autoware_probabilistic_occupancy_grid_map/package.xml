@@ -41,6 +41,7 @@
   <depend>tf2_sensor_msgs</depend>
 
   <exec_depend>autoware_pointcloud_preprocessor</exec_depend>
+  <exec_depend>grid_map_visualization</exec_depend>
 
   <test_depend>ament_cmake_gtest</test_depend>
   <test_depend>ament_lint_auto</test_depend>
