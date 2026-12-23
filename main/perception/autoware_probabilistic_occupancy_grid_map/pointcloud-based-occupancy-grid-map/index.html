@@ -23667,7 +23667,7 @@ The ray trace is done by Bresenham's line algorithm.
 <tr>
 <td><code>pub_debug_grid</code></td>
 <td>bool</td>
-<td>Whether to publish debug grid maps</td>
+<td>Earlier versions used this flag to publish the intermediate grid map. It now has no effect.</td>
 </tr>
 <tr>
 <td><code>downsample_input_pointcloud</code></td>
@@ -23697,15 +23697,38 @@ The ray trace is done by Bresenham's line algorithm.
 <li>Since there is no special support for moving objects, the probability of existence is not increased for fast objects.</li>
 </ul>
 <h2 id="how-to-debug">How to debug<a class="headerlink" href="#how-to-debug" title="Permanent link">#</a></h2>
-<p>If <code>grid_map_type</code> is "OccupancyGridMapProjectiveBlindSpot" and <code>pub_debug_grid</code> is <code>true</code>, it is possible to check the each process of grid map generation by running</p>
+<p>Use RViz to see how ray tracing marks free, unknown and occupied cells. The viewer needs a <code>grid_map_msgs/msg/GridMap</code> from a recording or another publisher. The point cloud node publishes the final <code>nav_msgs/msg/OccupancyGrid</code>, which does not contain the intermediate layers.</p>
+<p>Start the viewer.</p>
 <div class="highlight"><pre><span></span><code>ros2<span class="w"> </span>launch<span class="w"> </span>autoware_probabilistic_occupancy_grid_map<span class="w"> </span>debug.launch.xml
 </code></pre></div>
-<p>and visualizing the following occupancy grid map topics (which are listed in config/grid_map_param.yaml):</p>
-<ul>
-<li><code>/perception/occupancy_grid_map/grid_1st_step</code>: <code>FREE</code> cells are filled</li>
-<li><code>/perception/occupancy_grid_map/grid_2nd_step</code>: <code>UNKNOWN</code> cells are filled</li>
-<li><code>/perception/occupancy_grid_map/grid_3rd_step</code>: <code>OCCUPIED</code> cells are filled</li>
-</ul></div>
+<p>In RViz, enable a Map display for each step you want to inspect. The viewer only publishes an output when it has a subscriber and the input contains the corresponding layer from <a href="config/grid_map.param.yaml">grid_map.param.yaml</a>.</p>
+<table>
+<thead>
+<tr>
+<th>Ray tracing step</th>
+<th>Input layer</th>
+<th>RViz topic</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mark free cells</td>
+<td><code>filled_free_to_farthest</code></td>
+<td><code>/perception/occupancy_grid_map/grid_1st_step</code></td>
+</tr>
+<tr>
+<td>Mark unknown cells</td>
+<td><code>added_unknown</code></td>
+<td><code>/perception/occupancy_grid_map/grid_2nd_step</code></td>
+</tr>
+<tr>
+<td>Mark occupied cells</td>
+<td><code>added_obstacle</code></td>
+<td><code>/perception/occupancy_grid_map/grid_3rd_step</code></td>
+</tr>
+</tbody>
+</table>
+<p>Once RViz subscribes, play the recording or publish the grid map on <code>/perception/occupancy_grid_map/occupancy_grid_map_node/debug/grid_map</code>.</p></div>
 
 
 
