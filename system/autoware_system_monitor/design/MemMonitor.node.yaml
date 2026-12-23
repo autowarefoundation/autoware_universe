@@ -20,9 +20,15 @@ publishers:
   - name: diagnostics
     message_type: diagnostic_msgs/msg/DiagnosticArray
     global: /diagnostics
+    qos:
+      reliability: reliable
+      durability: volatile
   - name: memory_status
     message_type: tier4_external_api_msgs/msg/MemoryStatus
     remap_target: ~/memory_status
+    qos:
+      reliability: reliable
+      durability: transient_local
 
 # parameters
 param_files:

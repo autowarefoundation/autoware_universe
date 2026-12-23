@@ -34,10 +34,16 @@ publishers:
     message_type: tier4_system_msgs/msg/DiagGraphStatus
     description: Level of every graph unit at the aggregation rate.
     remap_target: ~/status
+    qos:
+      reliability: reliable
+      durability: volatile
   - name: unknowns
     message_type: diagnostic_msgs/msg/DiagnosticArray
     description: Diagnostic statuses that match no graph leaf.
     remap_target: ~/unknowns
+    qos:
+      reliability: reliable
+      durability: volatile
   - name: command_mode_availability
     message_type: tier4_system_msgs/msg/CommandModeAvailability
     description: Availability of each command mode mapped from the graph units (use_command_mode_mappings).
@@ -46,10 +52,16 @@ publishers:
     message_type: tier4_system_msgs/msg/DrivingModeFlag
     description: Availability flag of each driving mode mapped from the graph units (use_driving_mode_mappings).
     remap_target: /system/driving_mode/available
+    qos:
+      reliability: reliable
+      durability: volatile
   - name: driving_mode_continuable
     message_type: tier4_system_msgs/msg/DrivingModeFlag
     description: Continuable flag of each driving mode mapped from the graph units (use_driving_mode_mappings).
     remap_target: /system/driving_mode/continuable
+    qos:
+      reliability: reliable
+      durability: volatile
 
 servers:
   - name: reset

@@ -32,14 +32,29 @@ subscribers:
 publishers:
   - name: actuation_cmd
     message_type: tier4_vehicle_msgs/msg/ActuationCommandStamped
+    qos:
+      reliability: reliable
+      durability: volatile
   - name: steering_status
     message_type: autoware_vehicle_msgs/msg/SteeringReport
+    qos:
+      reliability: reliable
+      durability: volatile
   - name: control_component_latency
     message_type: autoware_internal_debug_msgs/msg/Float64Stamped
+    qos:
+      reliability: reliable
+      durability: volatile
   - name: compensated_control_cmd
     message_type: autoware_control_msgs/msg/Control
+    qos:
+      reliability: reliable
+      durability: volatile
   - name: steer_pid
     message_type: autoware_internal_debug_msgs/msg/Float32MultiArrayStamped
+    qos:
+      reliability: reliable
+      durability: volatile
 
 # parameters
 param_files:

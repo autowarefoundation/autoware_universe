@@ -70,6 +70,9 @@ publishers:
   - name: driving_mode/request
     message_type: tier4_system_msgs/msg/DrivingModeRequest
     remap_target: ~/system/driving_mode/request
+    qos:
+      reliability: reliable
+      durability: volatile
   - name: driving_mode/info
     message_type: tier4_system_msgs/msg/DrivingModeInfo
     remap_target: ~/system/driving_mode/info
@@ -80,6 +83,9 @@ publishers:
     message_type: diagnostic_msgs/msg/DiagnosticArray
     remap_target: ~/diagnostics
     global: /diagnostics
+    qos:
+      reliability: reliable
+      durability: volatile
 
 servers:
   - name: change_operation_mode

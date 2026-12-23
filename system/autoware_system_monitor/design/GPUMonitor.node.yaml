@@ -21,9 +21,15 @@ publishers:
   - name: diagnostics
     message_type: diagnostic_msgs/msg/DiagnosticArray
     global: /diagnostics
+    qos:
+      reliability: reliable
+      durability: volatile
   - name: gpu_status
     message_type: tier4_external_api_msgs/msg/GpuStatus
     remap_target: ~/gpu_status
+    qos:
+      reliability: reliable
+      durability: transient_local
 
 # parameters
 param_files:
