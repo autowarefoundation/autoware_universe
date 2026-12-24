@@ -85,11 +85,13 @@ cuda_add_library(cuda_pointcloud_preprocessor_lib SHARED
   src/cuda_concatenate_data/cuda_combine_cloud_handler_kernel.cu
   src/cuda_pointcloud_preprocessor/cuda_pointcloud_preprocessor.cu
   src/cuda_pointcloud_preprocessor/common_kernels.cu
+  src/cuda_pointcloud_preprocessor/masked_gather.cu
   src/cuda_pointcloud_preprocessor/outlier_kernels.cu
   src/cuda_outlier_filter/cuda_polar_voxel_noise_filter.cu
   src/cuda_pointcloud_preprocessor/undistort_kernels.cu
   src/cuda_downsample_filter/cuda_voxel_grid_downsample_filter.cu
   src/cuda_outlier_filter/cuda_polar_voxel_outlier_filter.cu
+  src/cuda_crop_box_filter/cuda_crop_box_filter.cu
 )
 
 target_link_libraries(cuda_pointcloud_preprocessor_lib
@@ -131,6 +133,7 @@ ament_auto_add_library(cuda_pointcloud_preprocessor SHARED
   src/cuda_downsample_filter/cuda_voxel_grid_downsample_filter_node.cpp
   src/cuda_outlier_filter/cuda_polar_voxel_outlier_filter_node.cpp
   src/cuda_outlier_filter/cuda_polar_voxel_noise_filter_node.cpp
+  src/cuda_crop_box_filter/cuda_crop_box_filter_node.cpp
 )
 
 target_link_libraries(cuda_pointcloud_preprocessor
@@ -168,6 +171,12 @@ rclcpp_components_register_node(cuda_pointcloud_preprocessor
   EXECUTABLE cuda_polar_voxel_noise_filter_node
 )
 
+# ========== CropBox filter ==========
+rclcpp_components_register_node(cuda_pointcloud_preprocessor
+  PLUGIN "autoware::cuda_pointcloud_preprocessor::CudaCropBoxFilterNode"
+  EXECUTABLE cuda_crop_box_filter_node
+)
+
 ################################################################################
 # Tests (registered here, after the library target exists)
 if(BUILD_TESTING)
@@ -200,6 +209,21 @@ if(BUILD_TESTING)
     ${CUDA_LIBRARIES}
   )
   target_include_directories(test_cuda_pointcloud_preprocessor SYSTEM PRIVATE
+    ${autoware_cuda_utils_INCLUDE_DIRS}
+    ${autoware_pointcloud_preprocessor_INCLUDE_DIRS}
+    ${autoware_point_types_INCLUDE_DIRS}
+    ${cuda_blackboard_INCLUDE_DIRS}
+  )
+
+  ament_add_gtest(test_cuda_crop_box_filter
+    test/test_cuda_crop_box_filter.cpp
+  )
+  target_link_libraries(test_cuda_crop_box_filter
+    cuda_pointcloud_preprocessor_lib
+    autoware_cuda_utils::autoware_cuda_utils
+    ${CUDA_LIBRARIES}
+  )
+  target_include_directories(test_cuda_crop_box_filter SYSTEM PRIVATE
     ${autoware_cuda_utils_INCLUDE_DIRS}
     ${autoware_pointcloud_preprocessor_INCLUDE_DIRS}
     ${autoware_point_types_INCLUDE_DIRS}

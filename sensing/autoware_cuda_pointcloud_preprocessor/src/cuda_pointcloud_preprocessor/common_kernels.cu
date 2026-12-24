@@ -19,7 +19,9 @@
 #include <autoware/cuda_utils/cuda_check_error.hpp>
 #include <autoware/point_types/types.hpp>
 
+#include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <type_traits>
 
 namespace autoware::cuda_pointcloud_preprocessor
@@ -83,19 +85,66 @@ __global__ void transformPointsKernel(
   }
 }
 
+namespace
+{
+
+__device__ __forceinline__ float3 transform_point(const TransformStruct & transform, const float3 p)
+{
+  return make_float3(
+    transform.m11 * p.x + transform.m12 * p.y + transform.m13 * p.z + transform.x,
+    transform.m21 * p.x + transform.m22 * p.y + transform.m23 * p.z + transform.y,
+    transform.m31 * p.x + transform.m32 * p.y + transform.m33 * p.z + transform.z);
+}
+
+/// Points of the preprocessor's own layout, already in the frame of the crop boxes.
+struct InputPointAccessor
+{
+  const InputPointType * points;
+
+  __device__ bool is_valid(const int idx) const { return points[idx].distance != 0.0f; }
+  __device__ float3 position(const int idx) const
+  {
+    return make_float3(points[idx].x, points[idx].y, points[idx].z);
+  }
+};
+
+/// Points of any layout with float x, y and z, moved to the frame of the crop boxes when read.
+struct PointCloud2Accessor
+{
+  const std::uint8_t * data;
+  PointCloud2Layout layout;
+  TransformStruct transform;
+
+  __device__ bool is_valid(const int) const { return true; }
+  __device__ float3 position(const int idx) const
+  {
+    // memcpy, because a PointCloud2 field may be unaligned
+    const std::uint8_t * point = data + static_cast<std::size_t>(idx) * layout.point_step;
+    float3 position;
+    memcpy(&position.x, point + layout.x_offset, sizeof(float));
+    memcpy(&position.y, point + layout.y_offset, sizeof(float));
+    memcpy(&position.z, point + layout.z_offset, sizeof(float));
+    return transform_point(transform, position);
+  }
+};
+
+}  // namespace
+
+template <typename PointAccessor>
 __global__ void cropBoxKernel(
-  InputPointType * __restrict__ d_points, std::uint32_t * __restrict__ output_crop_mask,
+  const PointAccessor points, std::uint32_t * __restrict__ output_crop_mask,
   std::uint8_t * __restrict__ output_nan_mask, int num_points,
   const CropBoxParameters * __restrict__ crop_box_parameters_ptr, int num_crop_boxes)
 {
   for (int idx = blockIdx.x * blockDim.x + threadIdx.x; idx < num_points;
        idx += blockDim.x * gridDim.x) {
-    if (d_points[idx].distance == 0.0f) {
+    if (!points.is_valid(idx)) {
       continue;
     }
-    const float x = d_points[idx].x;
-    const float y = d_points[idx].y;
-    const float z = d_points[idx].z;
+    const float3 position = points.position(idx);
+    const float x = position.x;
+    const float y = position.y;
+    const float z = position.z;
 
     if (!isfinite(x) || !isfinite(y) || !isfinite(z)) {
       output_nan_mask[idx] = 1;
@@ -126,6 +175,20 @@ __global__ void cropBoxKernel(
     }
 
     output_crop_mask[idx] = passed_crop_box_mask;
+  }
+}
+
+__global__ void transformPointsInPlaceKernel(
+  std::uint8_t * __restrict__ data, const PointCloud2Layout layout, const TransformStruct transform,
+  int num_points)
+{
+  for (int idx = blockIdx.x * blockDim.x + threadIdx.x; idx < num_points;
+       idx += blockDim.x * gridDim.x) {
+    const float3 position = PointCloud2Accessor{data, layout, transform}.position(idx);
+    std::uint8_t * point = data + static_cast<std::size_t>(idx) * layout.point_step;
+    memcpy(point + layout.x_offset, &position.x, sizeof(float));
+    memcpy(point + layout.y_offset, &position.y, sizeof(float));
+    memcpy(point + layout.z_offset, &position.z, sizeof(float));
   }
 }
 
@@ -194,8 +257,29 @@ void cropBoxLaunch(
   int threads_per_block, int blocks_per_grid, cudaStream_t & stream)
 {
   cropBoxKernel<<<blocks_per_grid, threads_per_block, 0, stream>>>(
-    d_points, output_crop_mask, output_nan_mask, num_points, crop_box_parameters_ptr,
-    num_crop_boxes);
+    InputPointAccessor{d_points}, output_crop_mask, output_nan_mask, num_points,
+    crop_box_parameters_ptr, num_crop_boxes);
+  CHECK_CUDA_ERROR(cudaGetLastError());
+}
+
+void cropBoxLaunch(
+  const std::uint8_t * data, const PointCloud2Layout & layout, const TransformStruct & transform,
+  std::uint32_t * output_crop_mask, std::uint8_t * output_nan_mask, int num_points,
+  const CropBoxParameters * crop_box_parameters_ptr, int num_crop_boxes, int threads_per_block,
+  int blocks_per_grid, cudaStream_t stream)
+{
+  cropBoxKernel<<<blocks_per_grid, threads_per_block, 0, stream>>>(
+    PointCloud2Accessor{data, layout, transform}, output_crop_mask, output_nan_mask, num_points,
+    crop_box_parameters_ptr, num_crop_boxes);
+  CHECK_CUDA_ERROR(cudaGetLastError());
+}
+
+void transformPointsInPlaceLaunch(
+  std::uint8_t * data, const PointCloud2Layout & layout, const TransformStruct & transform,
+  int num_points, int threads_per_block, int blocks_per_grid, cudaStream_t stream)
+{
+  transformPointsInPlaceKernel<<<blocks_per_grid, threads_per_block, 0, stream>>>(
+    data, layout, transform, num_points);
   CHECK_CUDA_ERROR(cudaGetLastError());
 }
 
