@@ -23,6 +23,7 @@
 
 #include <autoware_vehicle_info_utils/vehicle_info_utils.hpp>
 
+#include <limits>
 #include <memory>
 #include <string>
 #include <utility>
@@ -83,10 +84,13 @@ ControlCmdGate::ControlCmdGate(const rclcpp::NodeOptions & options)
     transition_filter_params.wheel_base = info.wheel_base_m;
   }
 
-  const auto inputs = declare_parameter<std::vector<int>>("inputs");
+  const auto inputs = declare_parameter<std::vector<int64_t>>("inputs");
   for (const auto & input : inputs) {
-    if (input == source_types::builtin || input == source_types::unknown) {
+    if (input <= source_types::reserved_max) {
       throw std::invalid_argument("input source '" + std::to_string(input) + "' is reserved");
+    }
+    if (input > std::numeric_limits<uint16_t>::max()) {
+      throw std::invalid_argument("input source '" + std::to_string(input) + "' is out of range");
     }
   }
 

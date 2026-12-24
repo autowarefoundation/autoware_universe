@@ -29,6 +29,7 @@ namespace autoware::control_command_gate::source_types
 
 constexpr uint16_t unknown = 0;
 constexpr uint16_t builtin = 1;
+constexpr uint16_t reserved_max = 9;  // IDs from 0 to this value are reserved.
 
 }  // namespace autoware::control_command_gate::source_types
 
