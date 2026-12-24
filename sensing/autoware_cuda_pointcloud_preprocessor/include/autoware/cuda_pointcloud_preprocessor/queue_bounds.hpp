@@ -50,8 +50,9 @@ bool is_sorted_by_stamp(const QueueT & queue)
   });
 }
 
-/// \brief Erases the entries older than `first_point_stamp`. `queue` must be sorted by stamp, and
-/// dropping a prefix keeps it that way.
+/// \brief Erases the entries older than `first_point_stamp`, except for the newest of them: the
+/// points take their velocity from it if no entry is stamped at or after them. `queue` must be
+/// sorted by stamp, and dropping a prefix keeps it that way.
 template <typename QueueT>
 void prune_old_queue_entries(QueueT & queue, const std::uint64_t first_point_stamp)
 {
@@ -60,28 +61,35 @@ void prune_old_queue_entries(QueueT & queue, const std::uint64_t first_point_sta
   const auto queue_it = std::lower_bound(
     queue.begin(), queue.end(), first_point_stamp,
     [](const auto & message, const auto stamp) { return stamp_nsec(message) < stamp; });
-  queue.erase(queue.begin(), queue_it);
+  if (queue_it != queue.begin()) {
+    queue.erase(queue.begin(), queue_it - 1);
+  }
 
   assert(is_sorted_by_stamp(queue));
 }
 
+/// \brief Sorts `messages` by stamp, keeping the arrival order of equal stamps, and erases those
+/// older than `first_point_stamp`, except for the newest of them.
 template <typename MessagePtrsT>
 void sort_and_prune_old_messages(MessagePtrsT & messages, const std::uint64_t first_point_stamp)
 {
-  const auto messages_it = std::remove_if(
-    messages.begin(), messages.end(),
-    [first_point_stamp](const auto & message) { return stamp_nsec(*message) < first_point_stamp; });
-  messages.erase(messages_it, messages.end());
-
   std::stable_sort(messages.begin(), messages.end(), [](const auto & lhs, const auto & rhs) {
     return stamp_nsec(*lhs) < stamp_nsec(*rhs);
   });
+
+  const auto messages_it = std::lower_bound(
+    messages.begin(), messages.end(), first_point_stamp,
+    [](const auto & message, const auto stamp) { return stamp_nsec(*message) < stamp; });
+  if (messages_it != messages.begin()) {
+    messages.erase(messages.begin(), messages_it - 1);
+  }
 }
 
 /**
- * \brief Prunes the entries older than `first_point_stamp` from both containers, sorts `messages`
- * by stamp, then drops the oldest of them until they fit the capacity `queue` leaves free. Both are
- * left sorted by stamp, with `queue.size() + messages.size() <= max_queue_size`.
+ * \brief Prunes the entries older than `first_point_stamp` from both containers, each keeping the
+ * newest of them, sorts `messages` by stamp, then drops the oldest of them until they fit the
+ * capacity `queue` leaves free. Both are left sorted by stamp, with
+ * `queue.size() + messages.size() <= max_queue_size`.
  * \return the number of messages dropped for capacity.
  * \throws std::runtime_error if `queue` already exceeds `max_queue_size`.
  */
@@ -109,6 +117,9 @@ std::size_t prepare_queue_update(
 
 constexpr std::uint64_t max_backward_time_jump_nsec = 1'000'000'000UL;
 
+/// \brief Whether time has jumped back by the time of `incoming_stamp`, as when a bag restarts, so
+/// that `queue` has to be cleared. The newest entry decides: the oldest may already be from after
+/// the jump, with entries from before it queued behind.
 template <typename QueueT, typename StampT>
 bool is_backward_time_jump(const QueueT & queue, const StampT & incoming_stamp)
 {
@@ -116,16 +127,18 @@ bool is_backward_time_jump(const QueueT & queue, const StampT & incoming_stamp)
     return false;
   }
 
-  return stamp_nsec(queue.front()) > to_nsec(incoming_stamp) + max_backward_time_jump_nsec;
+  return stamp_nsec(queue.back()) > to_nsec(incoming_stamp) + max_backward_time_jump_nsec;
 }
 
+/// \brief Inserts `message` behind every queued message that is not newer. Of two messages with
+/// the same stamp, the one that arrived first stays in front, as in the CPU distortion corrector.
 template <typename QueueT, typename MessageT>
 void insert_sorted(QueueT & queue, const MessageT & message)
 {
-  const auto it = std::lower_bound(
+  const auto it = std::upper_bound(
     queue.begin(), queue.end(), stamp_nsec(message),
-    [](const auto & queued_message, const auto stamp) {
-      return stamp_nsec(queued_message) < stamp;
+    [](const auto stamp, const auto & queued_message) {
+      return stamp < stamp_nsec(queued_message);
     });
   queue.insert(it, message);
 }

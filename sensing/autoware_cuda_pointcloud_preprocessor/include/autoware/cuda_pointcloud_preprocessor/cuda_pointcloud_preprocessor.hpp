@@ -17,6 +17,7 @@
 
 #include "autoware/cuda_pointcloud_preprocessor/point_types.hpp"
 #include "autoware/cuda_pointcloud_preprocessor/types.hpp"
+#include "autoware/cuda_pointcloud_preprocessor/undistort_kernels.hpp"
 
 #include <Eigen/Core>
 #include <Eigen/Geometry>
@@ -42,11 +43,14 @@ namespace autoware::cuda_pointcloud_preprocessor
 struct PreprocessorCapacity
 {
   std::size_t max_input_point_count{0};
-  std::size_t max_twist_struct_count{0};
 };
 
 struct ProcessingStats
 {
+  // Points that were undistorted: those of the input, up to the capacity. They include the points
+  // that the later stages remove.
+  int num_undistorted_points{0};
+  // Undistorted points without a twist nearby, or without an IMU sample nearby if the IMU is used
   int mismatch_count{0};
   int num_crop_box_passed_points{0};
   int num_nan_points{0};
@@ -66,6 +70,9 @@ public:
   void setRingOutlierFilterParameters(const RingOutlierFilterParameters & ring_outlier_parameters);
   void setRingOutlierFilterActive(const bool enable_filter);
   void setUndistortionType(const UndistortionType & undistortion_type);
+  /// Whether the angular velocities passed to `process()` are used. If so, they are expected, and
+  /// points without one nearby count towards the timestamp mismatch.
+  void setUseImu(bool use_imu);
 
   void preallocateOutput();
   [[nodiscard]] ProcessingStats getProcessingStats() const { return stats_; }
@@ -74,8 +81,7 @@ public:
     const sensor_msgs::msg::PointCloud2 & input_pointcloud_msg,
     const geometry_msgs::msg::TransformStamped & transform_msg,
     const std::deque<geometry_msgs::msg::TwistWithCovarianceStamped> & twist_queue,
-    const std::deque<geometry_msgs::msg::Vector3Stamped> & angular_velocity_queue,
-    const std::uint32_t first_point_rel_stamp_nsec);
+    const std::deque<geometry_msgs::msg::Vector3Stamped> & angular_velocity_queue);
 
 private:
   static cudaStream_t initialize_stream();
@@ -87,6 +93,7 @@ private:
   CropBoxParameters mirror_crop_box_parameters_{};
   RingOutlierFilterParameters ring_outlier_parameters_{};
   UndistortionType undistortion_type_{UndistortionType::Invalid};
+  bool use_imu_{false};
   bool enable_ring_outlier_filter_{true};
 
   PreprocessorCapacity capacity_{};
@@ -124,8 +131,10 @@ private:
   thrust::device_vector<std::uint8_t> device_mismatch_mask_;
   thrust::device_vector<std::uint32_t> device_ring_outlier_mask_;
   thrust::device_vector<std::uint32_t> device_indices_;
-  thrust::device_vector<TwistStruct2D> device_twist_2d_structs_;
-  thrust::device_vector<TwistStruct3D> device_twist_3d_structs_;
+  std::vector<MotionBin2D> host_motion_bins_2d_;
+  std::vector<MotionBin3D> host_motion_bins_3d_;
+  thrust::device_vector<MotionBin2D> device_motion_bins_2d_;
+  thrust::device_vector<MotionBin3D> device_motion_bins_3d_;
   thrust::device_vector<CropBoxParameters> device_crop_box_structs_;
   // Layout of `device_processing_stats_` and of the host buffer it is read back into
   static constexpr std::size_t crop_box_passed_stat_index = 0U;
