@@ -24,7 +24,7 @@ publishers:
     global: /diagnostics
   - name: latency
     message_type: autoware_internal_debug_msgs/msg/Float64Stamped
-    remap_target: ~/latency
+    remap_target: ~/output/total_latency_ms
 
 # parameters
 param_files:
