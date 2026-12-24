@@ -25,25 +25,41 @@ subscribers:
 publishers:
   - name: calibration_status
     message_type: tier4_external_api_msgs/msg/CalibrationStatus
+    remap_target: /accel_brake_map_calibrator/output/calibration_status
   - name: update_suggest
     message_type: std_msgs/msg/Bool
-  - name: original_occ_map
+  - name: debug/original_occ_map
     message_type: nav_msgs/msg/OccupancyGrid
-  - name: update_occ_map
-    message_type: nav_msgs/msg/OccupancyGrid
-  - name: data_average_occ_map
-    message_type: nav_msgs/msg/OccupancyGrid
-  - name: data_std_dev_occ_map
-    message_type: nav_msgs/msg/OccupancyGrid
-  - name: data_count_occ_map
-    message_type: nav_msgs/msg/OccupancyGrid
-  - name: data_count_self_pose_occ_map
-    message_type: nav_msgs/msg/OccupancyGrid
-  - name: occ_index
-    message_type: visualization_msgs/msg/MarkerArray
+    remap_target: ~/debug/original_occ_map
     debug: true
-  - name: original_raw_map
+  - name: debug/update_occ_map
+    message_type: nav_msgs/msg/OccupancyGrid
+    remap_target: ~/debug/update_occ_map
+    debug: true
+  - name: debug/data_average_occ_map
+    message_type: nav_msgs/msg/OccupancyGrid
+    remap_target: ~/debug/data_average_occ_map
+    debug: true
+  - name: debug/data_std_dev_occ_map
+    message_type: nav_msgs/msg/OccupancyGrid
+    remap_target: ~/debug/data_std_dev_occ_map
+    debug: true
+  - name: debug/data_count_occ_map
+    message_type: nav_msgs/msg/OccupancyGrid
+    remap_target: ~/debug/data_count_occ_map
+    debug: true
+  - name: debug/data_count_self_pose_occ_map
+    message_type: nav_msgs/msg/OccupancyGrid
+    remap_target: ~/debug/data_count_self_pose_occ_map
+    debug: true
+  - name: debug/occ_index
+    message_type: visualization_msgs/msg/MarkerArray
+    remap_target: ~/debug/occ_index
+    debug: true
+  - name: debug/original_raw_map
     message_type: std_msgs/msg/Float32MultiArray
+    remap_target: ~/debug/original_raw_map
+    debug: true
   - name: update_raw_map
     message_type: std_msgs/msg/Float32MultiArray
   - name: debug_values
@@ -55,8 +71,10 @@ publishers:
     message_type: autoware_internal_debug_msgs/msg/Float32Stamped
   - name: map_error_ratio
     message_type: autoware_internal_debug_msgs/msg/Float32Stamped
-  - name: offset_covariance
+  - name: debug/offset_covariance
     message_type: std_msgs/msg/Float32MultiArray
+    remap_target: ~/debug/offset_covariance
+    debug: true
 
 servers:
   - name: update_map_dir

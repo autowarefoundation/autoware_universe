@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 
 # node information
 name: SteerOffsetEstimator.node
@@ -14,8 +14,8 @@ launch:
 
 # interfaces
 subscribers:
-  - name: twist
-    message_type: geometry_msgs/msg/TwistStamped
+  - name: pose
+    message_type: geometry_msgs/msg/PoseStamped
   - name: steer
     message_type: autoware_vehicle_msgs/msg/SteeringReport
 
@@ -24,8 +24,19 @@ publishers:
     message_type: autoware_internal_debug_msgs/msg/Float32Stamped
   - name: steering_offset_covariance
     message_type: autoware_internal_debug_msgs/msg/Float32Stamped
-  - name: steering_offset_error
+  - name: steering_offset_update
     message_type: autoware_internal_debug_msgs/msg/Float32Stamped
+    qos:
+      reliability: reliable
+      durability: transient_local
+  - name: debug_info
+    message_type: autoware_internal_debug_msgs/msg/StringStamped
+    debug: true
+
+servers:
+  - name: trigger_steer_offset_calibration
+    message_type: std_srvs/srv/Trigger
+    remap_target: ~/trigger_steer_offset_calibration
 
 # parameters
 param_files:
@@ -43,10 +54,9 @@ param_values:
 processes:
   - name: estimate_steer_offset
     trigger_conditions:
-      - and:
-          - on_input: twist
-          - on_input: steer
+      - periodic: 10.0 # Hz (update_hz)
     outcomes:
       - to_output: steering_offset
       - to_output: steering_offset_covariance
-      - to_output: steering_offset_error
+      - to_output: steering_offset_update
+      - to_output: debug_info
