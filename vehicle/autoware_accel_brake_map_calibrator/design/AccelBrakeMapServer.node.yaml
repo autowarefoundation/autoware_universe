@@ -1,0 +1,33 @@
+autoware_system_design_format: 0.5.0
+
+name: AccelBrakeMapServer.node
+description: Serves the default and the calibrated accel and brake maps with their plot.
+
+package:
+  name: autoware_accel_brake_map_calibrator
+  provider: autoware
+
+launch:
+  executable: new_accel_brake_map_server.py
+  node_output: screen
+
+# interfaces: the node uses a fixed name
+subscribers: []
+
+publishers: []
+
+servers:
+  - name: get_data_service
+    message_type: tier4_external_api_msgs/srv/GetAccelBrakeMapCalibrationData
+    remap_target: /accel_brake_map_calibrator/get_data_service
+
+# parameters
+param_files: []
+
+param_values:
+  - name: calibration_method
+    type: string
+    default: each_cell
+
+# processes
+processes: []
