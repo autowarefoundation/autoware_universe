@@ -19,6 +19,8 @@
 #include "core/main.hpp"
 #include "mock.hpp"
 
+#include <autoware_driving_mode_manager/plugin.hpp>
+
 #include <memory>
 
 struct InitData
@@ -33,8 +35,8 @@ struct MainData
   std::unique_ptr<ManagerMain> main;
 };
 
-InitData create_init_logic();
-MainData create_main_logic();
+InitData create_init_logic(std::shared_ptr<Plugin> plugin = nullptr);
+MainData create_main_logic(std::shared_ptr<Plugin> plugin = nullptr);
 void init_logic(ManagerInit & init);
 void wait_transition(MockInterface * mock, ManagerMain * main, int loop_limit = 10);
 
