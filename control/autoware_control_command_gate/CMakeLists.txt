@@ -47,6 +47,7 @@ if(BUILD_TESTING)
     "test/src/test_vehicle_cmd_filter.cpp"
     "test/src/test_filter_in_vehicle_cmd_gate_node.cpp"
     "test/src/test_vehicle_status_nan.cpp"
+    "test/src/test_input_source_id.cpp"
   )
   ament_target_dependencies(${PROJECT_NAME}_test
     rclcpp
