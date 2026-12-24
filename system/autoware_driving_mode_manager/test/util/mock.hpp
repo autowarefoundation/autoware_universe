@@ -18,6 +18,7 @@
 #include "type/interface.hpp"
 
 #include <string>
+#include <vector>
 
 using namespace autoware::driving_mode_manager;  // NOLINT(build/namespaces)
 
@@ -58,6 +59,9 @@ public:
   CommandFilter command_filter = CommandFilter{false};
   PlatformMode platform_mode = PlatformMode::kUnknown;
   std::optional<OperationModeState> operation_mode_state;
+  std::optional<ModeRequest> mode_request;
+  std::vector<std::string> warn_messages;
+  rclcpp::Time stamp = rclcpp::Time{};
 
   std::optional<TrajectorySource> response_trajectory_source;
   std::optional<CommandSource> response_command_source;

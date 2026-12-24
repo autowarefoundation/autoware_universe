@@ -368,7 +368,9 @@ void ManagerMain::update_autoware_mode()
   };
 
   AutowareModeSet available = diff_sets(available_modes(), temporary_unavailable_modes_);
-  if (available.empty()) {
+  // Safety net for plugins that have no always-available fallback mode. If every mode has been
+  // marked as temporarily unavailable due to transition timeouts, clear the marks to retry them.
+  if (available.empty() && !temporary_unavailable_modes_.empty()) {
     temporary_unavailable_modes_.clear();
     available = available_modes();
     interface_->log_warn("reset temporary unavailable modes because no modes are available");
