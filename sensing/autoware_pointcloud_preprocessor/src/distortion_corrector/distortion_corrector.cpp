@@ -207,34 +207,22 @@ void DistortionCorrectorBase::collect_motion_samples(
 {
   const std::int64_t pointcloud_stamp_ns = to_nanoseconds(pointcloud_stamp);
 
-  // No point precedes the header stamp, and a time takes its velocity from the first sample at or
-  // after it, so older samples have no effect. The newest sample is kept in any case.
-  const auto first_relevant = [pointcloud_stamp_ns](const auto & queue) {
-    auto it = std::lower_bound(
-      std::begin(queue), std::end(queue), pointcloud_stamp_ns,
-      [](const auto & sample, const std::int64_t stamp_ns) {
-        return to_nanoseconds(sample.header.stamp) < stamp_ns;
-      });
-    return it == std::end(queue) && !queue.empty() ? std::end(queue) - 1 : it;
-  };
-
   twist_samples_.clear();
-  for (auto it = first_relevant(twist_queue_); it != std::end(twist_queue_); ++it) {
-    const auto & linear = it->twist.linear;
-    const auto & angular = it->twist.angular;
+  for (const auto & twist : twist_queue_) {
+    const auto & linear = twist.twist.linear;
+    const auto & angular = twist.twist.angular;
     twist_samples_.push_back(
-      {to_nanoseconds(it->header.stamp) - pointcloud_stamp_ns,
+      {to_nanoseconds(twist.header.stamp) - pointcloud_stamp_ns,
        Eigen::Vector3d(linear.x, linear.y, linear.z).cast<float>(),
        Eigen::Vector3d(angular.x, angular.y, angular.z).cast<float>()});
   }
 
   angular_velocity_samples_.clear();
   if (!use_imu) return;
-  for (auto it = first_relevant(angular_velocity_queue_); it != std::end(angular_velocity_queue_);
-       ++it) {
+  for (const auto & sample : angular_velocity_queue_) {
     angular_velocity_samples_.push_back(
-      {to_nanoseconds(it->header.stamp) - pointcloud_stamp_ns,
-       Eigen::Vector3d(it->vector.x, it->vector.y, it->vector.z).cast<float>()});
+      {to_nanoseconds(sample.header.stamp) - pointcloud_stamp_ns,
+       Eigen::Vector3d(sample.vector.x, sample.vector.y, sample.vector.z).cast<float>()});
   }
 }
 
