@@ -25,17 +25,18 @@
 
 ##### For debug
 
-| Name                            | Type                                            | Description                                          |
-| :------------------------------ | :---------------------------------------------- | :--------------------------------------------------- |
-| `~/debug/pose_with_covariance`  | `geometry_msgs::msg::PoseWithCovarianceStamped` | Estimated pose                                       |
-| `~/debug/marker_detected`       | `geometry_msgs::msg::PoseArray`                 | Detected marker poses                                |
-| `~/debug/marker_mapped`         | `visualization_msgs::msg::MarkerArray`          | Loaded landmarks to visualize in Rviz as thin boards |
-| `~/debug/marker_pointcloud`     | `sensor_msgs::msg::PointCloud2`                 | PointCloud of the detected marker                    |
-| `~/debug/center_intensity_grid` | `nav_msgs::msg::OccupancyGrid`                  | Center intensity grid for debug                      |
-| `~/debug/positive_grid`         | `nav_msgs::msg::OccupancyGrid`                  | Positive match grid for debug                        |
-| `~/debug/negative_grid`         | `nav_msgs::msg::OccupancyGrid`                  | Negative match grid for debug                        |
-| `~/debug/matched_grid`          | `nav_msgs::msg::OccupancyGrid`                  | Matched pattern grid for debug                       |
-| `~/debug/vote_grid`             | `nav_msgs::msg::OccupancyGrid`                  | Vote grid for marker detection debug                 |
+| Name                                   | Type                                            | Description                                                                                                   |
+| :------------------------------------- | :---------------------------------------------- | :------------------------------------------------------------------------------------------------------------ |
+| `~/debug/pose_with_covariance`         | `geometry_msgs::msg::PoseWithCovarianceStamped` | Estimated pose                                                                                                |
+| `~/debug/marker_detected`              | `geometry_msgs::msg::PoseArray`                 | Detected marker poses                                                                                         |
+| `~/debug/marker_detected_on_base_link` | `geometry_msgs::msg::PoseArray`                 | Detected marker poses in the input point cloud frame (`base_link`). Published even without markers in the map |
+| `~/debug/marker_mapped`                | `visualization_msgs::msg::MarkerArray`          | Loaded landmarks to visualize in Rviz as thin boards                                                          |
+| `~/debug/marker_pointcloud`            | `sensor_msgs::msg::PointCloud2`                 | PointCloud of the detected marker                                                                             |
+| `~/debug/center_intensity_grid`        | `nav_msgs::msg::OccupancyGrid`                  | Center intensity grid for debug                                                                               |
+| `~/debug/positive_grid`                | `nav_msgs::msg::OccupancyGrid`                  | Positive match grid for debug                                                                                 |
+| `~/debug/negative_grid`                | `nav_msgs::msg::OccupancyGrid`                  | Negative match grid for debug                                                                                 |
+| `~/debug/matched_grid`                 | `nav_msgs::msg::OccupancyGrid`                  | Matched pattern grid for debug                                                                                |
+| `~/debug/vote_grid`                    | `nav_msgs::msg::OccupancyGrid`                  | Vote grid for marker detection debug                                                                          |
 
 ## Parameters
 
@@ -64,6 +65,8 @@ ros2 launch autoware_launch ... \
 
 group main process
   start
+  :Detect markers (see "Detection Algorithm");
+
   if (Receive a map?) then (yes)
   else (no)
     stop
@@ -75,8 +78,6 @@ group main process
   else (no)
     stop
   endif
-
-  :Detect markers (see "Detection Algorithm");
 
   :Calculate the distance from the ego-vehicle's positions to the nearest marker's position on the lanelet2 map;
 
