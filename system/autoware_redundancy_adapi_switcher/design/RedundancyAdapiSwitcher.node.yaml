@@ -1,0 +1,82 @@
+autoware_system_design_format: 0.4.0
+
+# node information
+name: RedundancyAdapiSwitcher.node
+
+description: Forwards the MRM state and the merged diagnostic graph to the AD API while its ECU is the active control unit.
+
+package:
+  name: autoware_redundancy_adapi_switcher
+  provider: autoware
+
+launch:
+  plugin: autoware::redundancy_adapi_switcher::RedundancyAdapiSwitcher
+  executable: autoware_redundancy_adapi_switcher_node
+  node_output: screen
+
+# interfaces
+subscribers:
+  - name: diag/struct
+    message_type: tier4_system_msgs/msg/DiagGraphStruct
+    remap_target: ~/input/diag/struct
+    qos:
+      reliability: reliable
+      durability: transient_local
+  - name: diag/status
+    message_type: tier4_system_msgs/msg/DiagGraphStatus
+    remap_target: ~/input/diag/status
+  - name: mrm_state
+    message_type: autoware_adapi_v1_msgs/msg/MrmState
+    remap_target: ~/input/mrm_state
+  - name: active_control_unit
+    message_type: tier4_system_msgs/msg/ActiveControlUnit
+    remap_target: ~/input/active_control_unit
+    qos:
+      reliability: reliable
+      durability: transient_local
+
+publishers:
+  - name: diag/struct
+    message_type: tier4_system_msgs/msg/DiagGraphStruct
+    remap_target: ~/output/diag/struct
+    qos:
+      reliability: reliable
+      durability: transient_local
+  - name: diag/status
+    message_type: tier4_system_msgs/msg/DiagGraphStatus
+    remap_target: ~/output/diag/status
+    qos:
+      reliability: reliable
+      durability: volatile
+  - name: mrm_state
+    message_type: autoware_adapi_v1_msgs/msg/MrmState
+    remap_target: ~/output/mrm_state
+    qos:
+      reliability: reliable
+      durability: volatile
+
+# parameters
+param_files: []
+
+param_values:
+  - name: is_main_ecu
+    type: bool
+    default: true
+
+# processes
+processes:
+  - name: forward_diag_struct
+    trigger_conditions:
+      - on_input: diag/struct
+    outcomes:
+      - to_output: diag/struct
+  - name: forward_diag_status
+    trigger_conditions:
+      - on_input: diag/status
+    outcomes:
+      - to_output: diag/status
+  - name: forward_mrm_state
+    trigger_conditions:
+      - on_input: mrm_state
+    outcomes:
+      - to_output: mrm_state

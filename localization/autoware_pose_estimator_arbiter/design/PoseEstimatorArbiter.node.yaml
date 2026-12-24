@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 # node information
 name: PoseEstimatorArbiter.node
 package:
@@ -32,9 +32,11 @@ publishers:
   - name: string
     message_type: std_msgs/msg/String
     remap_target: ~/debug/string
+    debug: true
   - name: marker_array
     message_type: visualization_msgs/msg/MarkerArray
     remap_target: ~/debug/marker_array
+    debug: true
   - name: ndt_pointcloud
     message_type: sensor_msgs/msg/PointCloud2
     remap_target: ~/output/ndt/pointcloud

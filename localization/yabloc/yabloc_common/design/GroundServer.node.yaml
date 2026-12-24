@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 # node information
 name: GroundServer.node
 package:
@@ -21,12 +21,15 @@ publishers:
   - name: ground_markers
     message_type: visualization_msgs/msg/Marker
     remap_target: ~/debug/ground_markers
+    debug: true
   - name: ground_status
     message_type: std_msgs/msg/String
     remap_target: ~/debug/ground_status
+    debug: true
   - name: near_cloud
     message_type: sensor_msgs/msg/PointCloud2
     remap_target: ~/debug/near_cloud
+    debug: true
 # parameters
 param_files:
   - name: ground_server_param

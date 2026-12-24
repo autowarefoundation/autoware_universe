@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 
 # node information
 name: PredictedPathChecker.node
@@ -25,8 +25,17 @@ subscribers:
     message_type: autoware_planning_msgs/msg/Trajectory
 
 publishers:
-  - name: status
-    message_type: diagnostic_msgs/msg/DiagnosticStatus
+  - name: diagnostics
+    message_type: diagnostic_msgs/msg/DiagnosticArray
+    global: /diagnostics
+  - name: debug/virtual_wall
+    message_type: visualization_msgs/msg/MarkerArray
+    remap_target: ~/debug/virtual_wall
+    debug: true
+  - name: debug/marker
+    message_type: visualization_msgs/msg/MarkerArray
+    remap_target: ~/debug/marker
+    debug: true
 
 # parameters
 param_files:
@@ -39,6 +48,8 @@ param_values: []
 processes:
   - name: check_path
     trigger_conditions:
-      - on_input: predicted_trajectory
+      - periodic: 10.0 # Hz (update_rate)
     outcomes:
-      - to_output: status
+      - to_output: diagnostics
+      - to_output: debug/virtual_wall
+      - to_output: debug/marker

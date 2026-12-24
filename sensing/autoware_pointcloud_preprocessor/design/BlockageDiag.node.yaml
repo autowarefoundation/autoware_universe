@@ -1,0 +1,53 @@
+autoware_system_design_format: 0.5.0
+
+# node information
+name: BlockageDiag.node
+
+package:
+  name: autoware_pointcloud_preprocessor
+  provider: autoware
+
+launch:
+  plugin: autoware::pointcloud_preprocessor::BlockageDiagComponent
+  executable: blockage_diag_node
+  node_output: screen
+
+# interfaces
+subscribers:
+  - name: input
+    message_type: sensor_msgs/msg/PointCloud2
+    remap_target: input
+
+publishers:
+  - name: diagnostics
+    message_type: diagnostic_msgs/msg/DiagnosticArray
+    global: /diagnostics
+  - name: debug/ground_blockage_ratio
+    message_type: autoware_internal_debug_msgs/msg/Float32Stamped
+    remap_target: blockage_diag/debug/ground_blockage_ratio
+    qos:
+      reliability: best_effort
+      durability: volatile
+    debug: true
+  - name: debug/sky_blockage_ratio
+    message_type: autoware_internal_debug_msgs/msg/Float32Stamped
+    remap_target: blockage_diag/debug/sky_blockage_ratio
+    qos:
+      reliability: best_effort
+      durability: volatile
+    debug: true
+
+# parameters
+param_files:
+  - name: param_file
+    default: config/blockage_diag_node.param.yaml
+
+param_values: []
+
+# processes
+processes:
+  - name: diagnose
+    trigger_conditions:
+      - on_input: input
+    outcomes:
+      - to_output: diagnostics

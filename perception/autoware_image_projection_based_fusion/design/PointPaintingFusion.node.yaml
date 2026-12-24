@@ -8,7 +8,6 @@ package:
   provider: autoware
 
 launch:
-  package: autoware_image_projection_based_fusion
   plugin: autoware::image_projection_based_fusion::PointPaintingFusionNode
   executable: pointpainting_fusion_node
   node_output: screen
@@ -37,7 +36,7 @@ subscribers:
     remap_target: input/rois2
   - name: camera_info2
     message_type: sensor_msgs/msg/CameraInfo
-    remap_target: input/camera_info2"
+    remap_target: input/camera_info2
   - name: rois3
     message_type: tier4_perception_msgs/msg/DetectedObjectsWithFeature
     remap_target: input/rois3

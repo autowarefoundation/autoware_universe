@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 
 # node information
 name: PathSampler.node
@@ -23,6 +23,15 @@ subscribers:
 publishers:
   - name: trajectory
     message_type: autoware_planning_msgs/msg/Trajectory
+    remap_target: ~/output/path
+  - name: virtual_wall
+    message_type: visualization_msgs/msg/MarkerArray
+    remap_target: ~/virtual_wall
+    debug: true
+  - name: debug/marker
+    message_type: visualization_msgs/msg/MarkerArray
+    remap_target: ~/debug/marker
+    debug: true
 
 # parameters
 param_files:
