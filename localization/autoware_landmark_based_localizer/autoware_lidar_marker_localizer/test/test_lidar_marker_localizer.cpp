@@ -16,11 +16,18 @@
 #include "marker_detector.hpp"
 
 #include <autoware/point_types/types.hpp>
+#include <rclcpp/rclcpp.hpp>
+
+#include <diagnostic_msgs/msg/diagnostic_array.hpp>
+#include <sensor_msgs/msg/point_cloud2.hpp>
+#include <std_srvs/srv/set_bool.hpp>
 
 #include <gtest/gtest.h>
 
+#include <chrono>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -491,6 +498,111 @@ TEST(LidarMarkerLocalizer, RejectRingIdOutOfRange)
   EXPECT_THROW(
     std::make_shared<LidarMarkerLocalizer>(make_node_options(-1, 10, -1)), std::invalid_argument);
   EXPECT_NO_THROW(std::make_shared<LidarMarkerLocalizer>(make_node_options(0, 65535, -1)));
+}
+
+namespace
+{
+using diagnostic_msgs::msg::DiagnosticArray;
+using diagnostic_msgs::msg::DiagnosticStatus;
+using std_srvs::srv::SetBool;
+
+constexpr std::chrono::seconds timeout{5};
+
+std::optional<std::string> find_value(const DiagnosticStatus & status, const std::string & key)
+{
+  for (const auto & key_value : status.values) {
+    if (key_value.key == key) {
+      return key_value.value;
+    }
+  }
+  return std::nullopt;
+}
+
+// Runs the localizer with a node that calls the trigger service, publishes the point cloud and
+// receives the diagnostics.
+class LocalizerRunner
+{
+public:
+  LocalizerRunner()
+  : localizer_(std::make_shared<LidarMarkerLocalizer>(make_node_options(0, 65535, -1))),
+    test_node_(std::make_shared<rclcpp::Node>("lidar_marker_localizer_test_node"))
+  {
+    points_pub_ = test_node_->create_publisher<sensor_msgs::msg::PointCloud2>(
+      "/lidar_marker_localizer/input/pointcloud", rclcpp::QoS(1).best_effort());
+    diagnostics_sub_ = test_node_->create_subscription<DiagnosticArray>(
+      "/diagnostics", rclcpp::QoS(10), [this](const DiagnosticArray::ConstSharedPtr msg) {
+        for (const auto & status : msg->status) {
+          if (status.name == "lidar_marker_localizer: marker_detection_status") {
+            status_ = status;
+          }
+        }
+      });
+    trigger_client_ =
+      test_node_->create_client<SetBool>("/lidar_marker_localizer/service/trigger_node_srv");
+    executor_.add_node(localizer_);
+    executor_.add_node(test_node_);
+  }
+
+  bool call_trigger(const bool data)
+  {
+    if (!trigger_client_->wait_for_service(timeout)) {
+      return false;
+    }
+    auto request = std::make_shared<SetBool::Request>();
+    request->data = data;
+    auto future = trigger_client_->async_send_request(request).future.share();
+    return executor_.spin_until_future_complete(future, timeout) ==
+             rclcpp::FutureReturnCode::SUCCESS &&
+           future.get()->success;
+  }
+
+  // Publishes an empty point cloud until the localizer publishes the diagnostics.
+  std::optional<DiagnosticStatus> process_points()
+  {
+    status_.reset();
+    const auto deadline = std::chrono::steady_clock::now() + timeout;
+    while (!status_ && std::chrono::steady_clock::now() < deadline) {
+      sensor_msgs::msg::PointCloud2 points;
+      points.header.stamp = test_node_->now();
+      points.header.frame_id = "base_link";
+      points_pub_->publish(points);
+      executor_.spin_all(std::chrono::milliseconds(100));
+    }
+    return status_;
+  }
+
+private:
+  std::shared_ptr<LidarMarkerLocalizer> localizer_;
+  std::shared_ptr<rclcpp::Node> test_node_;
+  rclcpp::executors::SingleThreadedExecutor executor_;
+  rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr points_pub_;
+  rclcpp::Subscription<DiagnosticArray>::SharedPtr diagnostics_sub_;
+  rclcpp::Client<SetBool>::SharedPtr trigger_client_;
+  std::optional<DiagnosticStatus> status_;
+};
+}  // namespace
+
+// The node is activated at startup, so that it works without the pose estimator arbiter.
+TEST(LidarMarkerLocalizer, ActivatedAtStartup)
+{
+  LocalizerRunner runner;
+  const std::optional<DiagnosticStatus> status = runner.process_points();
+  ASSERT_TRUE(status.has_value());
+  EXPECT_EQ(find_value(*status, "is_activated"), "True");
+}
+
+// While deactivated, the node does not process the point cloud and keeps the level OK.
+TEST(LidarMarkerLocalizer, SkipProcessingWhileDeactivated)
+{
+  LocalizerRunner runner;
+  ASSERT_TRUE(runner.call_trigger(false));
+  const std::optional<DiagnosticStatus> status = runner.process_points();
+  ASSERT_TRUE(status.has_value());
+  EXPECT_EQ(find_value(*status, "is_activated"), "False");
+  EXPECT_EQ(status->level, DiagnosticStatus::OK);
+  // The checks in main_process() are skipped, so their keys are not published.
+  EXPECT_EQ(find_value(*status, "is_received_map"), std::nullopt);
+  EXPECT_EQ(find_value(*status, "is_received_self_pose"), std::nullopt);
 }
 
 }  // namespace autoware::lidar_marker_localizer
