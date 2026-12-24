@@ -248,6 +248,13 @@ protected:
     const PointCloud2ConstPtr & input, const IndicesPtr & indices, PointCloud2 & output,
     const TransformInfo & transform_info);  // != 0
 
+  /** \brief Whether faster_filter() applies transform_info itself. If false (the default),
+   * FilterBase transforms the input to input_frame before calling faster_filter(), as the old
+   * callback does, and transform_info never asks for a transform.
+   * TODO(hakuturu583): Remove this when the nodes that return true no longer transform themselves.
+   */
+  virtual bool applies_transform_info() const { return false; }
+
   /** \brief Lazy transport subscribe routine. */
   virtual void subscribe(const std::string & filter_name);
   virtual void subscribe();
@@ -262,6 +269,11 @@ protected:
   virtual void compute_publish(const PointCloud2ConstPtr & input, const IndicesPtr & indices);
   /** \brief PointCloud2 + Indices data callback. */
   virtual void input_indices_callback(
+    const PointCloud2ConstPtr cloud, const PointIndicesConstPtr indices);
+  /** \brief Data callback for the filters on the new API. */
+  // TODO(sykwer): Temporary Implementation: Remove this interface when all the filter nodes conform
+  // to new API.
+  void faster_input_indices_callback(
     const PointCloud2ConstPtr cloud, const PointIndicesConstPtr indices);
   virtual bool convert_output_costly(OutputMessagePtr & output);
 
@@ -505,15 +517,14 @@ private:
     typename Callback>
   std::shared_ptr<SyncPolicy<Policy, AgnocastPolicy>> make_sync(Callback callback);
 
+  /** \brief Bring the input of faster_filter() to input_frame: transform the cloud, or for a
+   * filter that applies transform_info itself, set transform_info. */
+  bool prepare_input_frame(PointCloud2ConstPtr & cloud, TransformInfo & transform_info /*output*/);
+
   /** \brief Get a matrix for conversion from the original frame to the target frame */
   bool calculate_transform_matrix(
     const std::string & target_frame, const sensor_msgs::msg::PointCloud2 & from,
     TransformInfo & transform_info /*output*/);
-
-  // TODO(sykwer): Temporary Implementation: Remove this interface when all the filter nodes conform
-  // to new API.
-  void faster_input_indices_callback(
-    const PointCloud2ConstPtr cloud, const PointIndicesConstPtr indices);
 
   void setup_tf();
 };
