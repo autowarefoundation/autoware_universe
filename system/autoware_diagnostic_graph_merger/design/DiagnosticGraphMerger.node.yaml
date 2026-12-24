@@ -1,0 +1,66 @@
+autoware_system_design_format: 0.4.0
+
+# node information
+name: DiagnosticGraphMerger.node
+
+description: Merges the diagnostic graphs of two ECUs into one graph.
+
+package:
+  name: autoware_diagnostic_graph_merger
+  provider: autoware
+
+launch:
+  plugin: autoware::diagnostic_graph_merger::MergeNode
+  executable: autoware_diagnostic_graph_merger_node
+  node_output: screen
+
+# interfaces
+subscribers:
+  - name: input1/struct
+    message_type: tier4_system_msgs/msg/DiagGraphStruct
+    remap_target: ~/input1/struct
+    qos:
+      reliability: reliable
+      durability: transient_local
+  - name: input1/status
+    message_type: tier4_system_msgs/msg/DiagGraphStatus
+    remap_target: ~/input1/status
+  - name: input2/struct
+    message_type: tier4_system_msgs/msg/DiagGraphStruct
+    remap_target: ~/input2/struct
+    qos:
+      reliability: reliable
+      durability: transient_local
+  - name: input2/status
+    message_type: tier4_system_msgs/msg/DiagGraphStatus
+    remap_target: ~/input2/status
+
+publishers:
+  - name: struct
+    message_type: tier4_system_msgs/msg/DiagGraphStruct
+    remap_target: ~/output/struct
+    qos:
+      reliability: reliable
+      durability: transient_local
+  - name: status
+    message_type: tier4_system_msgs/msg/DiagGraphStatus
+    remap_target: ~/output/status
+    qos:
+      reliability: reliable
+      durability: volatile
+
+# parameters
+param_files:
+  - name: param_file
+    default: $(find-pkg-share autoware_diagnostic_graph_merger)/config/merge.param.yaml
+
+param_values: []
+
+# processes
+processes:
+  - name: merge
+    trigger_conditions:
+      - periodic: 10.0 # Hz (rate)
+    outcomes:
+      - to_output: struct
+      - to_output: status

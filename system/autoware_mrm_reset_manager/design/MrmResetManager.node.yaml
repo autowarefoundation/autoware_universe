@@ -1,0 +1,73 @@
+autoware_system_design_format: 0.4.0
+
+# node information
+name: MrmResetManager.node
+
+description: Resets the MRM on request by resetting the diagnostic graph and the redundancy switcher, and holds both in the initializing state until Autoware is ready.
+
+package:
+  name: autoware_mrm_reset_manager
+  provider: autoware
+
+launch:
+  plugin: autoware::mrm_reset_manager::MrmResetManager
+  executable: autoware_mrm_reset_manager_node
+  node_output: screen
+
+# interfaces
+subscribers:
+  - name: localization_initialization_state
+    message_type: autoware_adapi_v1_msgs/msg/LocalizationInitializationState
+    remap_target: ~/input/localization_initialization_state
+    qos:
+      reliability: reliable
+      durability: transient_local
+  - name: route_state
+    message_type: autoware_adapi_v1_msgs/msg/RouteState
+    remap_target: ~/input/route_state
+    qos:
+      reliability: reliable
+      durability: transient_local
+  - name: operation_mode_state
+    message_type: autoware_adapi_v1_msgs/msg/OperationModeState
+    remap_target: ~/input/operation_mode_state
+    qos:
+      reliability: reliable
+      durability: transient_local
+
+publishers: []
+
+servers:
+  - name: reset_mrm
+    message_type: tier4_external_api_msgs/srv/ResetMrm
+    remap_target: ~/input/reset_mrm
+
+clients:
+  - name: reset_diag_graph
+    message_type: tier4_system_msgs/srv/ResetDiagGraph
+    remap_target: ~/output/reset_diag_graph
+  - name: reset_redundancy_switcher
+    message_type: tier4_system_msgs/srv/ResetRedundancySwitcher
+    remap_target: ~/output/reset_redundancy_switcher
+  - name: set_aggregator_initializing
+    message_type: std_srvs/srv/SetBool
+    remap_target: ~/output/set_aggregator_initializing
+  - name: set_redundancy_switcher_interface_initializing
+    message_type: std_srvs/srv/SetBool
+    remap_target: ~/output/set_redundancy_switcher_interface_initializing
+
+# parameters
+param_files:
+  - name: mrm_reset_manager_param_file
+    default: $(find-pkg-share autoware_mrm_reset_manager)/config/mrm_reset_manager.param.yaml
+
+param_values:
+  - name: is_redundant
+    type: bool
+    default: true
+  - name: enable_autoware_ready_actions
+    type: bool
+    default: true
+
+# processes
+processes: []

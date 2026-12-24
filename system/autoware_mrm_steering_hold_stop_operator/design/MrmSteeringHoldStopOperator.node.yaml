@@ -1,0 +1,64 @@
+autoware_system_design_format: 0.5.0
+
+# node information
+name: MrmSteeringHoldStopOperator.node
+
+description: Commands a stop with the steering held at its angle while an in-lane stop is triggered, decelerating by the profile of the trigger.
+
+package:
+  name: autoware_mrm_steering_hold_stop_operator
+  provider: autoware
+
+launch:
+  plugin: autoware::mrm_steering_hold_stop_operator::MrmSteeringHoldStopOperator
+  executable: autoware_mrm_steering_hold_stop_operator_node
+  node_output: screen
+
+# interfaces
+subscribers:
+  - name: trigger
+    message_type: tier4_system_msgs/msg/InLaneStopTrigger
+    remap_target: ~/input/trigger
+    qos:
+      reliability: reliable
+      durability: transient_local
+  - name: steering_status
+    message_type: autoware_vehicle_msgs/msg/SteeringReport
+    remap_target: ~/input/steering_status
+  - name: kinematic_state
+    message_type: nav_msgs/msg/Odometry
+    remap_target: ~/input/kinematic_state
+  - name: acceleration
+    message_type: geometry_msgs/msg/AccelWithCovarianceStamped
+    remap_target: ~/input/acceleration
+
+publishers:
+  - name: control
+    message_type: autoware_control_msgs/msg/Control
+    remap_target: ~/output/control
+    qos:
+      reliability: reliable
+      durability: volatile
+  - name: status
+    message_type: autoware_internal_debug_msgs/msg/Float32MultiArrayStamped
+    remap_target: ~/debug/status
+    qos:
+      reliability: reliable
+      durability: volatile
+    debug: true
+
+# parameters
+param_files:
+  - name: param_path
+    default: $(find-pkg-share autoware_mrm_steering_hold_stop_operator)/config/mrm_steering_hold_stop_operator.param.yaml
+
+param_values: []
+
+# processes
+processes:
+  - name: operate
+    trigger_conditions:
+      - periodic: 33.3 # Hz (update_rate)
+    outcomes:
+      - to_output: control
+      - to_output: status

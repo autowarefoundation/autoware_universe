@@ -1,0 +1,65 @@
+autoware_system_design_format: 0.4.0
+
+# node information
+name: RedundancySwitcherInterface.node
+
+description: Reports the control unit in charge of driving, through the redundancy switcher plugin of the ECU.
+
+package:
+  name: autoware_redundancy_switcher_interface
+  provider: autoware
+
+launch:
+  plugin: autoware::redundancy_switcher::RedundancySwitcherInterface
+  executable: redundancy_switcher_interface_node
+  node_output: screen
+
+# interfaces
+subscribers:
+  - name: velocity
+    message_type: autoware_vehicle_msgs/msg/VelocityReport
+    remap_target: ~/input/velocity
+  - name: control_mode
+    message_type: autoware_vehicle_msgs/msg/ControlModeReport
+    remap_target: ~/input/control_mode
+  - name: driving_mode_request
+    message_type: tier4_system_msgs/msg/DrivingModeRequest
+    remap_target: ~/input/driving_mode_request
+
+publishers:
+  - name: active_control_unit
+    message_type: tier4_system_msgs/msg/ActiveControlUnit
+    remap_target: ~/output/active_control_unit
+    qos:
+      reliability: reliable
+      durability: transient_local
+
+servers:
+  - name: set_initializing
+    message_type: std_srvs/srv/SetBool
+    remap_target: ~/set_initializing
+  - name: reset
+    message_type: tier4_system_msgs/srv/ResetRedundancySwitcher
+    remap_target: ~/service/reset
+
+# parameters
+param_files:
+  - name: base_config
+    default: $(find-pkg-share autoware_redundancy_switcher_interface)/config/default.param.yaml
+  - name: plugin_config
+    description: Class of the redundancy switcher plugin and its parameters.
+    default: $(find-pkg-share autoware_redundancy_switcher_interface_plugins)/config/redundancy_switcher.main.param.yaml
+
+param_values:
+  - name: is_main_ecu
+    type: bool
+    default: true
+
+# processes
+processes:
+  - name: report
+    trigger_conditions:
+      - on_input: driving_mode_request
+      - on_input: control_mode
+    outcomes:
+      - to_output: active_control_unit

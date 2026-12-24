@@ -1,0 +1,80 @@
+autoware_system_design_format: 0.4.0
+
+# node information
+name: MrmInLaneStopOperator.node
+
+description: Triggers the in-lane stop when the driving mode manager requests one of its driving modes, and reports the MRM state and the active flag of those modes.
+
+package:
+  name: autoware_mrm_in_lane_stop_operator
+  provider: autoware
+
+launch:
+  plugin: autoware::mrm_in_lane_stop_operator::MrmInLaneStopOperator
+  executable: autoware_mrm_in_lane_stop_operator_node
+  node_output: screen
+
+# interfaces
+subscribers:
+  - name: driving_mode_request
+    message_type: tier4_system_msgs/msg/DrivingModeRequest
+    remap_target: ~/input/driving_mode_request
+  - name: driving_mode_info
+    message_type: tier4_system_msgs/msg/DrivingModeInfo
+    remap_target: ~/input/driving_mode_info
+    qos:
+      reliability: reliable
+      durability: transient_local
+  # stop judgement: node-side name is fixed
+  - name: kinematic_state
+    message_type: nav_msgs/msg/Odometry
+    remap_target: /localization/kinematic_state
+
+publishers:
+  - name: in_lane_stop_trigger
+    message_type: tier4_system_msgs/msg/InLaneStopTrigger
+    remap_target: ~/output/in_lane_stop_trigger
+    qos:
+      reliability: reliable
+      durability: transient_local
+  - name: mrm_state
+    message_type: tier4_system_msgs/msg/DrivingModeMrmState
+    remap_target: ~/output/mrm_state
+    qos:
+      reliability: reliable
+      durability: volatile
+  - name: driving_mode_active
+    message_type: tier4_system_msgs/msg/DrivingModeFlag
+    remap_target: ~/output/driving_mode_active
+    qos:
+      reliability: reliable
+      durability: volatile
+
+clients:
+  - name: relay_service
+    message_type: tier4_system_msgs/srv/ChangeTopicRelayControl
+    remap_target: ~/input/relay_service
+
+# parameters
+param_files:
+  - name: config
+    default: $(find-pkg-share autoware_mrm_in_lane_stop_operator)/config/mrm_in_lane_stop_operator.param.yaml
+
+param_values:
+  - name: skip_relay_call
+    type: bool
+    default: false
+
+# processes
+processes:
+  - name: on_request
+    trigger_conditions:
+      - on_input: driving_mode_request
+    outcomes:
+      - to_output: in_lane_stop_trigger
+  - name: report
+    trigger_conditions:
+      - periodic: 10.0 # Hz
+    outcomes:
+      - to_output: mrm_state
+      - to_output: driving_mode_active
