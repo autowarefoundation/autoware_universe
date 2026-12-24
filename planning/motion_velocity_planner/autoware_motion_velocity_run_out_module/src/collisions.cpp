@@ -53,10 +53,9 @@ bool is_same_direction(const TimeOverlapInterval & ego, const Parameters & param
 
 bool is_opposite_direction(const TimeOverlapInterval & ego, const Parameters & params)
 {
-  return M_PI - params.collision_opposite_direction_angle_threshold <
-           ego.first_intersection.yaw_diff &&
-         ego.first_intersection.yaw_diff <
-           M_PI + params.collision_opposite_direction_angle_threshold;
+  // yaw_diff is normalized to [-pi, pi)
+  return std::abs(ego.first_intersection.yaw_diff) >
+         M_PI - params.collision_opposite_direction_angle_threshold;
 }
 }  // namespace
 
