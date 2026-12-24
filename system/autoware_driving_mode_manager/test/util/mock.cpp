@@ -63,7 +63,7 @@ void MockInterface::publish_operation_mode(const OperationModeState & state)
 
 void MockInterface::publish_mrm_state(const MrmState & state)
 {
-  (void)state;
+  mrm_state = state;
 }
 
 void MockInterface::publish_driving_mode_request(const ModeRequest & request)

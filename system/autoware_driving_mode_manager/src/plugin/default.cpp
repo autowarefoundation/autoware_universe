@@ -73,7 +73,7 @@ AutowareMode DefaultPlugin::decide(const RequestModes & modes, const AutowareMod
     }
   }
 
-  // Return NoModesAvailable as a fallback if no available mode is found,
+  // Return NoModesAvailable as a fallback if no available mode is found.
   return NoModesAvailable;
 }
 
@@ -86,7 +86,7 @@ void DefaultPlugin::setup(DrivingModeConfigInterface & config) const
 
   config.define_autoware_mode(EmergencyStop, MrmBehavior{2});
   config.define_autoware_mode(ComfortableStop, MrmBehavior{3});
-  config.define_autoware_mode(NoModesAvailable, MrmBehavior{9999});
+  config.define_autoware_mode(NoModesAvailable, MrmBehavior{9});
 
   config.define_trajectory_source(MainTrajectory);
 
@@ -104,6 +104,7 @@ void DefaultPlugin::setup(DrivingModeConfigInterface & config) const
   config.set_ignore_flags(EmergencyStop, {false, false, true, false});
   config.set_ignore_flags(ComfortableStop, {false, false, true, false});
   config.set_ignore_flags(NoModesAvailable, {true, true, true, true});
+  config.ignore_mrm_state(NoModesAvailable);
 
   config.bind_name(AutonomousMode, "autonomous");
   config.bind_name(EmergencyStop, "emergency_stop");

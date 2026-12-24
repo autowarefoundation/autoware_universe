@@ -67,6 +67,17 @@ void DrivingModeConfig::set_ignore_flags(const AutowareMode & autoware_mode, con
   autoware_modes_.at(autoware_mode).ignore_flags = flags;
 }
 
+void DrivingModeConfig::ignore_mrm_state(const AutowareMode & autoware_mode)
+{
+  if (autoware_modes_.count(autoware_mode) == 0) {
+    throw invalid_argument_with_id("unknown autoware mode", autoware_mode);
+  }
+  if (!autoware_modes_.at(autoware_mode).mrm_behavior) {
+    throw invalid_argument_with_id("this mode is not MRM", autoware_mode);
+  }
+  autoware_modes_.at(autoware_mode).ignore_mrm_state = true;
+}
+
 void DrivingModeConfig::bind_name(const AutowareMode & autoware_mode, const std::string & name)
 {
   if (autoware_modes_.count(autoware_mode) == 0) {
@@ -120,6 +131,12 @@ DrivingModeConfig::Gates DrivingModeConfig::gates(const AutowareMode & autoware_
 DrivingModeConfig::Flags DrivingModeConfig::ignore_flags(const AutowareMode & autoware_mode) const
 {
   return autoware_modes_.at(autoware_mode).ignore_flags;
+}
+
+bool DrivingModeConfig::is_mrm_state_ignored(const AutowareMode & autoware_mode) const
+{
+  const auto iter = autoware_modes_.find(autoware_mode);
+  return iter == autoware_modes_.end() ? false : iter->second.ignore_mrm_state;
 }
 
 std::optional<AutowareMode> DrivingModeConfig::to_autoware_mode(

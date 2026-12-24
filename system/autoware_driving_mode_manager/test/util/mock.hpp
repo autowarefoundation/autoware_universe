@@ -60,6 +60,7 @@ public:
   PlatformMode platform_mode = PlatformMode::kUnknown;
   std::optional<OperationModeState> operation_mode_state;
   std::optional<ModeRequest> mode_request;
+  std::optional<MrmState> mrm_state;
   std::vector<std::string> warn_messages;
   rclcpp::Time stamp = rclcpp::Time{};
 
