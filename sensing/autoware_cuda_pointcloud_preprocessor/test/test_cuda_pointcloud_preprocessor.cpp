@@ -431,6 +431,41 @@ TEST(QueueBounds, RejectsIncomingMessageBeyondBackwardJumpThreshold)
   EXPECT_TRUE(detail::is_backward_time_jump(queue, make_stamp(500'000'000U)));
 }
 
+/// Feeds `messages` into `queue` the way the node does before it processes a pointcloud stamped
+/// `pointcloud_stamp_nsec`.
+template <typename QueueT>
+void update_queue(
+  QueueT & queue, const std::vector<typename QueueT::value_type> & messages,
+  const std::uint64_t pointcloud_stamp_nsec)
+{
+  std::vector<std::shared_ptr<const typename QueueT::value_type>> message_ptrs;
+  for (const auto & message : messages) {
+    message_ptrs.push_back(std::make_shared<const typename QueueT::value_type>(message));
+  }
+  detail::prepare_queue_update(queue, message_ptrs, 100U, pointcloud_stamp_nsec);
+  for (const auto & message : message_ptrs) {
+    if (detail::is_backward_time_jump(queue, message->header.stamp)) {
+      queue.clear();
+    }
+    detail::insert_sorted(queue, *message);
+  }
+}
+
+// When a bag restarts, one update can hold messages from both sides of the jump. Sorting puts the
+// ones from before it last, so they must not stay in the queue as samples from the future.
+TEST(QueueBounds, DiscardsMessagesFromBeforeABackwardTimeJump)
+{
+  constexpr std::uint64_t second = 1'000'000'000U;
+  std::deque<geometry_msgs::msg::TwistWithCovarianceStamped> queue;
+  update_queue(queue, {make_twist(0, 10), make_twist(20, 10)}, 10 * second);
+  update_queue(queue, {make_twist(40, 10), make_twist(0, 1)}, 10 * second);
+
+  update_queue(queue, {make_twist(20, 1), make_twist(40, 1)}, 1 * second);
+
+  EXPECT_EQ(stamps_of(queue), (Stamps{20U, 40U}));
+  EXPECT_EQ(queue.back().header.stamp.sec, 1);
+}
+
 TEST(QueueBounds, RejectsAlreadyOverCapacityInternalQueue)
 {
   std::deque<geometry_msgs::msg::TwistWithCovarianceStamped> queue{
@@ -847,23 +882,6 @@ TEST_F(CudaPointcloudPreprocessorDeviceTest, Undistortion3DMatchesCpuCorrectorFo
   const auto type = CudaPointcloudPreprocessor::UndistortionType::Undistortion3D;
   expect_undistortion_matches_cpu<DistortionCorrector3D>(type, false);
   expect_undistortion_matches_cpu<DistortionCorrector3D>(type, true);
-}
-
-/// Feeds `messages` into `queue` the way the node does before it processes a pointcloud stamped
-/// `pointcloud_stamp_nsec`.
-template <typename QueueT>
-void update_queue(
-  QueueT & queue, const std::vector<typename QueueT::value_type> & messages,
-  const std::uint64_t pointcloud_stamp_nsec)
-{
-  std::vector<std::shared_ptr<const typename QueueT::value_type>> message_ptrs;
-  for (const auto & message : messages) {
-    message_ptrs.push_back(std::make_shared<const typename QueueT::value_type>(message));
-  }
-  detail::prepare_queue_update(queue, message_ptrs, 100U, pointcloud_stamp_nsec);
-  for (const auto & message : message_ptrs) {
-    detail::insert_sorted(queue, *message);
-  }
 }
 
 // Points along x, one every 5 ms, in the base frame.

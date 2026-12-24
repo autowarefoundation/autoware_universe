@@ -117,6 +117,9 @@ std::size_t prepare_queue_update(
 
 constexpr std::uint64_t max_backward_time_jump_nsec = 1'000'000'000UL;
 
+/// \brief Whether time has jumped back by the time of `incoming_stamp`, as when a bag restarts, so
+/// that `queue` has to be cleared. The newest entry decides: the oldest may already be from after
+/// the jump, with entries from before it queued behind.
 template <typename QueueT, typename StampT>
 bool is_backward_time_jump(const QueueT & queue, const StampT & incoming_stamp)
 {
@@ -124,7 +127,7 @@ bool is_backward_time_jump(const QueueT & queue, const StampT & incoming_stamp)
     return false;
   }
 
-  return stamp_nsec(queue.front()) > to_nsec(incoming_stamp) + max_backward_time_jump_nsec;
+  return stamp_nsec(queue.back()) > to_nsec(incoming_stamp) + max_backward_time_jump_nsec;
 }
 
 /// \brief Inserts `message` behind every queued message that is not newer. Of two messages with
