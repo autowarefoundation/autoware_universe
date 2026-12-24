@@ -367,7 +367,13 @@ void ManagerMain::update_autoware_mode()
     return available;
   };
 
-  const auto available = diff_sets(available_modes(), temporary_unavailable_modes_);
+  AutowareModeSet available = diff_sets(available_modes(), temporary_unavailable_modes_);
+  if (available.empty()) {
+    temporary_unavailable_modes_.clear();
+    available = available_modes();
+    interface_->log_warn("reset temporary unavailable modes because no modes are available");
+  }
+
   const auto mode = is_initial_request_ ? plugin_->decide() : plugin_->decide(request_, available);
   const auto prev = request_.autoware_mode;
   if (prev.id == mode.id) {
