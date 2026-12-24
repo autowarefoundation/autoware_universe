@@ -35,6 +35,7 @@
 #include <iostream>
 #include <limits>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <unordered_set>
 #include <utility>
@@ -82,6 +83,11 @@ PlanningEvaluatorNode::PlanningEvaluatorNode(const rclcpp::NodeOptions & node_op
     declare_parameter<double>("obstacle.min_time_interval_s");
   obstacle_metrics_calculator_.parameters.min_spatial_interval_m =
     declare_parameter<double>("obstacle.min_spatial_interval_m");
+  auto & max_step = obstacle_metrics_calculator_.parameters.max_relative_displacement_m;
+  max_step = declare_parameter<double>("obstacle.max_relative_displacement_m", max_step);
+  if (!std::isfinite(max_step) || max_step <= 0.0) {
+    throw std::invalid_argument("obstacle.max_relative_displacement_m must be finite and positive");
+  }
 
   obstacle_metrics_calculator_.parameters.limit_min_accel =
     declare_parameter<double>("limit.min_acc");  // get from common.param.yaml
@@ -323,12 +329,18 @@ void PlanningEvaluatorNode::AddKinematicStateMetricMsg(
 void PlanningEvaluatorNode::AddObstacleMsg(
   const Metric & metric, const Accumulator<double> & metric_stat, const std::string & object_name)
 {
-  const std::string base_name = metric_to_str.at(metric) + "/";
+  // Accumulator::min() starts at the largest finite double and cannot represent +inf.
+  const double value = metric == Metric::obstacle_drac ? metric_stat.max() : metric_stat.min();
+  const auto & name = metric_to_str.at(metric);
   MetricMsg metric_msg;
-  {
-    metric_msg.name = base_name + object_name;
-    metric_msg.value = boost::lexical_cast<decltype(metric_msg.value)>(metric_stat.min());
-    metrics_msg_.metric_array.push_back(metric_msg);
+  metric_msg.name = name + "/" + object_name;
+  metric_msg.value = value == std::numeric_limits<double>::infinity()
+                       ? "inf"
+                       : boost::lexical_cast<decltype(metric_msg.value)>(value);
+  metrics_msg_.metric_array.push_back(metric_msg);
+
+  if (output_metrics_ && object_name == "worst") {
+    metrics_accumulator_.accumulate(str_to_output_metric.at(name), value);
   }
 }
 
@@ -457,10 +469,6 @@ void PlanningEvaluatorNode::onTrajectory(
 
     for (const auto & [obj_id, metric_stat] : metrics_pre_object) {
       AddObstacleMsg(metric, metric_stat, obj_id);
-      if (output_metrics_ && obj_id == "worst") {
-        const OutputMetric output_metric = str_to_output_metric.at(metric_to_str.at(metric));
-        metrics_accumulator_.accumulate(output_metric, metric_stat);
-      }
     }
   }
 

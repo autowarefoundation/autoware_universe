@@ -106,6 +106,36 @@ double calc_lookahead_trajectory_distance(const Trajectory & traj, const Pose & 
   return dist;
 }
 
+// Small rings are cheaper to scan. For larger closed rings, require strictly
+// clockwise turns and a single sweep of edge directions. This excludes stars.
+bool is_large_convex_ring(const Polygon2d & polygon)
+{
+  const auto & ring = polygon.outer();
+  constexpr size_t direct_scan_vertices = 16;
+  if (
+    ring.size() <= direct_scan_vertices + 1 || ring.front().x() != ring.back().x() ||
+    ring.front().y() != ring.back().y()) {
+    return false;
+  }
+  size_t wraps = 0;
+  const auto * prev = &ring[ring.size() - 2];
+  for (size_t i = 0; i + 1 < ring.size(); ++i) {
+    const auto & a = ring[i];
+    const auto & b = ring[i + 1];
+    const double cross =
+      (a.x() - prev->x()) * (b.y() - a.y()) - (a.y() - prev->y()) * (b.x() - a.x());
+    if (!(cross < 0.0)) {
+      return false;
+    }
+    // Each full turn crosses from an upward to a non-upward edge once.
+    if (prev->y() < a.y() && b.y() <= a.y()) {
+      ++wraps;
+    }
+    prev = &a;
+  }
+  return wraps == 1;
+}
+
 bool polygon_intersects(const Polygon2d & poly1, const Polygon2d & poly2)
 {
   const auto & outer1 = poly1.outer();
@@ -120,8 +150,8 @@ bool polygon_intersects(const Polygon2d & poly1, const Polygon2d & poly2)
 
       const double edge_x = p2.x() - p1.x();
       const double edge_y = p2.y() - p1.y();
-      const double edge_len_sq = edge_x * edge_x + edge_y * edge_y;
-      if (edge_len_sq < 1e-2) continue;
+      // Even a short edge can supply the only separating axis.
+      if (edge_x == 0.0 && edge_y == 0.0) continue;
 
       const double axis_x = -edge_y;
       const double axis_y = edge_x;
@@ -150,7 +180,28 @@ bool polygon_intersects(const Polygon2d & poly1, const Polygon2d & poly2)
     return true;
   };
 
-  return test_axes(outer1, outer2) && test_axes(outer2, outer1);
+  if (!test_axes(outer1, outer2)) {
+    return false;
+  }
+  if (!is_large_convex_ring(poly2)) {
+    return test_axes(outer2, outer1);
+  }
+
+  // For a clockwise convex obstacle each edge is already a supporting line.
+  // Check only the other footprint against its outward normal. Projecting the
+  // entire obstacle onto each of its own short edges would be quadratic.
+  for (size_t i = 1; i < outer2.size(); ++i) {
+    const auto & a = outer2[i - 1];
+    const auto & b = outer2[i];
+    const double nx = a.y() - b.y();
+    const double ny = b.x() - a.x();
+    if (std::all_of(outer1.begin(), outer1.end(), [&](const auto & p) {
+          return nx * (p.x() - a.x()) + ny * (p.y() - a.y()) > 0.0;
+        })) {
+      return false;
+    }
+  }
+  return true;
 }
 
 std::pair<double, double> calculate_point_to_polygon_boundary_distances(

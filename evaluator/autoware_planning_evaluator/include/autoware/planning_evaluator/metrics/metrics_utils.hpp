@@ -89,6 +89,9 @@ Trajectory get_lookahead_trajectory(
  */
 double calc_lookahead_trajectory_distance(const Trajectory & traj, const Pose & ego_pose);
 
+/// A closed, strictly convex clockwise ring large enough to benefit from support searches.
+bool is_large_convex_ring(const autoware_utils::Polygon2d & polygon);
+
 /**
  * @brief Fast polygon intersection check using Separating Axis Theorem (SAT)
  * @details Efficiently checks if two convex polygons intersect, faster than boost::geometry's

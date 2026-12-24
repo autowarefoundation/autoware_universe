@@ -86,11 +86,11 @@ struct EgoTrajectoryPoint
     this->pose = pose;
   }
 
-  void setPolygon(const VehicleInfo & ego_vehicle_info)
+  void setPolygon(const VehicleInfo & ego_vehicle_info, double margin)
   {
     if (!polygon.has_value()) {
       const autoware_utils::LinearRing2d ego_footprint =
-        ego_vehicle_info.createFootprint(0.0, pose);
+        ego_vehicle_info.createFootprint(margin, pose);
       Polygon2d ego_polygon;
       ego_polygon.outer() = ego_footprint;
       bg::correct(ego_polygon);
@@ -105,61 +105,16 @@ struct EgoTrajectoryPoint
 struct ObstacleTrajectoryPoint
 {
   bool is_overlapping_with_ego_trajectory = false;
-  bool is_collision_with_ego_trajectory = false;
   size_t first_overlapping_ego_trajectory_index = std::numeric_limits<size_t>::max();
   size_t last_overlapping_ego_trajectory_index = 0;
 
-  double velocity_mps = 0.0;
-  double time_from_start_s = 0.0;
-  double distance_from_start_m = 0.0;
-
   Pose pose;
+  double time_from_start_s;
   std::optional<Polygon2d> polygon;
 
-  ObstacleTrajectoryPoint() = default;
-
-  /**
-   * @brief Constructor from predicted obstacle
-   */
-  ObstacleTrajectoryPoint(
-    const Pose & pose, double velocity_mps, double time_from_start_s, double distance_from_start_m)
+  ObstacleTrajectoryPoint(const Pose & pose, double time_from_start_s)
+  : pose(pose), time_from_start_s(time_from_start_s)
   {
-    this->is_overlapping_with_ego_trajectory = false;
-    this->is_collision_with_ego_trajectory = false;
-    this->first_overlapping_ego_trajectory_index = std::numeric_limits<size_t>::max();
-    this->last_overlapping_ego_trajectory_index = 0;
-    this->velocity_mps = velocity_mps;
-    this->time_from_start_s = time_from_start_s;
-    this->distance_from_start_m = distance_from_start_m;
-
-    this->pose = pose;
-  }
-
-  /**
-   * @brief Constructor from reference point and time from reference
-   * @param [in] reference_point reference point
-   * @param [in] time_from_reference_s time from reference to the current point
-   */
-  ObstacleTrajectoryPoint(
-    const ObstacleTrajectoryPoint & reference_point, double time_from_reference_s)
-  {
-    this->is_overlapping_with_ego_trajectory = false;
-    this->is_collision_with_ego_trajectory = false;
-    this->first_overlapping_ego_trajectory_index = std::numeric_limits<size_t>::max();
-    this->last_overlapping_ego_trajectory_index = 0;
-
-    this->velocity_mps = reference_point.velocity_mps;
-    this->time_from_start_s = reference_point.time_from_start_s + time_from_reference_s;
-    this->distance_from_start_m = reference_point.distance_from_start_m;
-
-    this->pose = reference_point.pose;
-
-    const double distance_from_reference_m = time_from_reference_s * reference_point.velocity_mps;
-    this->distance_from_start_m += distance_from_reference_m;
-
-    const double yaw = tf2::getYaw(reference_point.pose.orientation);
-    this->pose.position.x += distance_from_reference_m * std::cos(yaw);
-    this->pose.position.y += distance_from_reference_m * std::sin(yaw);
   }
 
   void setPolygon(const Shape & obstacle_shape)
@@ -178,12 +133,12 @@ struct ObstacleTrajectoryPoint
  * calculation
  * @param [in] collision_thr_m the distance threshold to consider a collision occurs between object
  * footprints and ego trajectory footprints
- * @param [in] stop_velocity_mps the velocity threshold to consider the object or ego static, used
- * for speed up the calculation.
+ * @param [in] stop_velocity_mps skip future encounters below this ego speed
  * @param [in] limit_min_accel the minimum acceleration limit for ego velocity, to avoid abnormal
  * stop points in the ego trajectory.
  * @param [in] min_time_interval_s the minimum time interval to resample the ego trajectory
  * @param [in] min_spatial_interval_m the minimum spatial interval to resample the ego trajectory
+ * @param [in] max_relative_displacement_m target relative travel between contact checks
  */
 class ObstacleMetricsCalculator
 {
@@ -193,7 +148,7 @@ public:
     bool worst_only = true;
 
     // for metrics calculation
-    bool use_ego_traj_vel = false;
+    bool use_ego_traj_vel = true;
     double collision_thr_m = 0.0;
     double stop_velocity_mps = 0.2777;
     double limit_min_accel = -2.5;
@@ -201,6 +156,7 @@ public:
     // for trajectory resampling
     double min_time_interval_s = 0.05;
     double min_spatial_interval_m = 0.1;
+    double max_relative_displacement_m = 0.1;
   } parameters;
 
   ObstacleMetricsCalculator()
@@ -214,8 +170,9 @@ public:
     }
   }
 
-  static constexpr std::array<Metric, 4> obstacle_metric_types = {
-    Metric::obstacle_distance, Metric::obstacle_ttc, Metric::obstacle_pet, Metric::obstacle_drac};
+  static constexpr std::array<Metric, 5> obstacle_metric_types = {
+    Metric::obstacle_distance, Metric::obstacle_ttc, Metric::obstacle_pet, Metric::obstacle_drac,
+    Metric::obstacle_overlap_count};
 
   /**
    * @brief set vehicle info

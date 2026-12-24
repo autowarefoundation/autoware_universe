@@ -43,6 +43,7 @@
             "obstacle_ttc",
             "obstacle_pet",
             "obstacle_drac",
+            "obstacle_overlap_count",
             "modified_goal_longitudinal_deviation",
             "modified_goal_lateral_deviation",
             "modified_goal_yaw_deviation",
@@ -80,6 +81,7 @@
             "obstacle_ttc",
             "obstacle_pet",
             "obstacle_drac",
+            "obstacle_overlap_count",
             "modified_goal_longitudinal_deviation",
             "modified_goal_lateral_deviation",
             "modified_goal_yaw_deviation",
@@ -132,12 +134,12 @@
               "default": false
             },
             "use_ego_traj_vel": {
-              "description": "if true, the planned trajectory velocity is used; if false, current ego velocity is used",
+              "description": "use planned trajectory velocity for TTC and PET, or current ego velocity if false",
               "type": "boolean",
-              "default": false
+              "default": true
             },
             "stop_velocity_mps": {
-              "description": "[m/s] velocity threshold to consider the object or ego is static, used to speed up calculation",
+              "description": "[m/s] skip TTC, PET and DRAC below this ego speed",
               "type": "number",
               "default": 0.2777
             },
@@ -145,6 +147,12 @@
               "description": "[s] minimum time interval between two successive points for ego trajectory resampling to speed up calculation",
               "type": "number",
               "default": 0.05
+            },
+            "max_relative_displacement_m": {
+              "description": "[m] target relative travel between footprint contact checks",
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "default": 0.1
             },
             "min_spatial_interval_m": {
               "description": "[m] minimum spatial interval between two successive points for ego trajectory resampling to speed up calculation",

@@ -18,7 +18,10 @@ namespace planning_diagnostics
 {
 void MetricsAccumulator::accumulate(const OutputMetric output_metric, const double value)
 {
-  common_accumulators.emplace(output_metric, CommonAccumulator());
+  if (output_metric == OutputMetric::obstacle_drac) {
+    common_accumulators[output_metric].updateDrac(value);
+    return;
+  }
   common_accumulators[output_metric].update(value);
 }
 
@@ -26,15 +29,17 @@ void MetricsAccumulator::accumulate(
   const OutputMetric output_metric, const Accumulator<double> & accumulator,
   const unsigned int count)
 {
-  common_accumulators.emplace(output_metric, CommonAccumulator());
+  if (output_metric == OutputMetric::obstacle_drac) {
+    common_accumulators[output_metric].updateDrac(accumulator.max(), count);
+    return;
+  }
   common_accumulators[output_metric].update(accumulator, count);
 }
 
 void MetricsAccumulator::accumulate(
   const OutputMetric output_metric, const Accumulator<double> & accumulator)
 {
-  common_accumulators.emplace(output_metric, CommonAccumulator());
-  common_accumulators[output_metric].update(accumulator);
+  accumulate(output_metric, accumulator, 1);
 }
 
 void MetricsAccumulator::setEgoPose(const nav_msgs::msg::Odometry & ego_odometry)

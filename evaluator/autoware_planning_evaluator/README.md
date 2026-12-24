@@ -166,41 +166,139 @@ The following information are used to calculate metrics:
 - the trajectory `T(0)`.
 - the set of objects in the environment.
 
-By default, metrics are published for each object individually using the object's UUID as the identifier,
-along with the worst value across all objects. You can set `obstacle.worst_only` to `true` to publish only the worst value.
+The default output is `/worst` across objects. Set `obstacle.worst_only` to `false` to also publish
+`/{object_uuid}`. Only applicable values enter the aggregate. The output file summarizes `/worst`
+with `/mean`, `/min` and `/max`.
+
+TTC, PET and DRAC use the same sampled encounter. The ego timeline starts at the measured speed and
+uses the planned speed profile by default, with the configured deceleration limit. For each
+sampled segment of length `ds`, elapsed time is `2 ds / |v_start + v_end|`. The sum of these
+segment lengths gives distance along the path, including through a turn. Set
+`obstacle.use_ego_traj_vel` to `false` for constant ego speed. Predictions use the highest-confidence
+path at its own time step. The first prediction segment starts at the first predicted pose,
+even when it differs from the measurement used for current overlap and distance. With no
+usable timed path the object moves at its initial velocity.
+Evaluation ends at the first ego stop, trajectory end or end of the timed prediction, whichever
+comes first. When a prediction ends between two ego samples, the final check uses the ego
+position at that exact time, assuming constant acceleration within the segment. Neither
+participant reacts to the other in this prediction.
+
+- `obstacle.stop_velocity_mps` suppresses future encounter metrics at or below this ego speed
+  (default 0.2777 m/s). PET also uses this threshold for object motion.
+- `obstacle.collision_thr_m` expands the ego footprint in the road plane.
+- `obstacle.min_time_interval_s` and `obstacle.min_spatial_interval_m` thin the ego trajectory.
+- `obstacle.max_relative_displacement_m` sets the target travel between contact checks
+  (default 0.1 m). The evaluator splits the timeline at both vehicles' samples. It skips a
+  segment if the projections of both vehicles' swept footprints stay separate on an ego axis,
+  allowing for changes in roll, pitch and yaw. It checks potential encounters at a target
+  spacing of 10 ms or less.
+  Higher relative speeds, acceleration or footprint rotation can shorten that step further.
+  Each interval has at most 256 subdivisions.
+  Brief contacts can still fall between checks.
 
 #### Implemented metrics
 
-- **`obstacle_distance`**: Distance from the object's center point to the ego's future trajectory (closest point).
-  - Parameters: None.
-  - Sub-metrics to publish (per object): `/{object_uuid}` or `/worst` (worst value across all objects).
-  - Sub-metrics to output: `/mean`, `/min`, `/max` for the published data.
+- **`obstacle_distance`** measures the minimum distance in meters from the current object center to
+  a sampled ego path point, including geometry beyond a planned stop.
+- **`obstacle_overlap_count/worst`** counts objects already overlapping the ego footprint in this
+  frame, including while stopped. An empty object array gives zero. This count measures geometric
+  overlap and cannot establish physical contact. These objects are excluded from future encounters.
+- **`obstacle_ttc`** estimates the first contact time in seconds. When a check finds overlap,
+  bisection refines the transition from the preceding separated poses. The evaluator excludes
+  rear impacts when the object was entirely behind ego and its forward motion exceeded its
+  lateral motion. On a bend, either vehicle's forward axis can establish separation for
+  similarly oriented vehicles. Side entry by either participant keeps the conflict, including
+  when ego changes lanes in front of a faster vehicle.
+  - A rear vehicle can enter the lateral corridor before it reaches the start of the ego path.
+    In that case the evaluator traces continuous sideways motion back from contact, using the
+    local ego heading where the paths overlap. A slow drift away from the centerline after
+    crossing behind ego ends the entry.
+  - Once the vehicle settles into following, a later rear impact is excluded. The lateral
+    speed and width criteria are the same as for PET below.
+- **`obstacle_pet`** estimates the minimum positive gap in seconds between the vehicles occupying
+  the **same location** on their predicted paths. A crossing can have a positive gap even when both
+  vehicles are inside different parts of the intersection at the same time. A predicted collision
+  excludes that object even when TTC publication is disabled. Both TTC and PET take the minimum
+  applicable value for `/worst`.
+  - When ego arrives second, include lead vehicles. At a steady 10 m/s with a 6 m bumper gap, PET
+    is 0.6 s. When ego arrives first, require lateral entry by either vehicle or a lateral exit
+    by the object. This excludes ordinary rear followers while keeping shallow cut-ins without
+    an angle threshold.
+  - A rear merge ends when the object follows ego through a shared location with lateral
+    speed at or below `stop_velocity_mps` in the local ego frame and the lateral projections
+    overlap by at least 90% of the narrower projected width. For two parallel 2 m wide cars
+    this allows a centerline offset of 0.2 m. A later drift does not restart the merge. If
+    the object leaves to the side, evaluate the departure after the last following pose.
+    This heuristic can affect the measured gap on bends and partial lane changes.
+  - Ignore object segments at or below `stop_velocity_mps`. For an initially stopped object,
+    require the predicted center to move farther from its initial position than the threshold
+    speed times two seconds (or the shared horizon if shorter). This rejects short tracking jumps
+    while allowing a stopped vehicle to start moving. It can also suppress genuine small motions.
+  - Keep the object's original prediction points between ego samples so a change in speed
+    or direction can determine the minimum gap. Consider neighboring pairs of path segments
+    with independent ego and object times. On each separating axis, interpolate the projected
+    footprint limits and retain time pairs with overlapping projections. Minimize the absolute time
+    difference over this set. Separate visits to the same location, including both legs of a
+    U-turn, can contribute different gaps. Simultaneous contact has no positive gap.
+  - This interpolation is exact for constant-velocity translation of convex footprints within
+    a segment. Rotation and acceleration between samples are approximations. A crossing with no
+    sampled spatial overlap can be missed. Both times must lie within the shared horizon.
 
-- **`obstacle_ttc`**: Time To Collision (TTC) with the target object. Considers predicted paths of objects and ego trajectory.
-  - TTC is calculated for objects that will actually collide with ego (overlap at the same time).
-  - Parameters:
-    - `obstacle.collision_thr_m`: distance margin to consider a collision occurs between object footprints and ego trajectory footprints.
-    - `obstacle.use_ego_traj_vel`: if true, use planned trajectory velocity; otherwise use current ego velocity.
-    - `obstacle.stop_velocity_mps`: velocity threshold to consider the object or ego as static.
-    - `obstacle.min_time_interval_s`: minimum time interval for ego trajectory resampling.
-    - `obstacle.min_spatial_interval_m`: minimum spatial interval for ego trajectory resampling.
-  - Sub-metrics to publish (per object): `/{object_uuid}` or `/worst` (worst value across all objects).
-  - Sub-metrics to output: `/mean`, `/min`, `/max` for the published data.
+- **`obstacle_drac`** estimates the positive braking magnitude in m/s² that ego would need
+  starting now for a predicted collision target. The largest per-object value is `/worst`,
+  including positive infinity.
 
-- **`obstacle_pet`**: Post Encroachment Time (PET) with the target object.
-  - PET is the time difference between the target object leaving the overlap region and ego entering it.
-  - Only calculated for objects whose future trajectory overlaps with ego's but do not collide at the same time.
-  - An object cannot have both TTC and PET simultaneously (if TTC exists, PET is zero).
-  - Parameters: Same as `obstacle_ttc`.
-  - Sub-metrics to publish (per object): `/{object_uuid}` or `/worst` (worst value across all objects).
-  - Sub-metrics to output: `/mean`, `/min`, `/max` for the published data.
+#### Braking model
 
-- **`obstacle_drac`**: Deceleration Rate to Avoid Collision (DRAC) with the target object.
-  - The minimum deceleration required to avoid collision with the target object.
-  - Published alongside TTC for potential collision targets.
-  - Parameters: Same as `obstacle_ttc`.
-  - Sub-metrics to publish (per object): `/{object_uuid}` or `/worst` (worst value across all objects).
-  - Sub-metrics to output: `/mean`, `/min`, `/max` for the published data.
+The plan determines which objects have a predicted collision. For each such object the braking
+calculation starts from measured speed `v` and follows the same geometric path with constant
+longitudinal deceleration `b` until rest. At time `t`, distance along that path is
+`vt - bt²/2` while moving and `v²/(2b)` after stopping. The object's speed and direction may
+vary throughout its prediction. A plan that accelerates into a
+collision can therefore have a TTC even when maintaining the current speed requires no braking.
+
+All targets use the same finite horizon. For a collision target, the braking check includes
+the ego sample times, original prediction knots, first detected overlapping pose and final time.
+It subdivides each resulting interval with a target spacing of 20 ms, capped at 64 subdivisions
+per interval. The braking search also keeps the first overlapping position and the final
+position on the ego path. For sparse waypoints it adds intermediate footprints at a target
+spacing of one vehicle width, with at most 256 subdivisions per segment. These additional
+footprints only affect braking calculations.
+
+At each time `t`, the evaluator finds contiguous stretches of the ego path where the two
+footprints would intersect. A bus spanning both legs of a U-turn can occupy two separate
+stretches while the bend between them remains clear. Footprint transitions are refined by
+interpolation. An occupied path endpoint provides no evidence that ego can pass the object.
+The braking magnitude to reach distance `s` is `2 (vt - s) / t²` while moving and `v² / (2s)`
+if already stopped. Applying this inverse to each stretch gives an interval of braking
+magnitudes that cause contact. The upper end of the union component containing zero is the
+critical threshold. Stronger braking can cause another conflict later.
+
+For a constant-speed leader on a straight path, the result approaches the
+[classical following DRAC](https://github.com/eclipse-sumo/sumo/blob/main/docs/web/docs/Simulation/Output/SSM_Device.md#drac)
+`(v - v_lead)² / (2 gap)` when ego is faster and the prediction covers the critical time
+`2 gap / (v - v_lead)`. The gap is the current path distance to footprint contact.
+For a 10 m gap and a 2 m/s closing speed, a 6 s horizon gives 0.111 m/s² and a horizon
+of at least 10 s gives 0.200 m/s². Predictions are never extended to reach this limit.
+
+These thresholds assume no reaction delay or vehicle braking limit. For a predicted collision
+the node retains TTC and distinguishes three outcomes.
+
+| Braking outcome within the prediction horizon                  | DRAC                                                            |
+| -------------------------------------------------------------- | --------------------------------------------------------------- |
+| Maintaining the current speed avoids contact                   | Omitted                                                         |
+| A finite constant deceleration avoids contact                  | Required magnitude, even above the vehicle's braking capability |
+| No finite constant deceleration avoids contact along this path | Positive infinity (`inf`)                                       |
+
+The ROS metric value for positive infinity is the string `inf`. The JSON summary stores finite
+statistics as numbers. If any frame has infinite DRAC, the maximum and mean are the string
+`"inf"`. The minimum stays numeric if any finite frame exists, otherwise it is also `"inf"`.
+The count includes both finite and infinite results.
+
+A missing DRAC does not establish safety. Aggregating individual requirements
+does not establish that a single braking maneuver avoids all objects. The model uses planar
+footprints. Sparse samples can miss a brief contact or a gap between occupied stretches.
+Use caution on grade-separated roads and with truncated predictions.
 
 ### Modified Goal Metrics
 
