@@ -135,6 +135,27 @@ TEST(MotionTable, ConstantSpatialTwistMatchesFineIntegration)
   }
 }
 
+// The tests above turn about one fixed axis, where the order does not matter.
+TEST(MotionTable, RotationsComposeInTheOrderTheyHappen)
+{
+  // Yaw until 40 ms, then roll about the axis that the yaw has turned
+  const Eigen::Vector3f zero = Eigen::Vector3f::Zero();
+  const std::vector<TwistSample> twists = {
+    TwistSample{40_ms, zero, Eigen::Vector3f(0, 0, 1.0F)},
+    TwistSample{100_ms, zero, Eigen::Vector3f(1.0F, 0, 0)}};
+  const Eigen::Vector3f point(10.0F, 5.0F, 1.0F);
+
+  std::vector<Bin3D> bins;
+  build<Integrator3D>(twists, {}, false, bins);
+
+  const Eigen::AngleAxisd yaw(0.04, Eigen::Vector3d::UnitZ());
+  for (const std::int64_t time_ns : {60'000'000, 80'200'000, 99'000'000}) {
+    SCOPED_TRACE(time_ns);
+    const Eigen::AngleAxisd roll(1e-9 * time_ns - 0.04, Eigen::Vector3d::UnitX());
+    expect_near(undistorted(bins, time_ns, point), yaw * (roll * point.cast<double>()));
+  }
+}
+
 TEST(MotionTable, TimeTakesItsVelocityFromTheFirstSampleAtOrAfterIt)
 {
   const Eigen::Vector3f zero = Eigen::Vector3f::Zero();
