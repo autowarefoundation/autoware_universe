@@ -26,12 +26,14 @@ constexpr auto LocalMode = AutowareMode{1003};
 constexpr auto RemoteMode = AutowareMode{1004};
 constexpr auto EmergencyStop = AutowareMode{2001};
 constexpr auto ComfortableStop = AutowareMode{2002};
+constexpr auto NoModesAvailable = AutowareMode{9999};
 constexpr auto MainTrajectory = TrajectorySource{101};
 constexpr auto StopCommand = CommandSource{11};
 constexpr auto MainCommand = CommandSource{12};
 constexpr auto LocalCommand = CommandSource{13};
 constexpr auto RemoteCommand = CommandSource{14};
 constexpr auto EmergencyStopCommand = CommandSource{21};
+constexpr auto BuiltinCommand = CommandSource{1};
 
 AutowareMode DefaultPlugin::decide()
 {
@@ -71,8 +73,8 @@ AutowareMode DefaultPlugin::decide(const RequestModes & modes, const AutowareMod
     }
   }
 
-  // Return EmergencyStop as a fallback if no available mode is found,
-  return EmergencyStop;
+  // Return NoModesAvailable as a fallback if no available mode is found,
+  return NoModesAvailable;
 }
 
 void DefaultPlugin::setup(DrivingModeConfigInterface & config) const
@@ -84,6 +86,7 @@ void DefaultPlugin::setup(DrivingModeConfigInterface & config) const
 
   config.define_autoware_mode(EmergencyStop, MrmBehavior{2});
   config.define_autoware_mode(ComfortableStop, MrmBehavior{3});
+  config.define_autoware_mode(NoModesAvailable, MrmBehavior{9999});
 
   config.define_trajectory_source(MainTrajectory);
 
@@ -92,6 +95,7 @@ void DefaultPlugin::setup(DrivingModeConfigInterface & config) const
   config.define_command_source(LocalCommand);
   config.define_command_source(RemoteCommand);
   config.define_command_source(EmergencyStopCommand);
+  config.define_command_source(BuiltinCommand);
 
   config.set_ignore_flags(StopMode, {false, true, true, false});
   config.set_ignore_flags(AutonomousMode, {false, true, false, false});
@@ -99,6 +103,7 @@ void DefaultPlugin::setup(DrivingModeConfigInterface & config) const
   config.set_ignore_flags(RemoteMode, {false, true, true, false});
   config.set_ignore_flags(EmergencyStop, {false, false, true, false});
   config.set_ignore_flags(ComfortableStop, {false, false, true, false});
+  config.set_ignore_flags(NoModesAvailable, {true, true, true, true});
 
   config.bind_name(AutonomousMode, "autonomous");
   config.bind_name(EmergencyStop, "emergency_stop");
@@ -110,6 +115,7 @@ void DefaultPlugin::setup(DrivingModeConfigInterface & config) const
   config.bind_gates(RemoteMode, {std::nullopt, RemoteCommand});
   config.bind_gates(EmergencyStop, {std::nullopt, EmergencyStopCommand});
   config.bind_gates(ComfortableStop, {MainTrajectory, MainCommand});
+  config.bind_gates(NoModesAvailable, {std::nullopt, BuiltinCommand});
 }
 
 }  // namespace autoware::driving_mode_manager
