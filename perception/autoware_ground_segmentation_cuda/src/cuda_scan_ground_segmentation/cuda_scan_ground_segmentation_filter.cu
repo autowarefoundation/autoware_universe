@@ -67,7 +67,7 @@ __global__ void cellInit(Cell * __restrict__ cell_list, int max_num_cells)
  *
  * @note Each thread processes one point. Atomic operations are used to safely increment the
  *       point count in each cell when multiple threads access the same cell concurrently.
- * @note Points that fall outside the defined grid (cell_id >= max_num_cells) are ignored.
+ * @note Points beyond the last grid cell (radius or angle) are assigned to the last cell.
  */
 __global__ void computeCellId(
   const PointTypeStruct * __restrict__ input_points, int point_num, FilterParameters param,
@@ -86,8 +86,16 @@ __global__ void computeCellId(
     float dy = p.y - param.center_y;
     float radius = hypotf(dx, dy);
     float angle = fastAtan2_0_2Pi(dy, dx);
-    int sector_id = static_cast<int>(angle * param.inv_sector_angle_rad);
-    int cell_id_in_sector = static_cast<int>(radius / param.cell_divider_size_m);
+    // Clamp to the grid: max_num_cells_per_sector truncates max_radius / cell_divider_size_m,
+    // so points near the crop box corners (or beyond max_radius with center_pcl_shift) would
+    // get a cell past the end, and angle * inv_sector_angle_rad can round up to num_sectors
+    // just below 2 pi.
+    // An out-of-range cell id writes past count / writing_loc (cudaErrorLaunchFailure).
+    const int last_sector = static_cast<int>(param.num_sectors) - 1;
+    const int last_cell_in_sector = static_cast<int>(param.max_num_cells_per_sector) - 1;
+    int sector_id = min(static_cast<int>(angle * param.inv_sector_angle_rad), last_sector);
+    int cell_id_in_sector =
+      min(static_cast<int>(radius / param.cell_divider_size_m), last_cell_in_sector);
     int point_cell_id = cell_id_in_sector * param.num_sectors + sector_id;
 
     // Save this so we don't have to recalculate later
