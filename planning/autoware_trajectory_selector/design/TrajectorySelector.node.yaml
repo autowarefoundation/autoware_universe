@@ -17,15 +17,35 @@ subscribers:
     message_type: autoware_internal_planning_msgs/msg/CandidateTrajectories
   - name: trajectories_backup
     message_type: autoware_internal_planning_msgs/msg/CandidateTrajectories
+  - name: odometry
+    message_type: nav_msgs/msg/Odometry
+  - name: objects
+    message_type: autoware_perception_msgs/msg/PredictedObjects
+  - name: acceleration
+    message_type: geometry_msgs/msg/AccelWithCovarianceStamped
+  - name: traffic_signals
+    message_type: autoware_perception_msgs/msg/TrafficLightGroupArray
 publishers:
-  - name: trajectories
+  - name: trajectory
+    message_type: autoware_planning_msgs/msg/Trajectory
+  - name: turn_indicators
+    message_type: autoware_vehicle_msgs/msg/TurnIndicatorsCommand
+  - name: concatenated_trajectories
     message_type: autoware_internal_planning_msgs/msg/CandidateTrajectories
+  - name: validated_trajectories
+    message_type: autoware_internal_planning_msgs/msg/CandidateTrajectories
+  - name: scored_trajectories
+    message_type: autoware_internal_planning_msgs/msg/ScoredCandidateTrajectories
   - name: processing_time_detail
     message_type: autoware_internal_debug_msgs/msg/ProcessingTimeTree
     remap_target: ~/debug/processing_time_detail_ms/trajectory_selector
     debug: true
 # parameters
-param_files: []
+param_files:
+  - name: trajectory_validator_param
+    default: $(find-pkg-share autoware_trajectory_validator)/config/trajectory_validator.param.yaml
+  - name: trajectory_ranker_param
+    default: $(find-pkg-share autoware_trajectory_ranker)/config/trajectory_ranker.param.yaml
 param_values: []
 # processes
 processes:
@@ -33,4 +53,8 @@ processes:
     trigger_conditions:
       - on_input: trajectories_generative
     outcomes:
-      - to_output: trajectories
+      - to_output: trajectory
+      - to_output: turn_indicators
+      - to_output: concatenated_trajectories
+      - to_output: validated_trajectories
+      - to_output: scored_trajectories
