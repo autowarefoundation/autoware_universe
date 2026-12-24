@@ -18,7 +18,6 @@
 
 #include <autoware/cuda_utils/cuda_check_error.hpp>
 
-#include <algorithm>
 #include <cassert>
 #include <cstdint>
 #include <deque>
@@ -60,18 +59,6 @@ __global__ void undistortKernel(
   undistortPoint(bin, remainder, point);
 }
 
-/// The samples of `queue` stamped at or after `pointcloud_stamp_nsec`, or its newest sample if
-/// there are none. A time takes its velocity from the first sample at or after it and no point
-/// precedes the header stamp, so the samples before these have no effect.
-template <typename QueueT>
-auto firstRelevantSample(const QueueT & queue, std::uint64_t pointcloud_stamp_nsec)
-{
-  const auto it = std::lower_bound(
-    queue.begin(), queue.end(), pointcloud_stamp_nsec,
-    [](const auto & sample, std::uint64_t stamp) { return detail::stamp_nsec(sample) < stamp; });
-  return it == queue.end() && !queue.empty() ? queue.end() - 1 : it;
-}
-
 template <typename MessageT>
 std::int64_t relativeStamp(const MessageT & message, std::uint64_t pointcloud_stamp_nsec)
 {
@@ -87,23 +74,21 @@ std::uint32_t setupMotionBins(
   thrust::device_vector<typename IntegratorT::Bin> & device_motion_bins, cudaStream_t & stream)
 {
   std::vector<motion_table::TwistSample> twists;
-  for (auto it = firstRelevantSample(twist_queue, pointcloud_stamp_nsec); it != twist_queue.end();
-       ++it) {
-    const auto & linear = it->twist.twist.linear;
-    const auto & angular = it->twist.twist.angular;
+  for (const auto & twist : twist_queue) {
+    const auto & linear = twist.twist.twist.linear;
+    const auto & angular = twist.twist.twist.angular;
     twists.push_back(
-      {relativeStamp(*it, pointcloud_stamp_nsec),
+      {relativeStamp(twist, pointcloud_stamp_nsec),
        Eigen::Vector3d(linear.x, linear.y, linear.z).cast<float>(),
        Eigen::Vector3d(angular.x, angular.y, angular.z).cast<float>()});
   }
 
   std::vector<motion_table::AngularVelocitySample> angular_velocities;
   if (use_imu) {
-    for (auto it = firstRelevantSample(angular_velocity_queue, pointcloud_stamp_nsec);
-         it != angular_velocity_queue.end(); ++it) {
+    for (const auto & sample : angular_velocity_queue) {
       angular_velocities.push_back(
-        {relativeStamp(*it, pointcloud_stamp_nsec),
-         Eigen::Vector3d(it->vector.x, it->vector.y, it->vector.z).cast<float>()});
+        {relativeStamp(sample, pointcloud_stamp_nsec),
+         Eigen::Vector3d(sample.vector.x, sample.vector.y, sample.vector.z).cast<float>()});
     }
   }
 
