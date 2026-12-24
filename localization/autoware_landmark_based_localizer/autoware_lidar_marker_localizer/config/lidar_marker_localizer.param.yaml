@@ -31,7 +31,9 @@
     # for validation
     limit_distance_from_self_pose_to_nearest_marker: 2.0
     limit_distance_from_self_pose_to_nearest_marker_y: 1.0
-    limit_distance_from_self_pose_to_marker: 2.0
+    # longitudinal (x) and lateral (y) limits of the correction of the self pose by the markers
+    limit_distance_from_self_pose_to_marker_x: 2.0
+    limit_distance_from_self_pose_to_marker_y: 2.0
 
     # base_covariance
     # [TBD] This value is dynamically scaled according to the distance at which markers are detected.
