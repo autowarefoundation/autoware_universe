@@ -1005,6 +1005,70 @@ TEST_F(DistortionCorrectorTest, TestUndistortPointcloudWithImuButEmptyTwist)
   EXPECT_TRUE(moved) << "no point moved, so the rotation was not exercised";
 }
 
+// If the IMU is used but has no sample near the points, every point is flagged, and the rotation
+// is corrected from the twists instead.
+TEST_F(DistortionCorrectorTest, TestUndistortPointcloudWithTwistButMissingImu)
+{
+  rclcpp::Time timestamp(timestamp_seconds, timestamp_nanoseconds, RCL_ROS_TIME);
+  auto [default_points, default_azimuths] =
+    generate_default_pointcloud(AngleCoordinateSystem::CARTESIAN);
+  const auto input = generate_pointcloud_msg(false, timestamp, default_points, default_azimuths);
+
+  auto expected = input;
+  generate_and_process_twist_msgs(distortion_corrector_3d_, timestamp);
+  distortion_corrector_3d_->undistort_pointcloud(
+    false, std::nullopt, get_base_link_transform(), expected);
+  ASSERT_EQ(distortion_corrector_3d_->get_timestamp_mismatch_count(), 0);
+  ASSERT_NE(expected.data, input.data);
+
+  const auto check = [&](const bool expected_imu_timestamp_too_late) {
+    auto pointcloud = input;
+    const auto result = distortion_corrector_3d_->undistort_pointcloud(
+      true, std::nullopt, get_base_link_transform(), pointcloud);
+    EXPECT_FALSE(result.twist_timestamp_too_late);
+    EXPECT_EQ(result.imu_timestamp_too_late, expected_imu_timestamp_too_late);
+    EXPECT_EQ(distortion_corrector_3d_->get_timestamp_mismatch_count(), number_of_points);
+    EXPECT_EQ(pointcloud.data, expected.data);
+  };
+
+  {
+    SCOPED_TRACE("no IMU message");
+    check(false);
+  }
+  {
+    SCOPED_TRACE("only an IMU message that is too old");
+    distortion_corrector_3d_->set_imu_transform(get_imu_to_base_link_transform());
+    distortion_corrector_3d_->insert_imu(
+      generate_imu_msg(0.1, 0.2, 0.3, subtract_milliseconds(timestamp, 150)));
+    check(true);
+  }
+}
+
+// An organized cloud holds its points in several rows. All of them are corrected.
+TEST_F(DistortionCorrectorTest, TestUndistortPointcloudCorrectsEveryRow)
+{
+  rclcpp::Time timestamp(timestamp_seconds, timestamp_nanoseconds, RCL_ROS_TIME);
+  auto [default_points, default_azimuths] =
+    generate_default_pointcloud(AngleCoordinateSystem::CARTESIAN);
+  auto single_row = generate_pointcloud_msg(false, timestamp, default_points, default_azimuths);
+  auto two_rows = single_row;
+  two_rows.height = 2;
+  two_rows.width = single_row.width / 2;
+  two_rows.row_step = two_rows.width * two_rows.point_step;
+
+  const auto check = [&](const auto & corrector) {
+    auto expected = single_row;
+    auto pointcloud = two_rows;
+    generate_and_process_twist_msgs(corrector, timestamp);
+    corrector->undistort_pointcloud(false, std::nullopt, get_base_link_transform(), expected);
+    corrector->undistort_pointcloud(false, std::nullopt, get_base_link_transform(), pointcloud);
+    EXPECT_EQ(pointcloud.data, expected.data);
+  };
+
+  check(distortion_corrector_2d_);
+  check(distortion_corrector_3d_);
+}
+
 TEST_F(DistortionCorrectorTest, TestUndistortPointcloudNotUpdatingAzimuthAndDistance)
 {
   // Test the case when the cloud will not update the azimuth and distance values

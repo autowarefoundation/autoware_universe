@@ -162,8 +162,11 @@ void DistortionCorrectorComponent::pointcloud_callback(PointCloud2::UniquePtr po
     }
   }
 
+  // Without the transform, the cloud passes as one in the base frame, for which the corrector
+  // refuses to update azimuth and distance. They are left alone until it resolves.
   const auto undistortion_result = distortion_corrector_->undistort_pointcloud(
-    use_imu_, angle_conversion_opt_, lidar_to_base_link, *pointcloud_msg);
+    use_imu_, lidar_to_base_link_.has_value() ? angle_conversion_opt_ : std::nullopt,
+    lidar_to_base_link, *pointcloud_msg);
   log_undistortion_result(undistortion_result, *pointcloud_msg);
 
   const rclcpp::Time stamp(pointcloud_msg->header.stamp);
