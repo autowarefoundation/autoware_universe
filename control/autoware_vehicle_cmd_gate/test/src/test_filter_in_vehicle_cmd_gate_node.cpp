@@ -133,6 +133,7 @@ public:
     {
       Heartbeat msg;
       msg.stamp = now();
+      msg.ready = true;
       pub_external_emergency_stop_heartbeat_->publish(msg);
     }
     {
@@ -475,6 +476,10 @@ TEST_P(TestFixture, CheckFilterForSinCmd)
   }
 
   std::cerr << "received cmd num = " << pub_sub_node_.cmd_received_times_.size() << std::endl;
+
+  // checkFilter() checks nothing without the output commands.
+  ASSERT_GE(pub_sub_node_.cmd_received_times_.size(), 20u)
+    << "The gate did not output enough commands to check the filter.";
 };
 
 // High frequency, large value
