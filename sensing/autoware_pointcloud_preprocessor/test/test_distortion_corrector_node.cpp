@@ -27,11 +27,14 @@
 
 #include "autoware/pointcloud_preprocessor/distortion_corrector/distortion_corrector.hpp"
 #include "autoware_utils/math/constants.hpp"
-#include "autoware_utils/math/trigonometry.hpp"
+#include "distortion_corrector_test_helpers.hpp"
 
+#include <Eigen/Core>
+#include <Eigen/Geometry>
 #include <rclcpp/rclcpp.hpp>
 #include <tl/expected.hpp>
 
+#include <geometry_msgs/msg/transform_stamped.hpp>
 #include <geometry_msgs/msg/twist_stamped.hpp>
 #include <geometry_msgs/msg/twist_with_covariance_stamped.hpp>
 #include <sensor_msgs/msg/imu.hpp>
@@ -40,11 +43,17 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cassert>
+#include <cmath>
+#include <cstdint>
 #include <memory>
+#include <numeric>
 #include <optional>
+#include <random>
 #include <string>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 enum AngleCoordinateSystem { HESAI, VELODYNE, CARTESIAN };
@@ -396,6 +405,46 @@ TEST_F(DistortionCorrectorTest, TestCheckPointcloudValidity)
   EXPECT_EQ(result, autoware::pointcloud_preprocessor::PointcloudValidity::kEmpty);
 }
 
+// The points are accessed in place, so a cloud whose sizes do not fit that access is rejected
+// instead of being read out of bounds.
+TEST_F(DistortionCorrectorTest, TestCheckPointcloudValidityRejectsIncompatibleSizes)
+{
+  using autoware::pointcloud_preprocessor::PointcloudValidity;
+  rclcpp::Time timestamp(timestamp_seconds, timestamp_nanoseconds, RCL_ROS_TIME);
+  auto [default_points, default_azimuths] =
+    generate_default_pointcloud(AngleCoordinateSystem::CARTESIAN);
+  const auto valid_pointcloud =
+    generate_pointcloud_msg(false, timestamp, default_points, default_azimuths);
+  generate_and_process_twist_msgs(distortion_corrector_2d_, timestamp);
+
+  const auto expect_rejected = [&](const std::string & name, const auto & make_invalid) {
+    SCOPED_TRACE(name);
+    auto pointcloud = valid_pointcloud;
+    make_invalid(pointcloud);
+    const auto data = pointcloud.data;
+
+    EXPECT_EQ(
+      distortion_corrector_2d_->check_pointcloud_validity(pointcloud),
+      PointcloudValidity::kIncompatibleLayout);
+    const auto result = distortion_corrector_2d_->undistort_pointcloud(
+      false, std::nullopt, get_base_link_transform(), pointcloud);
+    EXPECT_EQ(result.validity, PointcloudValidity::kIncompatibleLayout);
+    EXPECT_EQ(pointcloud.data, data);
+  };
+
+  expect_rejected("point_step of zero", [](auto & pointcloud) { pointcloud.point_step = 0; });
+  expect_rejected("point_step shorter than a point", [](auto & pointcloud) {
+    pointcloud.point_step = 16;
+    pointcloud.row_step = pointcloud.width * pointcloud.point_step;
+  });
+  expect_rejected("padded rows", [](auto & pointcloud) {
+    pointcloud.height = 2;
+    pointcloud.width /= 2;
+    pointcloud.row_step = pointcloud.width * pointcloud.point_step + 8;
+  });
+  expect_rejected("truncated data", [](auto & pointcloud) { pointcloud.data.pop_back(); });
+}
+
 TEST_F(DistortionCorrectorTest, TestUndistortPointcloudWithEmptyTwist)
 {
   rclcpp::Time timestamp(timestamp_seconds, timestamp_nanoseconds, RCL_ROS_TIME);
@@ -405,8 +454,14 @@ TEST_F(DistortionCorrectorTest, TestUndistortPointcloudWithEmptyTwist)
   auto pointcloud = generate_pointcloud_msg(false, timestamp, default_points, default_azimuths);
 
   // Process empty twist queue
-  distortion_corrector_2d_->undistort_pointcloud(
+  const auto result = distortion_corrector_2d_->undistort_pointcloud(
     false, std::nullopt, get_base_link_transform(), pointcloud);
+
+  // An uncorrected cloud must not pass as a corrected one
+  EXPECT_TRUE(result.twist_queue_empty);
+  EXPECT_FALSE(result.twist_timestamp_too_late);
+  EXPECT_EQ(distortion_corrector_2d_->get_timestamp_mismatch_count(), number_of_points);
+  EXPECT_EQ(distortion_corrector_2d_->get_timestamp_mismatch_fraction(), 1.0);
 
   // Verify the point cloud is not changed
   sensor_msgs::PointCloud2ConstIterator<float> iter_x(pointcloud, "x");
@@ -452,288 +507,6 @@ TEST_F(DistortionCorrectorTest, TestUndistortPointcloudWithEmptyPointCloud)
   // Verify the point cloud is still empty
   EXPECT_EQ(empty_pointcloud.width, 0);
   EXPECT_EQ(empty_pointcloud.row_step, 0);
-}
-
-TEST_F(DistortionCorrectorTest, TestUndistortPointcloud2dWithoutImuInBaseLink)
-{
-  // Generate the point cloud message
-  rclcpp::Time timestamp(timestamp_seconds, timestamp_nanoseconds, RCL_ROS_TIME);
-  auto [default_points, default_azimuths] =
-    generate_default_pointcloud(AngleCoordinateSystem::CARTESIAN);
-  auto pointcloud = generate_pointcloud_msg(false, timestamp, default_points, default_azimuths);
-
-  // Generate and process multiple twist messages
-  generate_and_process_twist_msgs(distortion_corrector_2d_, timestamp);
-
-  // Test using only twist
-  distortion_corrector_2d_->undistort_pointcloud(
-    false, std::nullopt, get_base_link_transform(), pointcloud);
-
-  sensor_msgs::PointCloud2ConstIterator<float> iter_x(pointcloud, "x");
-  sensor_msgs::PointCloud2ConstIterator<float> iter_y(pointcloud, "y");
-  sensor_msgs::PointCloud2ConstIterator<float> iter_z(pointcloud, "z");
-
-  // Expected undistorted point cloud values
-  std::array<Eigen::Vector3f, 10> expected_pointcloud = {
-    {Eigen::Vector3f(0.0f, 0.0f, 0.0f), Eigen::Vector3f(0.12f, 3.45146e-05f, 0.0f),
-     Eigen::Vector3f(10.26f, 0.00684635f, 1.0f), Eigen::Vector3f(5.40527f, -4.99443f, 2.0f),
-     Eigen::Vector3f(0.55534f, -9.99949f, 3.0f), Eigen::Vector3f(-4.28992f, -5.00924f, 4.0f),
-     Eigen::Vector3f(-9.13997f, -0.0237086f, 5.0f), Eigen::Vector3f(-3.97532f, 4.98642f, -5.0f),
-     Eigen::Vector3f(1.18261f, 10.0024f, -4.0f), Eigen::Vector3f(6.37838f, 5.02475f, -3.0f)}};
-
-  // Verify each point in the undistorted point cloud
-  size_t i = 0;
-  std::ostringstream oss;
-  oss << "Expected pointcloud:\n";
-
-  for (; iter_x != iter_x.end(); ++iter_x, ++iter_y, ++iter_z, ++i) {
-    oss << "Point " << i << ": (" << *iter_x << ", " << *iter_y << ", " << *iter_z << ")\n";
-    EXPECT_NEAR(*iter_x, expected_pointcloud[i].x(), standard_tolerance);
-    EXPECT_NEAR(*iter_y, expected_pointcloud[i].y(), standard_tolerance);
-    EXPECT_NEAR(*iter_z, expected_pointcloud[i].z(), standard_tolerance);
-  }
-
-  if (debug_) {
-    const std::string & str = oss.str();
-    RCLCPP_INFO(node_->get_logger(), "%s", str.c_str());
-  }
-}
-
-TEST_F(DistortionCorrectorTest, TestUndistortPointcloud2dWithImuInBaseLink)
-{
-  // Generate the point cloud message
-  rclcpp::Time timestamp(timestamp_seconds, timestamp_nanoseconds, RCL_ROS_TIME);
-  auto [default_points, default_azimuths] =
-    generate_default_pointcloud(AngleCoordinateSystem::CARTESIAN);
-  auto pointcloud = generate_pointcloud_msg(false, timestamp, default_points, default_azimuths);
-
-  // Generate and process multiple twist messages
-  generate_and_process_twist_msgs(distortion_corrector_2d_, timestamp);
-
-  // Generate and process multiple IMU messages
-  generate_and_process_imu_msgs(distortion_corrector_2d_, timestamp);
-  distortion_corrector_2d_->undistort_pointcloud(
-    true, std::nullopt, get_base_link_transform(), pointcloud);
-
-  sensor_msgs::PointCloud2ConstIterator<float> iter_x(pointcloud, "x");
-  sensor_msgs::PointCloud2ConstIterator<float> iter_y(pointcloud, "y");
-  sensor_msgs::PointCloud2ConstIterator<float> iter_z(pointcloud, "z");
-
-  // Expected undistorted point cloud values
-  std::array<Eigen::Vector3f, 10> expected_pointcloud = {
-    {Eigen::Vector3f(0.0f, 0.0f, 0.0f), Eigen::Vector3f(0.12f, -3.45146e-05f, 0.0f),
-     Eigen::Vector3f(10.26f, -0.00586748f, 1.0f), Eigen::Vector3f(5.39568f, -5.00455f, 2.0f),
-     Eigen::Vector3f(0.528495f, -10.0004f, 3.0f), Eigen::Vector3f(-4.30719f, -4.99343f, 4.0f),
-     Eigen::Vector3f(-9.13999f, 0.0163541f, 5.0f), Eigen::Vector3f(-3.94992f, 5.0088f, -5.0f),
-     Eigen::Vector3f(1.24205f, 9.99831f, -4.0f), Eigen::Vector3f(6.41245f, 4.98541f, -3.0f)}};
-
-  // Verify each point in the undistorted point cloud
-  size_t i = 0;
-  std::ostringstream oss;
-  oss << "Expected pointcloud:\n";
-
-  for (; iter_x != iter_x.end(); ++iter_x, ++iter_y, ++iter_z, ++i) {
-    oss << "Point " << i << ": (" << *iter_x << ", " << *iter_y << ", " << *iter_z << ")\n";
-    EXPECT_NEAR(*iter_x, expected_pointcloud[i].x(), standard_tolerance);
-    EXPECT_NEAR(*iter_y, expected_pointcloud[i].y(), standard_tolerance);
-    EXPECT_NEAR(*iter_z, expected_pointcloud[i].z(), standard_tolerance);
-  }
-
-  if (debug_) {
-    const std::string & str = oss.str();
-    RCLCPP_INFO(node_->get_logger(), "%s", str.c_str());
-  }
-}
-
-TEST_F(DistortionCorrectorTest, TestUndistortPointcloud2dWithImuInLidarFrame)
-{
-  // Generate the point cloud message
-  rclcpp::Time timestamp(timestamp_seconds, timestamp_nanoseconds, RCL_ROS_TIME);
-  auto [default_points, default_azimuths] =
-    generate_default_pointcloud(AngleCoordinateSystem::CARTESIAN);
-  auto pointcloud = generate_pointcloud_msg(true, timestamp, default_points, default_azimuths);
-
-  // Generate and process multiple twist messages
-  generate_and_process_twist_msgs(distortion_corrector_2d_, timestamp);
-
-  // Generate and process multiple IMU messages
-  generate_and_process_imu_msgs(distortion_corrector_2d_, timestamp);
-  distortion_corrector_2d_->undistort_pointcloud(
-    true, std::nullopt, get_lidar_to_base_link_transform(), pointcloud);
-
-  sensor_msgs::PointCloud2ConstIterator<float> iter_x(pointcloud, "x");
-  sensor_msgs::PointCloud2ConstIterator<float> iter_y(pointcloud, "y");
-  sensor_msgs::PointCloud2ConstIterator<float> iter_z(pointcloud, "z");
-
-  // Expected undistorted point cloud values
-  std::array<Eigen::Vector3f, 10> expected_pointcloud = {
-    {Eigen::Vector3f(0.0f, 0.0f, 0.0f), Eigen::Vector3f(0.0512387f, 0.0608269f, 0.0917824f),
-     Eigen::Vector3f(10.1106f, 0.134026f, 1.20356f), Eigen::Vector3f(5.17128f, -4.79604f, 2.30806f),
-     Eigen::Vector3f(0.232686f, -9.7275f, 3.40938f),
-     Eigen::Vector3f(-4.70281f, -4.65034f, 4.52609f),
-     Eigen::Vector3f(-9.64009f, 0.425434f, 5.64106f),
-     Eigen::Vector3f(-4.55139f, 5.5241f, -4.21327f),
-     Eigen::Vector3f(0.519385f, 10.6188f, -3.06522f),
-     Eigen::Vector3f(5.5992f, 5.71475f, -1.91985f)}};
-
-  // Verify each point in the undistorted point cloud
-  size_t i = 0;
-  std::ostringstream oss;
-  oss << "Expected pointcloud:\n";
-
-  for (; iter_x != iter_x.end(); ++iter_x, ++iter_y, ++iter_z, ++i) {
-    oss << "Point " << i << ": (" << *iter_x << ", " << *iter_y << ", " << *iter_z << ")\n";
-    EXPECT_NEAR(*iter_x, expected_pointcloud[i].x(), standard_tolerance);
-    EXPECT_NEAR(*iter_y, expected_pointcloud[i].y(), standard_tolerance);
-    EXPECT_NEAR(*iter_z, expected_pointcloud[i].z(), standard_tolerance);
-  }
-
-  if (debug_) {
-    const std::string & str = oss.str();
-    RCLCPP_INFO(node_->get_logger(), "%s", str.c_str());
-  }
-}
-
-TEST_F(DistortionCorrectorTest, TestUndistortPointcloud3dWithoutImuInBaseLink)
-{
-  // Generate the point cloud message
-  rclcpp::Time timestamp(timestamp_seconds, timestamp_nanoseconds, RCL_ROS_TIME);
-  auto [default_points, default_azimuths] =
-    generate_default_pointcloud(AngleCoordinateSystem::CARTESIAN);
-  auto pointcloud = generate_pointcloud_msg(false, timestamp, default_points, default_azimuths);
-
-  // Generate and process multiple twist messages
-  generate_and_process_twist_msgs(distortion_corrector_3d_, timestamp);
-
-  // Test using only twist
-  distortion_corrector_3d_->undistort_pointcloud(
-    false, std::nullopt, get_base_link_transform(), pointcloud);
-
-  sensor_msgs::PointCloud2ConstIterator<float> iter_x(pointcloud, "x");
-  sensor_msgs::PointCloud2ConstIterator<float> iter_y(pointcloud, "y");
-  sensor_msgs::PointCloud2ConstIterator<float> iter_z(pointcloud, "z");
-
-  // Expected undistorted point cloud values
-  std::array<Eigen::Vector3f, 10> expected_pointcloud = {
-    {Eigen::Vector3f(0.0f, 0.0f, 0.0f), Eigen::Vector3f(0.12f, 2.38419e-05f, 0.0f),
-     Eigen::Vector3f(10.26f, 0.0070927f, 1.0f), Eigen::Vector3f(5.4055f, -4.99428f, 2.0f),
-     Eigen::Vector3f(0.555f, -9.99959f, 3.0f), Eigen::Vector3f(-4.28999f, -5.00928f, 4.0f),
-     Eigen::Vector3f(-9.13997f, -0.0239053f, 5.0f), Eigen::Vector3f(-3.97548f, 4.98614f, -5.0f),
-     Eigen::Vector3f(1.183f, 10.0023f, -4.0f), Eigen::Vector3f(6.37845f, 5.02458f, -3.0f)}};
-
-  // Verify each point in the undistorted point cloud
-  size_t i = 0;
-  std::ostringstream oss;
-  oss << "Expected pointcloud:\n";
-
-  for (; iter_x != iter_x.end(); ++iter_x, ++iter_y, ++iter_z, ++i) {
-    oss << "Point " << i << ": (" << *iter_x << ", " << *iter_y << ", " << *iter_z << ")\n";
-    EXPECT_NEAR(*iter_x, expected_pointcloud[i].x(), standard_tolerance);
-    EXPECT_NEAR(*iter_y, expected_pointcloud[i].y(), standard_tolerance);
-    EXPECT_NEAR(*iter_z, expected_pointcloud[i].z(), standard_tolerance);
-  }
-
-  if (debug_) {
-    const std::string & str = oss.str();
-    RCLCPP_INFO(node_->get_logger(), "%s", str.c_str());
-  }
-}
-
-TEST_F(DistortionCorrectorTest, TestUndistortPointcloud3dWithImuInBaseLink)
-{
-  // Generate the point cloud message
-  rclcpp::Time timestamp(timestamp_seconds, timestamp_nanoseconds, RCL_ROS_TIME);
-  auto [default_points, default_azimuths] =
-    generate_default_pointcloud(AngleCoordinateSystem::CARTESIAN);
-  auto pointcloud = generate_pointcloud_msg(false, timestamp, default_points, default_azimuths);
-
-  // Generate and process multiple twist messages
-  generate_and_process_twist_msgs(distortion_corrector_3d_, timestamp);
-
-  // Generate and process multiple IMU messages
-  generate_and_process_imu_msgs(distortion_corrector_3d_, timestamp);
-  distortion_corrector_3d_->undistort_pointcloud(
-    true, std::nullopt, get_base_link_transform(), pointcloud);
-
-  sensor_msgs::PointCloud2ConstIterator<float> iter_x(pointcloud, "x");
-  sensor_msgs::PointCloud2ConstIterator<float> iter_y(pointcloud, "y");
-  sensor_msgs::PointCloud2ConstIterator<float> iter_z(pointcloud, "z");
-
-  // Expected undistorted point cloud values
-  std::array<Eigen::Vector3f, 10> expected_pointcloud = {
-    {Eigen::Vector3f(0.0f, 0.0f, 0.0f), Eigen::Vector3f(0.12f, -1.86084e-05f, -1.63216e-05f),
-     Eigen::Vector3f(10.2606f, -0.00683919f, 0.993812f),
-     Eigen::Vector3f(5.39753f, -5.00722f, 1.9883f), Eigen::Vector3f(0.532273f, -10.0057f, 2.98165f),
-     Eigen::Vector3f(-4.30025f, -5.0024f, 3.99665f),
-     Eigen::Vector3f(-9.12918f, 0.00256404f, 5.02064f),
-     Eigen::Vector3f(-3.96298f, 5.02511f, -4.97218f),
-     Eigen::Vector3f(1.23005f, 10.0137f, -3.96452f),
-     Eigen::Vector3f(6.40165f, 4.99868f, -2.99944f)}};
-
-  // Verify each point in the undistorted point cloud
-  size_t i = 0;
-  std::ostringstream oss;
-  oss << "Expected pointcloud:\n";
-
-  for (; iter_x != iter_x.end(); ++iter_x, ++iter_y, ++iter_z, ++i) {
-    oss << "Point " << i << ": (" << *iter_x << ", " << *iter_y << ", " << *iter_z << ")\n";
-    EXPECT_NEAR(*iter_x, expected_pointcloud[i].x(), standard_tolerance);
-    EXPECT_NEAR(*iter_y, expected_pointcloud[i].y(), standard_tolerance);
-    EXPECT_NEAR(*iter_z, expected_pointcloud[i].z(), standard_tolerance);
-  }
-
-  if (debug_) {
-    const std::string & str = oss.str();
-    RCLCPP_INFO(node_->get_logger(), "%s", str.c_str());
-  }
-}
-
-TEST_F(DistortionCorrectorTest, TestUndistortPointcloud3dWithImuInLidarFrame)
-{
-  // Generate the point cloud message
-  rclcpp::Time timestamp(timestamp_seconds, timestamp_nanoseconds, RCL_ROS_TIME);
-  auto [default_points, default_azimuths] =
-    generate_default_pointcloud(AngleCoordinateSystem::CARTESIAN);
-  auto pointcloud = generate_pointcloud_msg(true, timestamp, default_points, default_azimuths);
-
-  // Generate and process multiple twist messages
-  generate_and_process_twist_msgs(distortion_corrector_3d_, timestamp);
-
-  // Generate and process multiple IMU messages
-  generate_and_process_imu_msgs(distortion_corrector_3d_, timestamp);
-  distortion_corrector_3d_->undistort_pointcloud(
-    true, std::nullopt, get_lidar_to_base_link_transform(), pointcloud);
-
-  sensor_msgs::PointCloud2ConstIterator<float> iter_x(pointcloud, "x");
-  sensor_msgs::PointCloud2ConstIterator<float> iter_y(pointcloud, "y");
-  sensor_msgs::PointCloud2ConstIterator<float> iter_z(pointcloud, "z");
-
-  // Expected undistorted point cloud values
-  std::array<Eigen::Vector3f, 10> expected_pointcloud = {
-    {Eigen::Vector3f(0.0f, 4.76837e-07f, 0.0f), Eigen::Vector3f(0.049716f, 0.0622373f, 0.0935726f),
-     Eigen::Vector3f(10.1082f, 0.139472f, 1.20323f), Eigen::Vector3f(5.17113f, -4.79225f, 2.30392f),
-     Eigen::Vector3f(0.23695f, -9.72807f, 3.39875f),
-     Eigen::Vector3f(-4.70053f, -4.65832f, 4.53053f),
-     Eigen::Vector3f(-9.64065f, 0.407413f, 5.66885f), Eigen::Vector3f(-4.5738f, 5.5446f, -4.17022f),
-     Eigen::Vector3f(0.489763f, 10.6448f, -3.00165f),
-     Eigen::Vector3f(5.57566f, 5.74589f, -1.88189f)}};
-
-  // Verify each point in the undistorted point cloud
-  size_t i = 0;
-  std::ostringstream oss;
-  oss << "Expected pointcloud:\n";
-
-  for (; iter_x != iter_x.end(); ++iter_x, ++iter_y, ++iter_z, ++i) {
-    oss << "Point " << i << ": (" << *iter_x << ", " << *iter_y << ", " << *iter_z << ")\n";
-    EXPECT_NEAR(*iter_x, expected_pointcloud[i].x(), standard_tolerance);
-    EXPECT_NEAR(*iter_y, expected_pointcloud[i].y(), standard_tolerance);
-    EXPECT_NEAR(*iter_z, expected_pointcloud[i].z(), standard_tolerance);
-  }
-
-  if (debug_) {
-    const std::string & str = oss.str();
-    RCLCPP_INFO(node_->get_logger(), "%s", str.c_str());
-  }
 }
 
 TEST_F(DistortionCorrectorTest, TestUndistortPointcloudWithPureLinearMotion)
@@ -862,11 +635,11 @@ TEST_F(DistortionCorrectorTest, TestUndistortPointcloudWithPureRotationalMotion)
   std::vector<Eigen::Vector3f> expected_points;
   for (; iter_t != iter_t.end(); ++iter_t, ++iter_x, ++iter_y, ++iter_z) {
     double time_offset = static_cast<double>(*iter_t) / 1e9;
-    float angle = angular_velocity * time_offset;
+    const double angle = angular_velocity * time_offset;
 
     // Set the quaternion for the current angle
     tf2::Quaternion quaternion;
-    quaternion.setValue(0, 0, autoware_utils::sin(angle * 0.5f), autoware_utils::cos(angle * 0.5f));
+    quaternion.setValue(0, 0, std::sin(angle * 0.5), std::cos(angle * 0.5));
 
     tf2::Vector3 point(*iter_x, *iter_y, *iter_z);
     tf2::Vector3 rotated_point = tf2::quatRotate(quaternion, point);
@@ -927,6 +700,284 @@ TEST_F(DistortionCorrectorTest, TestUndistortPointcloudWithPureRotationalMotion)
     const std::string & str = oss.str();
     RCLCPP_INFO(node_->get_logger(), "%s", str.c_str());
   }
+}
+
+TEST_F(DistortionCorrectorTest, TestUndistortPointcloudMatchesReferenceIntegration)
+{
+  rclcpp::Time timestamp(timestamp_seconds, timestamp_nanoseconds, RCL_ROS_TIME);
+  auto [default_points, default_azimuths] =
+    generate_default_pointcloud(AngleCoordinateSystem::CARTESIAN);
+  const auto offsets_ns = generate_point_timestamps(timestamp, default_points.size());
+
+  const auto check = [&](
+                       const auto & corrector, bool is_planar, bool use_imu, bool is_lidar_frame) {
+    SCOPED_TRACE(
+      "is_planar=" + std::to_string(is_planar) + " use_imu=" + std::to_string(use_imu) +
+      " is_lidar_frame=" + std::to_string(is_lidar_frame));
+
+    generate_and_process_twist_msgs(corrector, timestamp);
+    if (use_imu) {
+      generate_and_process_imu_msgs(corrector, timestamp);
+    }
+    const auto reference_poses = integrate_reference_motion(
+      corrector->get_twist_queue(), corrector->get_angular_velocity_queue(), is_planar, timestamp,
+      offsets_ns);
+
+    const auto lidar_to_base_link =
+      is_lidar_frame ? get_lidar_to_base_link_transform() : get_base_link_transform();
+    auto pointcloud =
+      generate_pointcloud_msg(is_lidar_frame, timestamp, default_points, default_azimuths);
+    corrector->undistort_pointcloud(use_imu, std::nullopt, lidar_to_base_link, pointcloud);
+
+    const Eigen::Isometry3d to_base_link = to_isometry(lidar_to_base_link);
+    sensor_msgs::PointCloud2ConstIterator<float> iter_x(pointcloud, "x");
+    sensor_msgs::PointCloud2ConstIterator<float> iter_y(pointcloud, "y");
+    sensor_msgs::PointCloud2ConstIterator<float> iter_z(pointcloud, "z");
+    for (std::size_t i = 0; i < default_points.size(); ++i, ++iter_x, ++iter_y, ++iter_z) {
+      const Eigen::Vector3d expected = to_base_link.inverse() * reference_poses[i] * to_base_link *
+                                       default_points[i].cast<double>();
+      EXPECT_NEAR(*iter_x, expected.x(), standard_tolerance) << "point " << i;
+      EXPECT_NEAR(*iter_y, expected.y(), standard_tolerance) << "point " << i;
+      EXPECT_NEAR(*iter_z, expected.z(), standard_tolerance) << "point " << i;
+    }
+  };
+
+  for (const bool use_imu : {false, true}) {
+    for (const bool is_lidar_frame : {false, true}) {
+      check(
+        std::make_shared<autoware::pointcloud_preprocessor::DistortionCorrector2D>(), true, use_imu,
+        is_lidar_frame);
+      check(
+        std::make_shared<autoware::pointcloud_preprocessor::DistortionCorrector3D>(), false,
+        use_imu, is_lidar_frame);
+    }
+  }
+}
+
+TEST_F(DistortionCorrectorTest, TestUndistortPointcloudIsIndependentOfPointOrder)
+{
+  rclcpp::Time timestamp(timestamp_seconds, timestamp_nanoseconds, RCL_ROS_TIME);
+  auto [default_points, default_azimuths] =
+    generate_default_pointcloud(AngleCoordinateSystem::HESAI);
+
+  std::vector<std::size_t> order(default_points.size());
+  std::iota(order.begin(), order.end(), 0);
+  std::vector<std::vector<std::size_t>> orders;
+  orders.emplace_back(order.rbegin(), order.rend());
+  std::mt19937 generator(0);
+  for (int i = 0; i < 20; ++i) {
+    std::shuffle(order.begin(), order.end(), generator);
+    orders.push_back(order);
+  }
+
+  const auto check = [&](const auto & corrector) {
+    generate_and_process_twist_msgs(corrector, timestamp);
+    generate_and_process_imu_msgs(corrector, timestamp);
+
+    auto pointcloud = generate_pointcloud_msg(true, timestamp, default_points, default_azimuths);
+    // The angle conversion is a property of the sensor, which the node computes once
+    const auto angle_conversion_opt =
+      to_optional(corrector->try_compute_angle_conversion(pointcloud));
+    ASSERT_TRUE(angle_conversion_opt.has_value());
+
+    std::vector<sensor_msgs::msg::PointCloud2> reordered_pointclouds;
+    for (const auto & reordering : orders) {
+      reordered_pointclouds.push_back(pointcloud);
+      reordered_pointclouds.back().data = gather_points(pointcloud, reordering);
+    }
+
+    corrector->undistort_pointcloud(
+      true, angle_conversion_opt, get_lidar_to_base_link_transform(), pointcloud);
+    for (std::size_t i = 0; i < orders.size(); ++i) {
+      auto & reordered_pointcloud = reordered_pointclouds[i];
+      corrector->undistort_pointcloud(
+        true, angle_conversion_opt, get_lidar_to_base_link_transform(), reordered_pointcloud);
+      EXPECT_EQ(gather_points(reordered_pointcloud, invert_order(orders[i])), pointcloud.data)
+        << "order " << i;
+    }
+  };
+
+  check(distortion_corrector_2d_);
+  check(distortion_corrector_3d_);
+}
+
+// A time takes its velocity from the newest twist if none is stamped at or after it, also if that
+// twist precedes the header stamp, and for as long as it is close enough to count.
+TEST_F(DistortionCorrectorTest, TestUndistortPointcloudUsesTheNewestTwistBeforeTheHeaderStamp)
+{
+  rclcpp::Time timestamp(timestamp_seconds, timestamp_nanoseconds, RCL_ROS_TIME);
+  auto [default_points, default_azimuths] =
+    generate_default_pointcloud(AngleCoordinateSystem::CARTESIAN);
+  const auto offsets_ns = generate_point_timestamps(timestamp, default_points.size());
+
+  const auto check = [&](const auto & corrector) {
+    corrector->insert_twist(generate_twist_msg(10.0, 0.0, subtract_milliseconds(timestamp, 30)));
+    corrector->insert_twist(generate_twist_msg(10.0, 0.0, subtract_milliseconds(timestamp, 20)));
+
+    auto pointcloud = generate_pointcloud_msg(false, timestamp, default_points, default_azimuths);
+    const auto result =
+      corrector->undistort_pointcloud(false, std::nullopt, get_base_link_transform(), pointcloud);
+
+    // The twist counts until 100 ms after its stamp, which is 80 ms into the cloud
+    EXPECT_FALSE(result.twist_queue_empty);
+    EXPECT_TRUE(result.twist_timestamp_too_late);
+    EXPECT_GT(corrector->get_timestamp_mismatch_count(), 0);
+    EXPECT_LE(corrector->get_timestamp_mismatch_count(), 2);
+
+    sensor_msgs::PointCloud2ConstIterator<float> iter_x(pointcloud, "x");
+    for (std::size_t i = 0; i < default_points.size(); ++i, ++iter_x) {
+      if (offsets_ns[i] > 70'000'000U) continue;
+      const double travel = 10.0 * 1e-9 * offsets_ns[i];
+      EXPECT_NEAR(*iter_x, default_points[i].x() + travel, standard_tolerance) << "point " << i;
+    }
+  };
+
+  check(distortion_corrector_2d_);
+  check(distortion_corrector_3d_);
+}
+
+// Motion samples that arrive out of order are sorted into the queue, so the result is that of
+// the same samples arriving in order.
+TEST_F(DistortionCorrectorTest, TestUndistortPointcloudIsIndependentOfSampleArrivalOrder)
+{
+  rclcpp::Time timestamp(timestamp_seconds, timestamp_nanoseconds, RCL_ROS_TIME);
+  auto [default_points, default_azimuths] =
+    generate_default_pointcloud(AngleCoordinateSystem::CARTESIAN);
+
+  const auto undistort = [&](const std::vector<std::size_t> & arrival_order) {
+    autoware::pointcloud_preprocessor::DistortionCorrector3D corrector;
+    const auto twist_msgs = generate_twist_msgs(timestamp);
+    const auto imu_msgs = generate_imu_msgs(timestamp);
+    corrector.set_imu_transform(get_imu_to_base_link_transform());
+    for (const auto index : arrival_order) {
+      corrector.insert_twist(twist_msgs.at(index));
+      corrector.insert_imu(imu_msgs.at(index));
+    }
+
+    const auto twist_queue = corrector.get_twist_queue();
+    EXPECT_EQ(twist_queue.size(), arrival_order.size());
+    EXPECT_TRUE(
+      std::is_sorted(
+        twist_queue.begin(), twist_queue.end(), [](const auto & lhs, const auto & rhs) {
+          return rclcpp::Time(lhs.header.stamp) < rclcpp::Time(rhs.header.stamp);
+        }));
+
+    auto pointcloud = generate_pointcloud_msg(false, timestamp, default_points, default_azimuths);
+    corrector.undistort_pointcloud(true, std::nullopt, get_base_link_transform(), pointcloud);
+    return pointcloud.data;
+  };
+
+  static_assert(number_of_twist_msgs == 6 && number_of_imu_msgs == 6);
+  EXPECT_EQ(undistort({0, 1, 3, 2, 5, 4}), undistort({0, 1, 2, 3, 4, 5}));
+}
+
+// Of two samples with the same stamp, the one that arrived first is used.
+TEST_F(DistortionCorrectorTest, TestInsertTwistKeepsArrivalOrderForEqualStamps)
+{
+  rclcpp::Time timestamp(timestamp_seconds, timestamp_nanoseconds, RCL_ROS_TIME);
+  distortion_corrector_2d_->insert_twist(generate_twist_msg(1.0, 0.0, timestamp));
+  distortion_corrector_2d_->insert_twist(
+    generate_twist_msg(3.0, 0.0, add_milliseconds(timestamp, 9)));
+  distortion_corrector_2d_->insert_twist(generate_twist_msg(5.0, 0.0, timestamp));
+
+  const auto twist_queue = distortion_corrector_2d_->get_twist_queue();
+  ASSERT_EQ(twist_queue.size(), 3U);
+  EXPECT_EQ(twist_queue.at(0).twist.linear.x, 1.0);
+  EXPECT_EQ(twist_queue.at(1).twist.linear.x, 5.0);
+  EXPECT_EQ(twist_queue.at(2).twist.linear.x, 3.0);
+}
+
+// Without a twist, the IMU still corrects the rotation, and every point is flagged.
+TEST_F(DistortionCorrectorTest, TestUndistortPointcloudWithImuButEmptyTwist)
+{
+  rclcpp::Time timestamp(timestamp_seconds, timestamp_nanoseconds, RCL_ROS_TIME);
+  auto [default_points, default_azimuths] =
+    generate_default_pointcloud(AngleCoordinateSystem::CARTESIAN);
+  const auto offsets_ns = generate_point_timestamps(timestamp, default_points.size());
+
+  generate_and_process_imu_msgs(distortion_corrector_3d_, timestamp);
+  const auto reference_poses = integrate_reference_motion(
+    {geometry_msgs::msg::TwistStamped{}}, distortion_corrector_3d_->get_angular_velocity_queue(),
+    false, timestamp, offsets_ns);
+
+  auto pointcloud = generate_pointcloud_msg(false, timestamp, default_points, default_azimuths);
+  const auto result = distortion_corrector_3d_->undistort_pointcloud(
+    true, std::nullopt, get_base_link_transform(), pointcloud);
+
+  EXPECT_TRUE(result.twist_queue_empty);
+  EXPECT_FALSE(result.twist_timestamp_too_late);
+  EXPECT_EQ(distortion_corrector_3d_->get_timestamp_mismatch_count(), number_of_points);
+
+  sensor_msgs::PointCloud2ConstIterator<float> iter_x(pointcloud, "x");
+  sensor_msgs::PointCloud2ConstIterator<float> iter_y(pointcloud, "y");
+  sensor_msgs::PointCloud2ConstIterator<float> iter_z(pointcloud, "z");
+  bool moved = false;
+  for (std::size_t i = 0; i < default_points.size(); ++i, ++iter_x, ++iter_y, ++iter_z) {
+    const Eigen::Vector3d expected = reference_poses[i] * default_points[i].cast<double>();
+    EXPECT_NEAR(*iter_x, expected.x(), standard_tolerance) << "point " << i;
+    EXPECT_NEAR(*iter_y, expected.y(), standard_tolerance) << "point " << i;
+    EXPECT_NEAR(*iter_z, expected.z(), standard_tolerance) << "point " << i;
+    moved |= (expected - default_points[i].cast<double>()).norm() > 10 * standard_tolerance;
+  }
+  EXPECT_TRUE(moved) << "no point moved, so the rotation was not exercised";
+}
+
+// If the IMU is used but has no sample near the points, every point is flagged, and the rotation
+// is corrected from the twists instead.
+TEST_F(DistortionCorrectorTest, TestUndistortPointcloudWithTwistButMissingImu)
+{
+  rclcpp::Time timestamp(timestamp_seconds, timestamp_nanoseconds, RCL_ROS_TIME);
+  auto [default_points, default_azimuths] =
+    generate_default_pointcloud(AngleCoordinateSystem::CARTESIAN);
+  const auto input = generate_pointcloud_msg(false, timestamp, default_points, default_azimuths);
+  generate_and_process_twist_msgs(distortion_corrector_3d_, timestamp);
+
+  // Returns the points, the mismatch count and whether the IMU is reported as too late
+  const auto undistort = [&](const bool use_imu) {
+    auto pointcloud = input;
+    const auto result = distortion_corrector_3d_->undistort_pointcloud(
+      use_imu, std::nullopt, get_base_link_transform(), pointcloud);
+    return std::make_tuple(
+      pointcloud.data, distortion_corrector_3d_->get_timestamp_mismatch_count(),
+      result.imu_timestamp_too_late);
+  };
+  const auto corrected_by_twist = std::get<0>(undistort(false));
+  ASSERT_NE(corrected_by_twist, input.data);
+  const int all_points = number_of_points;
+
+  // No IMU message at all
+  EXPECT_EQ(undistort(true), std::make_tuple(corrected_by_twist, all_points, false));
+
+  // Only one that is too old
+  distortion_corrector_3d_->set_imu_transform(get_imu_to_base_link_transform());
+  distortion_corrector_3d_->insert_imu(
+    generate_imu_msg(0.1, 0.2, 0.3, subtract_milliseconds(timestamp, 150)));
+  EXPECT_EQ(undistort(true), std::make_tuple(corrected_by_twist, all_points, true));
+}
+
+// An organized cloud holds its points in several rows. All of them are corrected.
+TEST_F(DistortionCorrectorTest, TestUndistortPointcloudCorrectsEveryRow)
+{
+  rclcpp::Time timestamp(timestamp_seconds, timestamp_nanoseconds, RCL_ROS_TIME);
+  auto [default_points, default_azimuths] =
+    generate_default_pointcloud(AngleCoordinateSystem::CARTESIAN);
+  auto single_row = generate_pointcloud_msg(false, timestamp, default_points, default_azimuths);
+  auto two_rows = single_row;
+  two_rows.height = 2;
+  two_rows.width = single_row.width / 2;
+  two_rows.row_step = two_rows.width * two_rows.point_step;
+
+  const auto check = [&](const auto & corrector) {
+    auto expected = single_row;
+    auto pointcloud = two_rows;
+    generate_and_process_twist_msgs(corrector, timestamp);
+    corrector->undistort_pointcloud(false, std::nullopt, get_base_link_transform(), expected);
+    corrector->undistort_pointcloud(false, std::nullopt, get_base_link_transform(), pointcloud);
+    EXPECT_EQ(pointcloud.data, expected.data);
+  };
+
+  check(distortion_corrector_2d_);
+  check(distortion_corrector_3d_);
 }
 
 TEST_F(DistortionCorrectorTest, TestUndistortPointcloudNotUpdatingAzimuthAndDistance)
@@ -1035,16 +1086,16 @@ TEST_F(DistortionCorrectorTest, TestUndistortPointcloudUpdateAzimuthAndDistanceI
 
   // Expected undistorted azimuth and distance values
   std::array<std::array<float, 2>, 10> expected_azimuth_distance = {{
-    {0.0f, 0.0f},           // points: (0.0f, 0.0f, 0.0f)
-    {5.41248f, 0.121447f},  // points: (0.0512387f, 0.0608269f, 0.0917824f)
-    {6.26993f, 10.1829f},   // points: (10.1106f, 0.134026f, 1.20356f)
-    {0.747926f, 7.421f},    // points: (5.17128f, -4.79604f, 2.30806f)
-    {1.54689f, 10.3103f},   // points: (0.232686f, -9.7275f, 3.40938f)
-    {2.36187f, 8.01421f},   // points: (-4.70281f, -4.65034f, 4.52609f)
-    {3.18569f, 11.1774f},   // points: (-9.64009f, 0.425434f, 5.64106f)
-    {4.02323f, 8.30557f},   // points: (-4.55139f, 5.5241f, -4.21327f)
-    {4.76125f, 11.0645f},   // points: (0.519385f, 10.6188f, -3.06522f)
-    {5.48757f, 8.22771f}    // points: (5.5992f, 5.71475f, -1.91985f)
+    {0.0f, 3.57628e-07f},   // points: (0.0f, 0.0f, 3.57628e-07f)
+    {5.41204f, 0.121517f},  // points: (0.0512228f, 0.0608616f, 0.0918611f)
+    {6.2708f, 10.1734f},    // points: (10.1028f, 0.125164f, 1.19039f)
+    {0.749601f, 7.41723f},  // points: (5.16351f, -4.80496f, 2.29475f)
+    {1.5477f, 10.3142f},    // points: (0.224958f, -9.73648f, 3.39592f)
+    {2.36168f, 8.0171f},    // points: (-4.71314f, -4.66236f, 4.50806f)
+    {3.1844f, 11.1767f},    // points: (-9.65034f, 0.413422f, 5.62301f)
+    {4.01977f, 8.31642f},   // points: (-4.56767f, 5.50504f, -4.2419f)
+    {4.75979f, 11.0535f},   // points: (0.502968f, 10.5999f, -3.09338f)
+    {5.48777f, 8.21017f}    // points: (5.58291f, 5.69582f, -1.94821f)
   }};
 
   size_t i = 0;
@@ -1094,16 +1145,16 @@ TEST_F(DistortionCorrectorTest, TestUndistortPointcloudUpdateAzimuthAndDistanceI
 
   // Expected undistorted azimuth and distance values
   std::array<std::array<float, 2>, 10> expected_azimuth_distance = {{
-    {1.5708f, 0.0f},         // points: (0.0f, 0.0f, 0.0f)
-    {0.70009f, 0.121447f},   // points: (0.0512387f, 0.0608269f, 0.0917824f)
-    {1.55754f, 10.1829f},    // points: (10.1106f, 0.134026f, 1.20356f)
-    {2.31872f, 7.421f},      // points: (5.17128f, -4.79604f, 2.30806f)
-    {3.11768f, 10.3103f},    // points: (0.232686f, -9.7275f, 3.40938f)
-    {3.93267f, 8.01421f},    // points: (-4.70281f, -4.65034f, 4.52609f)
-    {4.75648f, 11.1774f},    // points: (-9.64009f, 0.425434f, 5.64106f)
-    {5.59403f, 8.30557f},    // points: (-4.55139f, 5.5241f, -4.21327f)
-    {0.0488634f, 11.0645f},  // points: (0.519385f, 10.6188f, -3.06522f)
-    {0.775183f, 8.22771f}    // points: (5.5992f, 5.71475f, -1.91985f)
+    {1.5708f, 3.57628e-07f},  // points: (0.0f, 0.0f, 3.57628e-07f)
+    {0.699655f, 0.121517f},   // points: (0.0512228f, 0.0608616f, 0.0918611f)
+    {1.55841f, 10.1734f},     // points: (10.1028f, 0.125164f, 1.19039f)
+    {2.3204f, 7.41723f},      // points: (5.16351f, -4.80496f, 2.29475f)
+    {3.1185f, 10.3142f},      // points: (0.224958f, -9.73648f, 3.39592f)
+    {3.93248f, 8.0171f},      // points: (-4.71314f, -4.66236f, 4.50806f)
+    {4.75519f, 11.1767f},     // points: (-9.65034f, 0.413422f, 5.62301f)
+    {5.59056f, 8.31642f},     // points: (-4.56767f, 5.50504f, -4.2419f)
+    {0.0474052f, 11.0535f},   // points: (0.502968f, 10.5999f, -3.09338f)
+    {0.775383f, 8.21017f}     // points: (5.58291f, 5.69582f, -1.94821f)
   }};
 
   size_t i = 0;

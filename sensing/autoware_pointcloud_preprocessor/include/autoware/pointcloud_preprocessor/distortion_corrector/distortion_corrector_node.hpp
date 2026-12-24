@@ -78,6 +78,8 @@ private:
   std::unique_ptr<autoware_utils::DiagnosticsInterface> diagnostics_interface_;
 
   void pointcloud_callback(PointCloud2::UniquePtr pointcloud_msg);
+  /// Infers `angle_conversion_opt_` from `pointcloud` if it is needed and not known yet.
+  void update_angle_conversion(PointCloud2 & pointcloud);
   void log_undistortion_result(const UndistortionResult & result, const PointCloud2 & pointcloud);
   void publish_diagnostics(const std::vector<std::shared_ptr<const DiagnosticsBase>> & diagnostics);
 };

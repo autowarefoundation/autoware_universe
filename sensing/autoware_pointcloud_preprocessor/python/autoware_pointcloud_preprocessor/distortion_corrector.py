@@ -54,7 +54,9 @@ class UndistortionStatus(NamedTuple):
     Attributes:
         validity: Whether the cloud has the fields and layout the corrector needs. For any value
             other than ``VALID``, the cloud is returned unchanged.
-        twist_queue_empty: No twist sample was queued, so the cloud is returned unchanged.
+        twist_queue_empty: No twist sample was queued. Every point then counts towards the
+            timestamp mismatch, and the cloud is returned unchanged unless IMU samples are used
+            and queued, which still correct the rotation.
         twist_timestamp_too_late: Some point has no twist sample within 0.1 s of its time.
         imu_timestamp_too_late: Some point has no IMU sample within 0.1 s of its time.
         timestamp_mismatch_count: Number of points without a matching twist sample, or without a
