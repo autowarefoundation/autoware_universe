@@ -23,6 +23,9 @@ if(BUILD_TESTING AND NOT "$ENV{ENABLE_AGNOCAST}" STREQUAL "1")
     autoware_external_cmd_converter
     ${autoware_utils_system_TARGETS}
   )
+  ament_target_dependencies(test_${PROJECT_NAME}
+    autoware_test_utils
+  )
 endif()
 
 
