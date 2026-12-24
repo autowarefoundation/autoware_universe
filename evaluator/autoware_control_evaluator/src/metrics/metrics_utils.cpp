@@ -36,10 +36,12 @@ using geometry_msgs::msg::Pose;
 
 lanelet::ConstLanelets get_current_lanes(const RouteHandler & route_handler, const Pose & ego_pose)
 {
+  lanelet::ConstLanelets closest_lanelets;
   lanelet::ConstLanelet closest_route_lanelet;
-  route_handler.getClosestLaneletWithinRoute(ego_pose, &closest_route_lanelet);
+  if (route_handler.getClosestLaneletWithinRoute(ego_pose, &closest_route_lanelet)) {
+    closest_lanelets.push_back(closest_route_lanelet);
+  }
   const auto shoulder_lanelets = route_handler.getShoulderLaneletsAtPose(ego_pose);
-  lanelet::ConstLanelets closest_lanelets{closest_route_lanelet};
   closest_lanelets.insert(
     closest_lanelets.end(), shoulder_lanelets.begin(), shoulder_lanelets.end());
   return closest_lanelets;
