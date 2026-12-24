@@ -22947,6 +22947,56 @@
 </li>
       
         <li class="md-nav__item">
+  <a href="#fault-injector-cli" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Fault injector CLI
+      
+    </span>
+  </a>
+  
+    <nav class="md-nav" aria-label="Fault injector CLI">
+      <ul class="md-nav__list">
+        
+          <li class="md-nav__item">
+  <a href="#usage" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Usage
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#environment-variables" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Environment variables
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
+  <a href="#notes" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        Notes
+      
+    </span>
+  </a>
+  
+</li>
+        
+      </ul>
+    </nav>
+  
+</li>
+      
+        <li class="md-nav__item">
   <a href="#test" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -23003,7 +23053,7 @@
 </li>
         
           <li class="md-nav__item">
-  <a href="#notes" class="md-nav__link">
+  <a href="#notes_1" class="md-nav__link">
     <span class="md-ellipsis">
       
         Notes
@@ -23093,6 +23143,69 @@
 <p>This package is used to convert pseudo system faults from PSim to Diagnostics and notify Autoware.
 The component diagram is as follows:</p>
 <p><img alt="Component diagram of fault_injection package" src="img/component.drawio.svg"></p>
+<h2 id="fault-injector-cli">Fault injector CLI<a class="headerlink" href="#fault-injector-cli" title="Permanent link">#</a></h2>
+<p><code>fault_injector.py</code> sends fault injection events from the command line with low latency.</p>
+<p><code>ros2 topic pub</code> creates a new node each time, and the node has to discover the fault injection node before it publishes. This takes a few seconds, and it adds discovery traffic to a running system.
+<code>fault_injector.py</code> runs one resident server instead. The server keeps a node with a publisher that is already matched with the fault injection node, and takes events over a Unix socket. The client does not create a node, so an event is published within milliseconds of the command.</p>
+<h3 id="usage">Usage<a class="headerlink" href="#usage" title="Permanent link">#</a></h3>
+<p>Run it in a shell where the workspace is sourced and <code>ROS_DOMAIN_ID</code> is the domain of the fault injection node.</p>
+<div class="highlight"><pre><span></span><code><span class="c1"># Start the server before the test, so that the first event is not delayed.</span>
+<span class="c1"># It returns when the server sees a subscriber of /simulation/events.</span>
+ros2<span class="w"> </span>run<span class="w"> </span>autoware_fault_injection<span class="w"> </span>fault_injector.py<span class="w"> </span>start
+<span class="c1"># OK subscribers 1</span>
+
+<span class="c1"># Inject a fault: EVENT LEVEL [EVENT LEVEL ...]</span>
+ros2<span class="w"> </span>run<span class="w"> </span>autoware_fault_injection<span class="w"> </span>fault_injector.py<span class="w"> </span>send<span class="w"> </span>cpu_temperature_is_high<span class="w"> </span><span class="m">2</span>
+<span class="c1"># OK cpu_temperature_is_high=2</span>
+
+<span class="c1"># Recover from it (level 0), and inject another at the same time.</span>
+ros2<span class="w"> </span>run<span class="w"> </span>autoware_fault_injection<span class="w"> </span>fault_injector.py<span class="w"> </span>send<span class="w"> </span>cpu_temperature_is_high<span class="w"> </span><span class="m">0</span><span class="w"> </span>cpu_usage_is_high<span class="w"> </span><span class="m">1</span>
+
+<span class="c1"># Check the server, and stop it after the test.</span>
+ros2<span class="w"> </span>run<span class="w"> </span>autoware_fault_injection<span class="w"> </span>fault_injector.py<span class="w"> </span>ping
+ros2<span class="w"> </span>run<span class="w"> </span>autoware_fault_injection<span class="w"> </span>fault_injector.py<span class="w"> </span>stop
+</code></pre></div>
+<ul>
+<li><code>EVENT</code> is a key of <code>event_diag_list</code> of the fault injection node.</li>
+<li><code>LEVEL</code> is the level of the injected diagnostic status: <code>0</code> (OK, that is, recover), <code>1</code> (WARN), <code>2</code> (ERROR) or <code>3</code> (STALE).</li>
+<li><code>send</code> starts the server if it does not run. The first event then waits for the server to start (about 2 s), so run <code>start</code> beforehand.</li>
+<li>With <code>--config FILE</code> (a parameter file of the fault injection node, such as <code>config/fault_injection.param.yaml</code>), the server rejects names that are not in its <code>event_diag_list</code>. Without it, the server sends any name.</li>
+<li><code>serve</code> runs the server in the foreground, for debugging.</li>
+<li>Every command prints <code>OK ...</code> or <code>NG &lt;reason&gt;</code>, and exits with 0 only on <code>OK</code>. For example, <code>send</code> prints <code>NG no subscriber of /simulation/events</code> when no fault injection node runs.</li>
+</ul>
+<h3 id="environment-variables">Environment variables<a class="headerlink" href="#environment-variables" title="Permanent link">#</a></h3>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ROS_DOMAIN_ID</code></td>
+<td>One server runs per user and domain.</td>
+</tr>
+<tr>
+<td><code>FAULT_INJECTOR_CONFIG</code></td>
+<td>Default of <code>--config</code>.</td>
+</tr>
+<tr>
+<td><code>FAULT_INJECTOR_TOPIC</code></td>
+<td>Topic to publish to. Default: <code>/simulation/events</code>.</td>
+</tr>
+<tr>
+<td><code>FAULT_INJECTOR_SOCK</code></td>
+<td>Path of the Unix socket. Default: <code>/tmp/fault_injector_&lt;user&gt;_d&lt;ROS_DOMAIN_ID&gt;.sock</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>The background server writes its log to <code>/tmp/fault_injector_&lt;user&gt;_d&lt;ROS_DOMAIN_ID&gt;.log</code>.</p>
+<h3 id="notes">Notes<a class="headerlink" href="#notes" title="Permanent link">#</a></h3>
+<ul>
+<li>The server and the client must run on the same machine, as the same user, with the same <code>ROS_DOMAIN_ID</code>.</li>
+<li><code>ros2 run</code> takes some time to find the package. For the lowest latency, run the installed script directly: <code>$(ros2 pkg prefix autoware_fault_injection)/lib/autoware_fault_injection/fault_injector.py send ...</code>.</li>
+</ul>
 <h2 id="test">Test<a class="headerlink" href="#test" title="Permanent link">#</a></h2>
 <div class="highlight"><pre><span></span><code><span class="nb">source</span><span class="w"> </span>install/setup.bash
 <span class="nb">cd</span><span class="w"> </span>fault_injection
@@ -23139,7 +23252,7 @@ launch_test<span class="w"> </span>test/test_fault_injection_node.test.py
 </tr>
 </tbody>
 </table>
-<h3 id="notes">Notes<a class="headerlink" href="#notes" title="Permanent link">#</a></h3>
+<h3 id="notes_1">Notes<a class="headerlink" href="#notes_1" title="Permanent link">#</a></h3>
 <ul>
 <li>Use separate input/output topics (default remaps are <code>/diagnostics</code> -&gt; <code>~/input/diagnostics</code> and <code>/diagnostics/fault_injection</code> -&gt; <code>~/output/diagnostics</code>) to avoid mixing raw and modified diagnostics.</li>
 </ul>
