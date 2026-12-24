@@ -10,9 +10,11 @@ ament_auto_add_library(${PROJECT_NAME}_node_component SHARED
   src/fault_injection_node/fault_injection_node.cpp
 )
 
-rclcpp_components_register_node(${PROJECT_NAME}_node_component
+autoware_agnocast_wrapper_register_node(${PROJECT_NAME}_node_component
   PLUGIN "autoware::simulator::fault_injection::FaultInjectionNode"
   EXECUTABLE ${PROJECT_NAME}_node
+  AGNOCAST_EXECUTOR AgnocastOnlyCallbackIsolatedExecutor
+  ROS2_EXECUTOR SingleThreadedExecutor
 )
 
 if(BUILD_TESTING)
