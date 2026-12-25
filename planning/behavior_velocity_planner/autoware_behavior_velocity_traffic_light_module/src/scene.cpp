@@ -137,32 +137,28 @@ bool TrafficLightModule::modifyPathVelocity(PathWithLaneId * path)
     }
 
     // Check if the vehicle is stopped and within a certain distance to the stop line
-    if (planner_data_->isVehicleStopped()) {
-      const double dist_to_stop = signed_arc_length_to_stop_point;
-      if (
-        planner_param_.min_behind_dist_to_stop_for_restart_suppression < dist_to_stop &&
-        dist_to_stop < planner_param_.max_behind_dist_to_stop_for_restart_suppression &&
-        is_stop_signal) {
-        // Suppress restart
-        RCLCPP_DEBUG(logger_, "Suppressing restart due to proximity to stop line.");
-        const auto & ego_pos = planner_data_->current_odometry->pose.position;
-        const double dist =
-          autoware::motion_utils::calcSignedArcLength(input_path.points, 0L, ego_pos);
-        const auto pose_opt =
-          autoware::motion_utils::calcLongitudinalOffsetPose(input_path.points, 0L, dist);
-        if (pose_opt.has_value()) {
-          const auto restart_suppression_point =
-            Eigen::Vector2d(pose_opt.value().position.x, pose_opt.value().position.y);
-          *path = insertStopPose(input_path, stop_line.value().first, restart_suppression_point);
-          return true;
-        }
-      }
-    }
+    const bool suppress_restart =
+      is_stop_signal && isStoppedInRestartSuppressionRange(signed_arc_length_to_stop_point);
 
-    setSafe(!to_be_stopped);
+    setSafe(!to_be_stopped && !suppress_restart);
     if (isActivated()) {
       is_prev_state_stop_ = false;
       return true;
+    }
+
+    if (suppress_restart) {
+      RCLCPP_DEBUG(logger_, "Suppressing restart due to proximity to stop line.");
+      const auto & ego_pos = planner_data_->current_odometry->pose.position;
+      const double dist =
+        autoware::motion_utils::calcSignedArcLength(input_path.points, 0L, ego_pos);
+      const auto pose_opt =
+        autoware::motion_utils::calcLongitudinalOffsetPose(input_path.points, 0L, dist);
+      if (pose_opt.has_value()) {
+        const auto restart_suppression_point =
+          Eigen::Vector2d(pose_opt.value().position.x, pose_opt.value().position.y);
+        *path = insertStopPose(input_path, stop_line.value().first, restart_suppression_point);
+        return true;
+      }
     }
 
     // Decide whether to stop or pass even if a stop signal is received.
@@ -326,6 +322,13 @@ void TrafficLightModule::updateTrafficSignal()
 
   // Found signal associated with the lanelet
   looking_tl_state_ = signal.signal;
+}
+
+bool TrafficLightModule::isStoppedInRestartSuppressionRange(const double signed_arc_length) const
+{
+  return planner_data_->isVehicleStopped() &&
+         planner_param_.min_behind_dist_to_stop_for_restart_suppression < signed_arc_length &&
+         signed_arc_length < planner_param_.max_behind_dist_to_stop_for_restart_suppression;
 }
 
 bool TrafficLightModule::isPassthrough(const double & signed_arc_length) const

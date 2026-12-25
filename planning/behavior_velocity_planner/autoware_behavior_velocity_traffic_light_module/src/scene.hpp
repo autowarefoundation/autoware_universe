@@ -116,6 +116,8 @@ private:
     const autoware_internal_planning_msgs::msg::PathWithLaneId & input,
     const size_t & insert_target_point_idx, const Eigen::Vector2d & target_point);
 
+  bool isStoppedInRestartSuppressionRange(const double signed_arc_length) const;
+
   bool isPassthrough(const double & signed_arc_length) const;
 
   bool findValidTrafficSignal(TrafficSignalStamped & valid_traffic_signal) const;
