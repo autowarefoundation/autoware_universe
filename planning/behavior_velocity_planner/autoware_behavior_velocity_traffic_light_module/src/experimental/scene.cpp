@@ -131,12 +131,8 @@ bool TrafficLightModule::modifyPathVelocity(
 
     // Check if the vehicle is stopped and within a certain distance to the stop line
     const bool suppress_restart =
-      planner_data.isVehicleStopped() &&
-      planner_param_.min_behind_dist_to_stop_for_restart_suppression <
-        signed_arc_length_to_stop_point &&
-      signed_arc_length_to_stop_point <
-        planner_param_.max_behind_dist_to_stop_for_restart_suppression &&
-      is_stop_signal;
+      is_stop_signal &&
+      isStoppedInRestartSuppressionRange(signed_arc_length_to_stop_point, planner_data);
 
     setSafe(!to_be_stopped && !suppress_restart);
     if (isActivated()) {
@@ -309,6 +305,14 @@ void TrafficLightModule::updateTrafficSignal(const PlannerData & planner_data)
 
   // Found signal associated with the lanelet
   looking_tl_state_ = signal.signal;
+}
+
+bool TrafficLightModule::isStoppedInRestartSuppressionRange(
+  const double signed_arc_length, const PlannerData & planner_data) const
+{
+  return planner_data.isVehicleStopped() &&
+         planner_param_.min_behind_dist_to_stop_for_restart_suppression < signed_arc_length &&
+         signed_arc_length < planner_param_.max_behind_dist_to_stop_for_restart_suppression;
 }
 
 bool TrafficLightModule::isPassthrough(

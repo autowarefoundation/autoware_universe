@@ -113,6 +113,9 @@ private:
   Trajectory insertStopVelocity(
     const Trajectory & input, const double & stop_point_s, const PlannerData & planner_data);
 
+  bool isStoppedInRestartSuppressionRange(
+    const double signed_arc_length, const PlannerData & planner_data) const;
+
   bool isPassthrough(const double & signed_arc_length, const PlannerData & planner_data) const;
 
   bool findValidTrafficSignal(

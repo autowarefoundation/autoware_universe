@@ -57,6 +57,27 @@ bool plans_stop(
   return has_zero_velocity(output.restore());
 }
 
+rclcpp::Node::SharedPtr make_node()
+{
+  rclcpp::NodeOptions options;
+  options.parameter_overrides(
+    {{"wheel_radius", 0.3},
+     {"wheel_width", 0.2},
+     {"wheel_base", 2.7},
+     {"wheel_tread", 1.5},
+     {"front_overhang", 1.0},
+     {"rear_overhang", 1.0},
+     {"left_overhang", 0.5},
+     {"right_overhang", 0.5},
+     {"vehicle_height", 1.5},
+     {"max_steer_angle", 0.5},
+     {"max_accel", -2.8},
+     {"max_jerk", -5.0},
+     {"system_delay", 0.0},
+     {"delay_response_time", 0.0}});
+  return std::make_shared<rclcpp::Node>("test_node", options);
+}
+
 // The ego is stopped at a red light, slightly before the stop point.
 template <typename ModuleT>
 class RestartSuppressionTest : public ::testing::Test
@@ -65,23 +86,7 @@ protected:
   void SetUp() override
   {
     rclcpp::init(0, nullptr);
-    rclcpp::NodeOptions options;
-    options.parameter_overrides(
-      {{"wheel_radius", 0.3},
-       {"wheel_width", 0.2},
-       {"wheel_base", 2.7},
-       {"wheel_tread", 1.5},
-       {"front_overhang", 1.0},
-       {"rear_overhang", 1.0},
-       {"left_overhang", 0.5},
-       {"right_overhang", 0.5},
-       {"vehicle_height", 1.5},
-       {"max_steer_angle", 0.5},
-       {"max_accel", -2.8},
-       {"max_jerk", -5.0},
-       {"system_delay", 0.0},
-       {"delay_response_time", 0.0}});
-    node_ = std::make_shared<rclcpp::Node>("test_node", options);
+    node_ = make_node();
 
     for (int i = 0; i <= 20; ++i) {
       PathPointWithLaneId point;
