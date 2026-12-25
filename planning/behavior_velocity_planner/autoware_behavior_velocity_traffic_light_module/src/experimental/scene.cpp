@@ -130,22 +130,23 @@ bool TrafficLightModule::modifyPathVelocity(
     }
 
     // Check if the vehicle is stopped and within a certain distance to the stop line
-    if (
+    const bool suppress_restart =
       planner_data.isVehicleStopped() &&
       planner_param_.min_behind_dist_to_stop_for_restart_suppression <
         signed_arc_length_to_stop_point &&
       signed_arc_length_to_stop_point <
         planner_param_.max_behind_dist_to_stop_for_restart_suppression &&
-      is_stop_signal) {
-      // Suppress restart
-      RCLCPP_DEBUG(logger_, "Suppressing restart due to proximity to stop line.");
-      path = insertStopVelocity(path, ego_s, planner_data);
+      is_stop_signal;
+
+    setSafe(!to_be_stopped && !suppress_restart);
+    if (isActivated()) {
+      is_prev_state_stop_ = false;
       return true;
     }
 
-    setSafe(!to_be_stopped);
-    if (isActivated()) {
-      is_prev_state_stop_ = false;
+    if (suppress_restart) {
+      RCLCPP_DEBUG(logger_, "Suppressing restart due to proximity to stop line.");
+      path = insertStopVelocity(path, ego_s, planner_data);
       return true;
     }
 
