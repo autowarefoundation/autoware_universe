@@ -26,7 +26,7 @@ Particularly, NDT and YabLoc are computationally intensive, and it's not recomme
 Also, even if both can be activated at the same time, the Kalman Filter may be affected by one of them giving bad output.
 
 > [!NOTE]
-> Currently, **there is ONLY A RULE implemented that always enables all pose_estimators.**
+> By default, all pose_estimators are always enabled. See [Switching Rules](#switching-rules) for the available rules.
 > If users want to toggle pose_estimator with their own rules, they need to add new rules. by referring to example_rule.
 > The [example_rule](example_rule/README.md) has source code that can be used as a reference for implementing the rules.
 
@@ -64,7 +64,13 @@ ros2 launch autoware_launch logging_simulator.launch.xml \
 
 ### Parameters
 
-There are no parameters.
+| Name           | Type     | Description                                                                                     |
+| -------------- | -------- | ----------------------------------------------------------------------------------------------- |
+| `pose_sources` | string[] | pose_estimators to be arbitrated                                                                |
+| `switch_rule`  | string   | `enable_all_rule` (default of the launch file) or `ndt_gnss_fallback_rule`                      |
+| `update_rate`  | double   | rate at which the switching rule is evaluated [Hz]                                              |
+
+The parameters of the rules are described in [Switching Rules](#switching-rules).
 
 ### Services
 
@@ -88,11 +94,13 @@ For pose estimator arbitration:
 | `/input/yabloc/image`                 | sensor_msgs::msg::Image                       | YabLoc input   |
 | `/input/eagleye/pose_with_covariance` | geometry_msgs::msg::PoseWithCovarianceStamped | Eagleye output |
 | `/input/ndt/pointcloud`               | sensor_msgs::msg::PointCloud2                 | NDT input      |
+| `/input/gnss/pose_with_covariance`    | geometry_msgs::msg::PoseWithCovarianceStamped | GNSS pose      |
 
 For switching rule:
 
 | Name                          | Type                                                         | Description                       |
 | ----------------------------- | ------------------------------------------------------------ | --------------------------------- |
+| `/input/ndt/pose`             | geometry_msgs::msg::PoseStamped                              | NDT output                        |
 | `/input/vector_map`           | autoware_map_msgs::msg::LaneletMapBin                        | vector map                        |
 | `/input/pose_with_covariance` | geometry_msgs::msg::PoseWithCovarianceStamped                | localization final output         |
 | `/input/initialization_state` | autoware_adapi_v1_msgs::msg::LocalizationInitializationState | localization initialization state |
@@ -105,6 +113,7 @@ For switching rule:
 | `/output/yabloc/image`                 | sensor_msgs::msg::Image                       | relayed YabLoc input                                   |
 | `/output/eagleye/pose_with_covariance` | geometry_msgs::msg::PoseWithCovarianceStamped | relayed Eagleye output                                 |
 | `/output/ndt/pointcloud`               | sensor_msgs::msg::PointCloud2                 | relayed NDT input                                      |
+| `/output/gnss/pose_with_covariance`    | geometry_msgs::msg::PoseWithCovarianceStamped | relayed GNSS pose                                      |
 | `/output/debug/marker_array`           | visualization_msgs::msg::MarkerArray          | [debug topic] everything for visualization             |
 | `/output/debug/string`                 | visualization_msgs::msg::MarkerArray          | [debug topic] debug information such as current status |
 
@@ -167,6 +176,11 @@ Furthermore, Eagleye's estimation process is lightweight enough to be run contin
 
 The ArTag stopper relays image topics in the front side of the landmark localizer.
 
+- **GNSS**
+
+The GNSS stopper relays the pose given by the GNSS receiver (`/sensing/gnss/pose_with_covariance`).
+It is meant for receivers that provide the orientation and a meaningful covariance, such as RTK-GNSS/INS units.
+
 </details>
 
 ## How to launch
@@ -204,8 +218,7 @@ Please see the table below for details.
 <details>
 <summary>Click to show details</summary>
 
-Currently, **ONLY ONE RULE** (`enable_all_rule`) is implemented.
-In the future, several rules will be implemented and users will be able to select rules.
+The rule is selected with the parameter `switch_rule`.
 
 > [!TIP]
 > There are presets available to extend the rules. If you want to extend the rules, please see [example_rule](./example_rule/README.md).
@@ -219,6 +232,53 @@ flowchart LR
   A{ }
   A --whatever --> _A[enable all pose_estimators]
 ```
+
+### NDT GNSS Fallback Rule
+
+This rule (`ndt_gnss_fallback_rule`) uses NDT as long as it works, and relays the GNSS pose only while NDT is lost.
+It needs both `ndt` and `gnss` in `pose_sources`.
+
+ndt_scan_matcher does not publish its pose when the matching score is too low, e.g. where the environment has changed since the map was made.
+Without another source the localization covariance grows until the vehicle has to stop, even if an accurate GNSS pose is available.
+
+```mermaid
+stateDiagram-v2
+  NDT --> GNSS: NDT is lost, GNSS is confirmed, accurate and agrees with the localization result
+  NDT --> UNAVAILABLE: NDT is lost, GNSS cannot be used
+  GNSS --> NDT: NDT is stable again
+  GNSS --> UNAVAILABLE: GNSS is inaccurate or lost, or the distance limit is reached
+  UNAVAILABLE --> NDT: NDT is back
+  UNAVAILABLE --> GNSS: GNSS can be used
+```
+
+- NDT is never stopped, since its output is needed to know when it is available again.
+- NDT and GNSS overlap for `ndt_recovery_sec` when NDT comes back.
+- GNSS poses without a valid covariance of x, y, z and yaw (zero or NaN) are never used.
+- GNSS is compared with the localization result of the same time, so its delay does not matter.
+- Until the localization is initialized, GNSS is not relayed.
+- After each initialization, GNSS is used only once it has been confirmed: it has to agree with the localization result while NDT is stable.
+  The initial pose may come from GNSS itself, and then the agreement alone would not reveal a GNSS error that the receiver does not report.
+  Therefore GNSS cannot replace NDT where NDT is not available from the beginning.
+
+| Name                        | Unit | Default | Description                                                                          |
+| --------------------------- | ---- | ------- | ------------------------------------------------------------------------------------ |
+| `ndt_timeout_sec`           | s    | 0.5     | NDT is lost when it has not published a pose for this duration                       |
+| `ndt_recovery_sec`          | s    | 1.0     | NDT is trusted again when it has published without a loss for this duration          |
+| `gnss_timeout_sec`          | s    | 0.5     | GNSS is lost when no pose has been received for this duration                        |
+| `gnss_max_stddev_xy_m`      | m    | 0.1     | largest horizontal standard deviation of a usable GNSS pose                          |
+| `gnss_max_stddev_z_m`       | m    | 0.2     | largest vertical standard deviation of a usable GNSS pose                            |
+| `gnss_max_stddev_yaw_deg`   | deg  | 0.3     | largest yaw standard deviation of a usable GNSS pose                                 |
+| `max_position_difference_m` | m    | 0.5     | largest distance between GNSS and the localization result when switching to GNSS     |
+| `max_yaw_difference_deg`    | deg  | 2.0     | largest yaw difference between GNSS and the localization result when switching to it |
+| `max_fallback_distance_m`   | m    | 100.0   | longest distance to travel without NDT                                               |
+
+The rule publishes the diagnostics `localization: ndt_gnss_fallback_rule`:
+
+| Level | Condition                                                 |
+| ----- | --------------------------------------------------------- |
+| OK    | NDT is available, or GNSS replaces it (`gnss_is_used`)    |
+| WARN  | the localization is not initialized                       |
+| ERROR | NDT is lost and GNSS cannot replace it (see the message)  |
 
 </details>
 
@@ -258,6 +318,7 @@ This table's usage is described from three perspectives:
 |   yabloc, eagleye, artag    | yabloc                        | false         | true             | true           | /sensing/gnss/pose_with_covariance           |
 | ndt, yabloc, eagleye, artag | ndt                           | true          | true             | true           | /sensing/gnss/pose_with_covariance           |
 |      ndt, lidar-marker      | ndt                           | true          | false            | true           | /sensing/gnss/pose_with_covariance           |
+|          ndt, gnss          | ndt                           | true          | false            | true           | /sensing/gnss/pose_with_covariance           |
 
 </details>
 

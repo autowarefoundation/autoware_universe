@@ -28,7 +28,8 @@ enum class PoseEstimatorType : int {
   yabloc = 2,
   eagleye = 4,
   artag = 8,
-  lidar_marker = 16
+  lidar_marker = 16,
+  gnss = 32
 };
 }  // namespace autoware::pose_estimator_arbiter
 

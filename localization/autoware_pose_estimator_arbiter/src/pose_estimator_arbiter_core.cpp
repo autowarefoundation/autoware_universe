@@ -16,10 +16,12 @@
 #include "pose_estimator_type.hpp"
 #include "stopper/stopper_artag.hpp"
 #include "stopper/stopper_eagleye.hpp"
+#include "stopper/stopper_gnss.hpp"
 #include "stopper/stopper_lidar_marker.hpp"
 #include "stopper/stopper_ndt.hpp"
 #include "stopper/stopper_yabloc.hpp"
 #include "switch_rule/enable_all_rule.hpp"
+#include "switch_rule/ndt_gnss_fallback_rule.hpp"
 
 #if __has_include(<magic_enum/magic_enum.hpp>)
 #include <magic_enum/magic_enum.hpp>
@@ -29,6 +31,7 @@
 
 #include <memory>
 #include <set>
+#include <stdexcept>
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
@@ -116,8 +119,17 @@ PoseEstimatorArbiter::PoseEstimatorArbiter(const rclcpp::NodeOptions & options)
                                          this, shared_data_, lidar_marker_instance_names));
   }
 
+  if (is_running(PoseEstimatorType::gnss)) {
+    stoppers_.emplace(
+      PoseEstimatorType::gnss, std::make_shared<stopper::StopperGnss>(this, shared_data_));
+    sub_gnss_pose_cov_ = create_subscription<PoseCovStamped>(
+      "~/input/gnss/pose_with_covariance", 5, shared_data_->gnss_pose_cov.create_callback());
+  }
+
   // Subscribers for switch rule
   {
+    sub_ndt_output_pose_ = create_subscription<PoseStamped>(
+      "~/input/ndt/pose", 5, shared_data_->ndt_output_pose.create_callback());
     sub_localization_pose_cov_ = create_subscription<PoseCovStamped>(
       "~/input/pose_with_covariance", 5, shared_data_->localization_pose_cov.create_callback());
     sub_point_cloud_map_ = create_subscription<PointCloud2>(
@@ -135,18 +147,27 @@ PoseEstimatorArbiter::PoseEstimatorArbiter(const rclcpp::NodeOptions & options)
   // Timer callback
   auto on_timer_callback = std::bind(&PoseEstimatorArbiter::on_timer, this);
   timer_ = rclcpp::create_timer(
-    this, this->get_clock(), rclcpp::Rate(1).period(), std::move(on_timer_callback));
+    this, this->get_clock(), rclcpp::Rate(declare_parameter<double>("update_rate")).period(),
+    std::move(on_timer_callback));
 
-  // Enable all pose estimators at the first
-  toggle_all(true);
+  // Apply the switching rule from the beginning
+  toggle_each(switch_rule_->update());
 }
 
 void PoseEstimatorArbiter::load_switch_rule()
 {
-  // NOTE: In the future, some rule will be laid below
-  RCLCPP_INFO_STREAM(get_logger(), "load default switching rule");
-  switch_rule_ =
-    std::make_shared<switch_rule::EnableAllRule>(*this, running_estimator_list_, shared_data_);
+  const auto rule_name = declare_parameter<std::string>("switch_rule");
+  RCLCPP_INFO_STREAM(get_logger(), "load switching rule: " << rule_name);
+
+  if (rule_name == "enable_all_rule") {
+    switch_rule_ =
+      std::make_shared<switch_rule::EnableAllRule>(*this, running_estimator_list_, shared_data_);
+  } else if (rule_name == "ndt_gnss_fallback_rule") {
+    switch_rule_ = std::make_shared<switch_rule::NdtGnssFallbackRule>(
+      *this, running_estimator_list_, shared_data_);
+  } else {
+    throw std::invalid_argument("invalid switch_rule is specified: " + rule_name);
+  }
 }
 
 void PoseEstimatorArbiter::toggle_each(
@@ -206,6 +227,9 @@ void PoseEstimatorArbiter::publish_diagnostics() const
   DiagnosticArray diag_msg;
   diag_msg.header.stamp = this->now();
   diag_msg.status.push_back(diag_status);
+  if (const auto rule_status = switch_rule_->diagnostic_status()) {
+    diag_msg.status.push_back(*rule_status);
+  }
 
   pub_diag_->publish(diag_msg);
 }

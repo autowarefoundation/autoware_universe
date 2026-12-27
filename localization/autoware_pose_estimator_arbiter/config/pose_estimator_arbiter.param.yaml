@@ -1,0 +1,27 @@
+/**:
+  ros__parameters:
+    # Rate at which the switching rule is evaluated [Hz]
+    update_rate: 10.0
+
+    # Used only if switch_rule is ndt_gnss_fallback_rule
+    ndt_gnss_fallback_rule:
+      # NDT is regarded as lost when it has not published a pose for this duration [s]
+      ndt_timeout_sec: 0.5
+
+      # NDT is trusted again when it has published poses without a loss for this duration [s]
+      ndt_recovery_sec: 1.0
+
+      # GNSS is regarded as lost when no pose has been received for this duration [s]
+      gnss_timeout_sec: 0.5
+
+      # Largest standard deviations of a usable GNSS pose
+      gnss_max_stddev_xy_m: 0.1
+      gnss_max_stddev_z_m: 0.2
+      gnss_max_stddev_yaw_deg: 0.3
+
+      # Largest differences between the GNSS pose and the localization result when switching to GNSS
+      max_position_difference_m: 0.5
+      max_yaw_difference_deg: 2.0
+
+      # Longest distance to travel without NDT [m]
+      max_fallback_distance_m: 100.0

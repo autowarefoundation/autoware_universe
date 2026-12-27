@@ -23,6 +23,7 @@
 #include <rclcpp/rclcpp.hpp>
 
 #include <diagnostic_msgs/msg/diagnostic_array.hpp>
+#include <geometry_msgs/msg/pose_stamped.hpp>
 #include <geometry_msgs/msg/pose_with_covariance_stamped.hpp>
 #include <std_msgs/msg/string.hpp>
 #include <std_srvs/srv/set_bool.hpp>
@@ -41,6 +42,7 @@ class PoseEstimatorArbiter : public rclcpp::Node
   using MarkerArray = visualization_msgs::msg::MarkerArray;
   using Image = sensor_msgs::msg::Image;
   using PointCloud2 = sensor_msgs::msg::PointCloud2;
+  using PoseStamped = geometry_msgs::msg::PoseStamped;
   using PoseCovStamped = geometry_msgs::msg::PoseWithCovarianceStamped;
   using HADMapBin = autoware_map_msgs::msg::LaneletMapBin;
   using InitializationState = autoware_adapi_v1_msgs::msg::LocalizationInitializationState;
@@ -71,7 +73,9 @@ private:
   rclcpp::Subscription<Image>::SharedPtr sub_artag_input_;
   rclcpp::Subscription<PointCloud2>::SharedPtr sub_ndt_input_;
   rclcpp::Subscription<PoseCovStamped>::SharedPtr sub_eagleye_output_;
+  rclcpp::Subscription<PoseCovStamped>::SharedPtr sub_gnss_pose_cov_;
   // Subscribers for switch rules
+  rclcpp::Subscription<PoseStamped>::SharedPtr sub_ndt_output_pose_;
   rclcpp::Subscription<PoseCovStamped>::SharedPtr sub_localization_pose_cov_;
   rclcpp::Subscription<PointCloud2>::SharedPtr sub_point_cloud_map_;
   rclcpp::Subscription<HADMapBin>::SharedPtr sub_vector_map_;
@@ -87,7 +91,7 @@ private:
   // Instruct each stopper to enable/disable
   void toggle_each(const std::unordered_map<PoseEstimatorType, bool> & toggle_list);
 
-  // Load switching rule according to the condition
+  // Load the switching rule specified by ros param `switch_rule`
   void load_switch_rule();
   // Publish diagnostic messages
   void publish_diagnostics() const;
