@@ -75,8 +75,13 @@ private:
   [[nodiscard]] bool is_ndt_available(double now) const;
   [[nodiscard]] bool has_ndt_recovered(double now) const;
   // These return an empty string if there is no problem
+  [[nodiscard]] std::string find_fallback_problem(double now) const;
   [[nodiscard]] std::string find_gnss_problem(double now) const;
+  [[nodiscard]] std::string find_covariance_problem() const;
   [[nodiscard]] std::string find_disagreement() const;
+
+  State change_state(State state, const std::string & reason);
+  void confirm_gnss(double now);
 
   struct StampedPose
   {

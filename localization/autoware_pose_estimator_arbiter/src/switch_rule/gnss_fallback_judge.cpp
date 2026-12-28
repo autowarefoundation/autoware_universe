@@ -15,6 +15,7 @@
 #include "switch_rule/gnss_fallback_judge.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <string>
 
@@ -113,46 +114,39 @@ GnssFallbackJudge::State GnssFallbackJudge::update(const double now)
   // If NDT comes back only for a moment the distance is kept, or it would never reach its limit
   if (ndt_has_recovered) {
     fallback_distance_ = 0.0;
+    confirm_gnss(now);
   }
-
-  if (
-    !gnss_is_confirmed_ && ndt_has_recovered && find_gnss_problem(now).empty() &&
-    find_disagreement().empty()) {
-    gnss_is_confirmed_ = true;
-  }
-
-  const auto use_ndt = [this]() {
-    reason_ = "NDT is available";
-    return state_ = State::NDT;
-  };
 
   // While GNSS is in use, NDT has to be stable for a while to be trusted again
-  if (ndt_is_available && (state_ != State::GNSS || ndt_has_recovered)) {
-    return use_ndt();
+  const bool ndt_is_trusted = state_ == State::GNSS ? ndt_has_recovered : ndt_is_available;
+  if (ndt_is_trusted) {
+    return change_state(State::NDT, "NDT is available");
   }
 
-  std::string problem = find_gnss_problem(now);
-  if (problem.empty() && !gnss_is_confirmed_) {
-    problem = "GNSS has not been confirmed by NDT since the initialization";
+  const std::string problem = find_fallback_problem(now);
+  if (problem.empty()) {
+    return change_state(State::GNSS, "NDT is lost, GNSS is used");
   }
-  if (problem.empty() && fallback_distance_ >= param_.max_fallback_distance_m) {
-    problem = "the distance traveled without NDT is too long";
+  if (ndt_is_available) {
+    return change_state(State::NDT, "NDT is available");
   }
-  // While GNSS is in use, the localization result follows it: the comparison would tell nothing
-  if (problem.empty() && state_ != State::GNSS) {
-    problem = find_disagreement();
-  }
+  return change_state(State::UNAVAILABLE, "NDT is lost and GNSS cannot be used: " + problem);
+}
 
-  if (!problem.empty()) {
-    if (ndt_is_available) {
-      return use_ndt();
-    }
-    reason_ = "NDT is lost and GNSS cannot be used: " + problem;
-    return state_ = State::UNAVAILABLE;
-  }
+GnssFallbackJudge::State GnssFallbackJudge::change_state(
+  const State state, const std::string & reason)
+{
+  state_ = state;
+  reason_ = reason;
+  return state_;
+}
 
-  reason_ = "NDT is lost, GNSS is used";
-  return state_ = State::GNSS;
+void GnssFallbackJudge::confirm_gnss(const double now)
+{
+  if (gnss_is_confirmed_) {
+    return;
+  }
+  gnss_is_confirmed_ = find_gnss_problem(now).empty() && find_disagreement().empty();
 }
 
 bool GnssFallbackJudge::is_ndt_available(const double now) const
@@ -165,23 +159,42 @@ bool GnssFallbackJudge::has_ndt_recovered(const double now) const
   return is_ndt_available(now) && now - ndt_available_since_ >= param_.ndt_recovery_sec;
 }
 
+std::string GnssFallbackJudge::find_fallback_problem(const double now) const
+{
+  const std::string gnss_problem = find_gnss_problem(now);
+  if (!gnss_problem.empty()) {
+    return gnss_problem;
+  }
+  if (!gnss_is_confirmed_) {
+    return "GNSS has not been confirmed by NDT since the initialization";
+  }
+  if (fallback_distance_ >= param_.max_fallback_distance_m) {
+    return "the distance traveled without NDT is too long";
+  }
+  // While GNSS is in use, the localization result follows it: the comparison would tell nothing
+  return state_ == State::GNSS ? std::string{} : find_disagreement();
+}
+
 std::string GnssFallbackJudge::find_gnss_problem(const double now) const
 {
   if (!last_gnss_time_ || now - *last_gnss_time_ > param_.gnss_timeout_sec) {
     return "no recent GNSS pose";
   }
+  return find_covariance_problem();
+}
 
+std::string GnssFallbackJudge::find_covariance_problem() const
+{
   const auto & covariance = gnss_pose_.covariance;
-  const double var_x = covariance[0];
-  const double var_y = covariance[7];
+  const double var_xy = std::max(covariance[0], covariance[7]);
   const double var_z = covariance[14];
   const double var_yaw = covariance[35];
-  if (
-    !is_valid_variance(var_x) || !is_valid_variance(var_y) || !is_valid_variance(var_z) ||
-    !is_valid_variance(var_yaw)) {
+
+  const std::array<double, 4> variances{covariance[0], covariance[7], var_z, var_yaw};
+  if (!std::all_of(variances.begin(), variances.end(), is_valid_variance)) {
     return "the GNSS pose has no valid covariance";
   }
-  if (std::sqrt(std::max(var_x, var_y)) > param_.gnss_max_stddev_xy_m) {
+  if (std::sqrt(var_xy) > param_.gnss_max_stddev_xy_m) {
     return "the horizontal standard deviation of GNSS is too large";
   }
   if (std::sqrt(var_z) > param_.gnss_max_stddev_z_m) {
