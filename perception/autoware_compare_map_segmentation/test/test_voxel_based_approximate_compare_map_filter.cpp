@@ -13,11 +13,10 @@
 // limitations under the License.
 
 #include "../src/voxel_based_approximate_compare_map_filter/node.hpp"
+#include "pointcloud_utils.hpp"
 
-#include <autoware/point_types/types.hpp>
 #include <autoware_test_utils/autoware_test_utils.hpp>
 #include <autoware_utils_system/get_package_share_path.hpp>
-#include <point_cloud_msg_wrapper/point_cloud_msg_wrapper.hpp>
 
 #include <sensor_msgs/msg/point_cloud2.hpp>
 
@@ -27,9 +26,7 @@
 #include <string>
 
 using autoware::compare_map_segmentation::VoxelBasedApproximateCompareMapFilterComponent;
-using autoware::point_types::PointXYZIRC;
-using autoware::point_types::PointXYZIRCGenerator;
-using point_cloud_msg_wrapper::PointCloud2Modifier;
+using autoware::compare_map_segmentation::test::create_pointcloud;
 using sensor_msgs::msg::PointCloud2;
 
 std::shared_ptr<autoware::test_utils::AutowareTestManager> generateTestManager()
@@ -55,21 +52,6 @@ std::shared_ptr<VoxelBasedApproximateCompareMapFilterComponent> generateNode(
 
   return std::make_unique<VoxelBasedApproximateCompareMapFilterComponent>(node_options);
 };
-PointCloud2 create_pointcloud(const int number_of_point)
-{
-  PointCloud2 pointcloud;
-  PointCloud2Modifier<PointXYZIRC, PointXYZIRCGenerator> modifier(pointcloud, "map");
-  modifier.resize(number_of_point);
-  for (int i = 0; i < number_of_point; ++i) {
-    modifier[i].x = static_cast<float>(i) / 10.0F;
-    modifier[i].y = 0.0F;
-    modifier[i].z = 0.0F;
-    modifier[i].intensity = 0U;
-    modifier[i].return_type = 0U;
-    modifier[i].channel = 0U;
-  }
-  return pointcloud;
-}
 
 TEST(VoxelBasedApproximateCompareMapFilterComponentTest, testEmptyInputPointcloud)
 {

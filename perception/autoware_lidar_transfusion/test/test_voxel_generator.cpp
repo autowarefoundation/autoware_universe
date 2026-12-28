@@ -18,10 +18,10 @@
 #include "autoware/lidar_transfusion/utils.hpp"
 #include "gtest/gtest.h"
 
-#include <autoware/point_types/types.hpp>
+#include <autoware/point_types/point_traits.hpp>
+#include <point_cloud_view/builder.hpp>
 
-#include "sensor_msgs/point_cloud2_iterator.hpp"
-
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -53,28 +53,14 @@ void VoxelGeneratorTest::SetUp()
   cloud1_ = std::make_unique<sensor_msgs::msg::PointCloud2>();
   cloud2_ = std::make_unique<sensor_msgs::msg::PointCloud2>();
 
-  // Set up the fields
-  point_cloud_msg_wrapper::PointCloud2Modifier<
-    autoware::point_types::PointXYZIRCAEDT, autoware::point_types::PointXYZIRCAEDTGenerator>
-    modifier{*cloud1_, lidar_frame_};
-
-  // Resize the cloud to hold points_per_pointcloud_ points
-  modifier.resize(points_per_pointcloud_);
-
-  // Create an iterator for desired fields
-  sensor_msgs::PointCloud2Iterator<float> iter_x(*cloud1_, "x");
-  sensor_msgs::PointCloud2Iterator<float> iter_y(*cloud1_, "y");
-  sensor_msgs::PointCloud2Iterator<float> iter_z(*cloud1_, "z");
-  sensor_msgs::PointCloud2Iterator<uint8_t> iter_i(*cloud1_, "intensity");
-
-  // Populate the point cloud
-  for (size_t i = 0; i < modifier.size(); ++i, ++iter_x, ++iter_y, ++iter_z) {
-    *iter_x = static_cast<float>(i);
-    *iter_y = static_cast<float>(i);
-    *iter_z = static_cast<float>(i);
-  }
-  for (size_t i = 0; i < modifier.size(); ++i, ++iter_i) {
-    *iter_i = static_cast<uint8_t>(i % 256);
+  cloud1_->header.frame_id = lidar_frame_;
+  auto builder = point_cloud_view::builder<autoware::point_types::PointXYZIRCAEDT>(*cloud1_);
+  ASSERT_TRUE(builder) << builder.error().message;
+  ASSERT_TRUE(builder->resize(points_per_pointcloud_));
+  for (std::size_t i = 0; i < points_per_pointcloud_; ++i) {
+    const auto coordinate = static_cast<float>(i);
+    ASSERT_TRUE(
+      builder->set(i, {coordinate, coordinate, coordinate, static_cast<std::uint8_t>(i % 256)}));
   }
 
   *cloud2_ = *cloud1_;

@@ -31,6 +31,10 @@
 #include "autoware/pointcloud_preprocessor/concatenate_data/concatenation_diagnostics.hpp"
 #include "autoware/pointcloud_preprocessor/concatenate_data/matching_strategy_type.hpp"
 
+#include <autoware/point_types/point_traits.hpp>
+#include <point_cloud_view/builder.hpp>
+#include <point_cloud_view/result.hpp>
+
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -50,7 +54,6 @@ namespace
 {
 
 using autoware::point_types::PointXYZIRC;
-using autoware::point_types::PointXYZIRCGenerator;
 using autoware::pointcloud_preprocessor::AdvancedCollectorInfo;
 using autoware::pointcloud_preprocessor::build_diagnostic_status;
 using autoware::pointcloud_preprocessor::CloudConcatenator;
@@ -59,7 +62,6 @@ using autoware::pointcloud_preprocessor::ConcatenatedFrameStatus;
 using autoware::pointcloud_preprocessor::ConcatenationDiagnosticsOptions;
 using autoware::pointcloud_preprocessor::MatchingStrategyType;
 using autoware::pointcloud_preprocessor::PointFormat;
-using point_cloud_msg_wrapper::PointCloud2Modifier;
 using sensor_msgs::msg::PointCloud2;
 
 const std::vector<std::string> input_topics = {
@@ -92,12 +94,16 @@ double to_seconds(const builtin_interfaces::msg::Time & stamp)
 }
 
 // A PointXYZIRC cloud of `num_points` points, offset so each sensor is distinguishable.
-PointCloud2::ConstSharedPtr make_cloud(size_t sensor_index, double stamp_sec, size_t num_points)
+point_cloud_view::Result<void> make_cloud(
+  PointCloud2 & cloud, size_t sensor_index, double stamp_sec, size_t num_points)
 {
-  auto cloud = std::make_shared<PointCloud2>();
-  PointCloud2Modifier<PointXYZIRC, PointXYZIRCGenerator> modifier{
-    *cloud, sensor_frames[sensor_index]};
-  modifier.resize(num_points);
+  cloud.header.frame_id = sensor_frames[sensor_index];
+  cloud.header.stamp = to_stamp(stamp_sec);
+  auto builder = point_cloud_view::builder<PointXYZIRC>(cloud);
+  if (!builder) return builder.error();
+  if (auto result = builder->resize(num_points); !result) {
+    return result;
+  }
 
   for (size_t i = 0; i < num_points; ++i) {
     PointXYZIRC point;
@@ -107,11 +113,12 @@ PointCloud2::ConstSharedPtr make_cloud(size_t sensor_index, double stamp_sec, si
     point.intensity = static_cast<uint8_t>(100 + sensor_index);
     point.return_type = 1;
     point.channel = static_cast<uint16_t>(i % 64);
-    modifier[i] = point;
+    if (auto result = builder->set(i, point); !result) {
+      return result;
+    }
   }
 
-  cloud->header.stamp = to_stamp(stamp_sec);
-  return cloud;
+  return {};
 }
 
 // Identity rotation, sensor_index metres along y, so each source lands in its own lane.
@@ -255,7 +262,12 @@ int main(int argc, char ** argv)
   std::vector<ConcatenatedFrame<PointCloud2>> frames;
   for (size_t i = 0; i < input_topics.size(); ++i) {
     const double stamp_sec = base_stamp_sec + static_cast<double>(i) * stamp_step_sec;
-    auto cloud = make_cloud(i, stamp_sec, points_per_cloud);
+    auto cloud = std::make_shared<PointCloud2>();
+    if (auto result = make_cloud(*cloud, i, stamp_sec, points_per_cloud); !result) {
+      std::cerr << "Could not build cloud for " << input_topics[i] << ": " << result.error().message
+                << "\n";
+      return EXIT_FAILURE;
+    }
     topic_to_cloud_map[input_topics[i]] = cloud;  // kept aside for the benchmark below
 
     auto emitted = concatenator.process_cloud(input_topics[i], std::move(cloud), stamp_sec);

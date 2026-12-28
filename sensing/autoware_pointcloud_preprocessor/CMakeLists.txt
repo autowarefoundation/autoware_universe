@@ -114,10 +114,10 @@ target_include_directories(concatenate_core PUBLIC
 target_include_directories(concatenate_core SYSTEM PUBLIC
   ${autoware_utils_INCLUDE_DIRS}
   ${autoware_point_types_INCLUDE_DIRS}
-  ${point_cloud_msg_wrapper_INCLUDE_DIRS}
   ${tf2_INCLUDE_DIRS}
 )
 target_link_libraries(concatenate_core PUBLIC
+  point_cloud_view::point_cloud_view
   ${sensor_msgs_TARGETS}
   ${geometry_msgs_TARGETS}
   ${nav_msgs_TARGETS}

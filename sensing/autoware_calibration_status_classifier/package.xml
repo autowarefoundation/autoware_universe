@@ -36,7 +36,7 @@
   <test_depend>autoware_point_types</test_depend>
   <test_depend>autoware_utils_system</test_depend>
   <test_depend>pcl_ros</test_depend>
-  <test_depend>point_cloud_msg_wrapper</test_depend>
+  <test_depend>point_cloud_view</test_depend>
 
   <export>
     <build_type>ament_cmake</build_type>

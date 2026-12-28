@@ -17,12 +17,15 @@
 // from its frames. No rclcpp is initialized anywhere here -- the whole pipeline runs
 // deterministically from caller-provided arrival times.
 
+#include "../src/concatenate_data/conversion.hpp"
 #include "autoware/pointcloud_preprocessor/concatenate_data/cloud_concatenator.hpp"
 #include "autoware/pointcloud_preprocessor/concatenate_data/concatenation_diagnostics.hpp"
 #include "autoware/pointcloud_preprocessor/concatenate_data/time_utils.hpp"
 
 #include <autoware/point_types/memory.hpp>
+#include <autoware/point_types/point_traits.hpp>
 #include <autoware/point_types/types.hpp>
+#include <point_cloud_view/schema.hpp>
 
 #include <diagnostic_msgs/msg/diagnostic_status.hpp>
 #include <sensor_msgs/msg/point_cloud2.hpp>
@@ -30,6 +33,8 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <cstddef>
 #include <cstring>
 #include <map>
 #include <memory>
@@ -186,8 +191,7 @@ TEST(CloudConcatenator, ProcessCloudRejectsUnknownTopic)
 
 // Each inconsistent layout below would make the XYZ conversion read past the data buffer.
 
-// TODO(sasakisasaki): re-enable once the upcoming input sanity check covers data size and offsets.
-TEST(CloudConcatenator, DISABLED_RejectsCloudWhoseDataIsNotAMultipleOfPointStep)
+TEST(CloudConcatenator, RejectsCloudWhoseDataIsNotAMultipleOfPointStep)
 {
   // Arrange
   auto concatenator = make_naive_concatenator();
@@ -200,8 +204,7 @@ TEST(CloudConcatenator, DISABLED_RejectsCloudWhoseDataIsNotAMultipleOfPointStep)
     std::invalid_argument);
 }
 
-// TODO(sasakisasaki): re-enable once the upcoming input sanity check covers data size and offsets.
-TEST(CloudConcatenator, DISABLED_RejectsCloudWhoseWidthExceedsItsData)
+TEST(CloudConcatenator, RejectsCloudWhoseWidthExceedsItsData)
 {
   // Arrange
   auto concatenator = make_naive_concatenator();
@@ -214,8 +217,7 @@ TEST(CloudConcatenator, DISABLED_RejectsCloudWhoseWidthExceedsItsData)
     std::invalid_argument);
 }
 
-// TODO(sasakisasaki): re-enable once the upcoming input sanity check covers data size and offsets.
-TEST(CloudConcatenator, DISABLED_RejectsCloudWithAFieldPastPointStep)
+TEST(CloudConcatenator, RejectsCloudWithAFieldPastPointStep)
 {
   // Arrange
   auto concatenator = make_naive_concatenator();
@@ -254,8 +256,7 @@ TEST(CloudConcatenator, RejectsCloudWithANonFloat32XField)
     std::invalid_argument);
 }
 
-// TODO(sasakisasaki): re-enable once the upcoming input sanity check covers data size and offsets.
-TEST(CloudConcatenator, DISABLED_RejectsCloudWithZeroPointStep)
+TEST(CloudConcatenator, RejectsCloudWithZeroPointStep)
 {
   // Arrange
   auto concatenator = make_naive_concatenator();
@@ -278,6 +279,82 @@ TEST(CloudConcatenator, AcceptsCloudWithNoDataWhateverItsWidth)
 
   // Act & Assert
   EXPECT_NO_THROW(static_cast<void>(concatenator.process_cloud(kInputTopics[0], cloud, 100.0)));
+  const auto frames = concatenator.flush();
+  ASSERT_EQ(frames.size(), 1U);
+  ASSERT_NE(frames.front().result.concatenate_cloud_ptr, nullptr);
+  const auto & output = *frames.front().result.concatenate_cloud_ptr;
+  EXPECT_EQ(output.header, cloud->header);
+  EXPECT_EQ(output.fields, cloud->fields);
+  EXPECT_EQ(output.point_step, cloud->point_step);
+  EXPECT_EQ(output.height, 1U);
+  EXPECT_EQ(output.width, 0U);
+  EXPECT_EQ(output.row_step, 0U);
+  EXPECT_TRUE(output.is_dense);
+  EXPECT_TRUE(output.data.empty());
+}
+
+TEST(CloudConcatenator, ReadsReorderedFieldsAndSkipsRowPadding)
+{
+  auto concatenator = make_naive_concatenator();
+  const auto expected = make_cloud(10, 0);
+  auto cloud = make_mutable_cloud();
+  std::reverse(cloud->fields.begin(), cloud->fields.end());
+  cloud->height = expected->width;
+  cloud->width = 1;
+  cloud->row_step = 2 * cloud->point_step;
+  cloud->data.assign(cloud->height * cloud->row_step, 0xff);
+  for (std::size_t row = 0; row < cloud->height; ++row) {
+    std::memcpy(
+      cloud->data.data() + row * cloud->row_step, expected->data.data() + row * cloud->point_step,
+      cloud->point_step);
+  }
+
+  static_cast<void>(concatenator.process_cloud(kInputTopics[0], cloud, 100.0));
+  const auto frames = concatenator.flush();
+  ASSERT_EQ(frames.size(), 1U);
+  ASSERT_NE(frames.front().result.concatenate_cloud_ptr, nullptr);
+  EXPECT_EQ(*frames.front().result.concatenate_cloud_ptr, *expected);
+}
+
+TEST(PointCloudConversion, MissingChannelClearsAllExtraFields)
+{
+  auto input = make_mutable_cloud();
+  input->fields.pop_back();  // channel
+  input->data.at(offsetof(autoware::point_types::PointXYZIRC, intensity)) = 123;
+  input->data.at(offsetof(autoware::point_types::PointXYZIRC, return_type)) = 1;
+
+  sensor_msgs::msg::PointCloud2 output;
+  ASSERT_TRUE(autoware::pointcloud_preprocessor::convert_to_xyzirc(*input, output));
+
+  auto expected = make_mutable_cloud();
+  expected->is_dense = false;
+  EXPECT_EQ(output, *expected);
+}
+
+TEST(PointCloudConversion, ReadsBigEndianFields)
+{
+  auto input = make_mutable_cloud();
+  input->is_bigendian = true;
+  input->width = 1;
+  input->row_step = input->point_step;
+  input->data = {
+    0x3f, 0x80, 0x00, 0x00,  // x = 1
+    0xc0, 0x00, 0x00, 0x00,  // y = -2
+    0x40, 0x40, 0x00, 0x00,  // z = 3
+    0xff, 0x05, 0x12, 0x34   // intensity, return_type, channel
+  };
+
+  sensor_msgs::msg::PointCloud2 output;
+  ASSERT_TRUE(autoware::pointcloud_preprocessor::convert_to_xyzirc(*input, output));
+  EXPECT_EQ(output.header, input->header);
+  EXPECT_EQ(output.fields, input->fields);
+  EXPECT_FALSE(output.is_bigendian);
+  EXPECT_FALSE(output.is_dense);
+  const auto points = point_cloud_view::view<autoware::point_types::PointXYZIRC>(output);
+  ASSERT_TRUE(points) << points.error().message;
+  ASSERT_EQ(points->size(), 1U);
+  const autoware::point_types::PointXYZIRC expected{1, -2, 3, 255, 5, 0x1234};
+  EXPECT_EQ((*points)[0], expected);
 }
 
 TEST(CloudConcatenator, NaiveEmitsNothingUntilEveryTopicHasArrived)

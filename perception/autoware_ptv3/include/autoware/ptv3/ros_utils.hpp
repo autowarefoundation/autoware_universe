@@ -22,6 +22,7 @@
 #include <rclcpp/rclcpp.hpp>
 
 #include <autoware_perception_msgs/msg/detected_object.hpp>
+#include <sensor_msgs/msg/point_field.hpp>
 
 #include <cstdint>
 #include <string>
