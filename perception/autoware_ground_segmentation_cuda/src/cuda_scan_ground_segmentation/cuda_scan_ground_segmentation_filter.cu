@@ -684,6 +684,16 @@ __global__ void extract(
   }
 }
 
+// A valid cloud without points: header and fields of the reference
+void setEmptyPointCloud2(
+  cuda_blackboard::CudaPointCloud2 & output, const cuda_blackboard::CudaPointCloud2 & reference)
+{
+  cuda::copyPointCloud2Metadata(output, reference);
+  output.height = 1;
+  output.width = 0;
+  output.row_step = 0;
+}
+
 // ============= Extract non-ground points =============
 template <typename CheckerType>
 void CudaScanGroundSegmentationFilter::extractPoints(
@@ -708,6 +718,7 @@ void CudaScanGroundSegmentationFilter::extractPoints(
   int output_size = writing_loc[point_num];
 
   if (output_size <= 0) {
+    setEmptyPointCloud2(output, input);
     return;
   }
 
@@ -735,6 +746,15 @@ void CudaScanGroundSegmentationFilter::classifyPointCloud(
   device_vector<ClassifiedPointType> classified_points(stream_, mempool_);
 
   removeOutliers(input);
+
+  // No point left in the crop box: the cell arrays would stay unallocated and the kernels would
+  // read null pointers (cudaErrorLaunchFailure)
+  if (dev_input_points_->height * dev_input_points_->width == 0) {
+    setEmptyPointCloud2(non_ground, input);
+    setEmptyPointCloud2(ground, input);
+    return;
+  }
+
   sort_points(cell_list, starting_pid, classified_points);
   scanPerSectorGroundReference(cell_list, starting_pid, classified_points);
 
@@ -787,6 +807,8 @@ void CudaScanGroundSegmentationFilter::removeOutliers(
   int point_num = input.width * input.height;
 
   if (point_num <= 0) {
+    // Do not process the points of the previous cloud again
+    setEmptyPointCloud2(*dev_input_points_, input);
     return;
   }
 
