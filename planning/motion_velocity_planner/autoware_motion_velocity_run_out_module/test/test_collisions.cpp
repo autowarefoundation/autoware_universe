@@ -160,4 +160,28 @@ TEST(TestCollisions, unclosed_trailing_overlap_gives_finite_collision_time)
   EXPECT_TRUE(std::isfinite(c.ego_collision_time)) << "collision time = " << c.ego_collision_time;
   EXPECT_DOUBLE_EQ(c.ego_collision_time, 11.1);
 }
+
+TEST(TestCollisions, opposite_direction_is_detected_on_both_sides)
+{
+  auto params = make_params();
+  auto & ignore_params = params.ignore_collision_conditions.if_ego_arrives_first_and_cannot_stop;
+  ignore_params.enable = true;
+  ignore_params.calculated_stop_time_limit = 2.5;
+
+  const auto collision_type = [&](const double yaw_diff) {
+    auto intersection = make_intersection(2.0, 2.3, 20.0);
+    intersection.yaw_diff = yaw_diff;
+    const TimeOverlapInterval ego(2.0, 3.0, intersection, intersection);
+    const TimeOverlapInterval object(2.3, 3.3, intersection, intersection);
+    return calculate_collision(ego, object, params).type;
+  };
+
+  // yaw_diff is normalized to [-pi, pi)
+  EXPECT_EQ(collision_type(2.8), collision);
+  EXPECT_EQ(collision_type(-2.8), collision);
+  EXPECT_EQ(collision_type(-M_PI), collision);
+  // crossing objects can still be ignored
+  EXPECT_EQ(collision_type(M_PI_2), ignored_collision);
+  EXPECT_EQ(collision_type(-M_PI_2), ignored_collision);
+}
 }  // namespace autoware::motion_velocity_planner::run_out
