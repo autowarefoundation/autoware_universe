@@ -101,4 +101,22 @@ TEST(DrivingModeConfigTest, bind_name_for_unknown_mode_throws)
   EXPECT_THROW(config.bind_name(AutowareMode{404}, "unknown"), std::invalid_argument);
 }
 
+TEST(DrivingModeConfigTest, ignore_mrm_state_only_for_mrm_modes)
+{
+  // The MRM state can be ignored only for defined MRM modes.
+  DrivingModeConfig config;
+  const AutowareMode stop_mode{1001};
+  const AutowareMode mrm_mode{2001};
+  config.define_autoware_mode(stop_mode, OperationMode::kStop, 1);
+  config.define_autoware_mode(mrm_mode, MrmBehavior{2}, 1);
+
+  EXPECT_FALSE(config.is_mrm_state_ignored(mrm_mode));
+  config.ignore_mrm_state(mrm_mode);
+  EXPECT_TRUE(config.is_mrm_state_ignored(mrm_mode));
+  EXPECT_FALSE(config.is_mrm_state_ignored(stop_mode));
+
+  EXPECT_THROW(config.ignore_mrm_state(stop_mode), std::invalid_argument);
+  EXPECT_THROW(config.ignore_mrm_state(AutowareMode{404}), std::invalid_argument);
+}
+
 }  // namespace autoware::driving_mode_manager

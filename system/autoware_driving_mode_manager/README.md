@@ -34,14 +34,15 @@ For example, the correspondence would be as shown in the table below.
 The operation mode API and Fail-safe API define their own IDs for modes.
 Since driving mode integrates these modes, conversion from API IDs is required.
 
-| API            | ID  | Driving Mode ID | Description     |
-| -------------- | --- | --------------- | --------------- |
-| Operation Mode | 1   | 1001            | StopMode        |
-| Operation Mode | 2   | 1002            | AutonomousMode  |
-| Operation Mode | 3   | 1003            | LocalMode       |
-| Operation Mode | 4   | 1004            | RemoteMode      |
-| Fail-safe      | 2   | 2001            | EmergencyStop   |
-| Fail-safe      | 3   | 2002            | ComfortableStop |
+| API            | ID  | Driving Mode ID | Description      |
+| -------------- | --- | --------------- | ---------------- |
+| Operation Mode | 1   | 1001            | StopMode         |
+| Operation Mode | 2   | 1002            | AutonomousMode   |
+| Operation Mode | 3   | 1003            | LocalMode        |
+| Operation Mode | 4   | 1004            | RemoteMode       |
+| Fail-safe      | 2   | 2001            | EmergencyStop    |
+| Fail-safe      | 3   | 2002            | ComfortableStop  |
+| Fail-safe      | 9   | 9999            | NoModesAvailable |
 
 ## Related Nodes
 

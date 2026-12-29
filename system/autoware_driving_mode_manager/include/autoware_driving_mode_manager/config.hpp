@@ -49,6 +49,7 @@ struct DrivingModeConfigInterface
   virtual void define_trajectory_source(const TrajectorySource & source) = 0;
   virtual void define_command_source(const CommandSource & source) = 0;
   virtual void set_ignore_flags(const AutowareMode & autoware_mode, const Flags & flags) = 0;
+  virtual void ignore_mrm_state(const AutowareMode & autoware_mode) = 0;
   virtual void bind_name(const AutowareMode & autoware_mode, const std::string & name) = 0;
   virtual void bind_gates(const AutowareMode & autoware_mode, const Gates & gates) = 0;
 };

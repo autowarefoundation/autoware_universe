@@ -53,7 +53,7 @@ ManagerMain::ManagerMain(ManagerInit & init)
 
 void ManagerMain::update()
 {
-  // Set true for ignored flags;
+  // Set true for ignored flags and operating for ignored MRM states.
   const auto stamp = interface_->now();
   for (const auto & mode : config_->autoware_modes()) {
     const auto & ignore = config_->ignore_flags(mode);
@@ -62,6 +62,7 @@ void ManagerMain::update()
     if (ignore.active) data->active.update(stamp, true);
     if (ignore.stable) data->stable.update(stamp, true);
     if (ignore.continuable) data->continuable.update(stamp, true);
+    if (config_->is_mrm_state_ignored(mode)) mrm_states_[mode] = MrmState::State::kOperating;
   }
 
   // Detect status timeout.
@@ -367,7 +368,15 @@ void ManagerMain::update_autoware_mode()
     return available;
   };
 
-  const auto available = diff_sets(available_modes(), temporary_unavailable_modes_);
+  AutowareModeSet available = diff_sets(available_modes(), temporary_unavailable_modes_);
+  // Safety net for plugins that have no always-available fallback mode. If every mode has been
+  // marked as temporarily unavailable due to transition timeouts, clear the marks to retry them.
+  if (available.empty() && !temporary_unavailable_modes_.empty()) {
+    temporary_unavailable_modes_.clear();
+    available = available_modes();
+    interface_->log_warn("reset temporary unavailable modes because no modes are available");
+  }
+
   const auto mode = is_initial_request_ ? plugin_->decide() : plugin_->decide(request_, available);
   const auto prev = request_.autoware_mode;
   if (prev.id == mode.id) {

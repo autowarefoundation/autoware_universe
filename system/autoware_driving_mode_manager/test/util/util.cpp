@@ -21,7 +21,7 @@
 #include <memory>
 #include <utility>
 
-InitData create_init_logic()
+InitData create_init_logic(std::shared_ptr<Plugin> plugin)
 {
   PlatformModeTask::timeout = 1.0;
   TrajectorySourceTask::timeout = 1.0;
@@ -30,7 +30,9 @@ InitData create_init_logic()
   WaitModeActiveTask::timeout = 1.0;
   WaitModeStableTask::timeout = 5.0;
 
-  auto plugin = std::make_shared<DefaultPlugin>();
+  if (!plugin) {
+    plugin = std::make_shared<DefaultPlugin>();
+  }
   auto mock = std::make_unique<MockInterface>();
   InitData data;
   data.mock = mock.get();
@@ -38,9 +40,9 @@ InitData create_init_logic()
   return data;
 }
 
-MainData create_main_logic()
+MainData create_main_logic(std::shared_ptr<Plugin> plugin)
 {
-  InitData data = create_init_logic();
+  InitData data = create_init_logic(plugin);
   init_logic(*data.init);
   return {data.mock, std::make_unique<ManagerMain>(*data.init)};
 }

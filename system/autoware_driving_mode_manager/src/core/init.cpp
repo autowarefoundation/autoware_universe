@@ -56,7 +56,7 @@ GateStatusItem ManagerInit::gates() const
 
 void ManagerInit::update()
 {
-  // Set true for ignored flags;
+  // Set true for ignored flags and operating for ignored MRM states.
   const auto stamp = interface_->now();
   for (const auto & mode : config_->autoware_modes()) {
     const auto & ignore = config_->ignore_flags(mode);
@@ -65,6 +65,7 @@ void ManagerInit::update()
     if (ignore.active) data->active.update(stamp, true);
     if (ignore.stable) data->stable.update(stamp, true);
     if (ignore.continuable) data->continuable.update(stamp, true);
+    if (config_->is_mrm_state_ignored(mode)) mrm_states_[mode] = MrmState::State::kOperating;
   }
 
   // Detect status timeout.

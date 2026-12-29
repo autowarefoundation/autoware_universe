@@ -37,6 +37,7 @@ public:
   void define_trajectory_source(const TrajectorySource & source) override;
   void define_command_source(const CommandSource & source) override;
   void set_ignore_flags(const AutowareMode & autoware_mode, const Flags & flags) override;
+  void ignore_mrm_state(const AutowareMode & autoware_mode) override;
   void bind_name(const AutowareMode & autoware_mode, const std::string & name) override;
   void bind_gates(const AutowareMode & autoware_mode, const Gates & gates) override;
 
@@ -47,6 +48,7 @@ public:
   bool exists(const AutowareMode & autoware_mode) const;
   Gates gates(const AutowareMode & autoware_mode) const;
   Flags ignore_flags(const AutowareMode & autoware_mode) const;
+  bool is_mrm_state_ignored(const AutowareMode & autoware_mode) const;
   std::optional<AutowareMode> to_autoware_mode(const OperationMode & operation_mode) const;
   std::optional<AutowareMode> to_autoware_mode(const MrmBehavior & mrm_behavior) const;
   std::optional<OperationMode> to_operation_mode(const AutowareMode & autoware_mode) const;
@@ -62,6 +64,7 @@ private:
     std::optional<MrmBehavior> mrm_behavior;
     Gates gates;
     Flags ignore_flags = {false, false, false, false};
+    bool ignore_mrm_state = false;
   };
   std::unordered_map<AutowareMode, AutowareModeConfig> autoware_modes_;
   std::unordered_set<TrajectorySource> trajectory_sources_;

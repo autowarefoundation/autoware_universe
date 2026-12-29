@@ -33,3 +33,22 @@ TEST(TestSuite, ChangeAutonomousMode)
   EXPECT_EQ(mock->trajectory_source.id, 101);
   EXPECT_EQ(mock->command_source.id, 12);
 }
+
+TEST(TestSuite, NoModesAvailableReportsMrmOperating)
+{
+  auto [mock, main] = create_main_logic();
+  wait_transition(mock, main.get());
+  ASSERT_TRUE(mock->mrm_state);
+  EXPECT_EQ(mock->mrm_state->state, MrmState::State::kNormal);
+
+  // Make all modes unavailable except the fallback mode whose flags are ignored.
+  for (const auto id : {1001, 1002, 1003, 1004, 2001, 2002}) {
+    main->on_available_flag(AutowareMode{static_cast<uint32_t>(id)}, false);
+    main->on_continuable_flag(AutowareMode{static_cast<uint32_t>(id)}, false);
+  }
+  wait_transition(mock, main.get());
+  EXPECT_EQ(mock->command_source.id, 1);
+  ASSERT_TRUE(mock->mrm_state);
+  EXPECT_EQ(mock->mrm_state->state, MrmState::State::kOperating);
+  EXPECT_EQ(mock->mrm_state->behavior, MrmBehavior{9});
+}

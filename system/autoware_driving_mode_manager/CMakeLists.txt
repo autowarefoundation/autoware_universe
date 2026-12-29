@@ -51,6 +51,7 @@ if(BUILD_TESTING)
     "test/util/mock.cpp"
     "test/util/util.cpp"
     "test/test_transition.cpp"
+    "test/test_retry.cpp"
     "test/test_core_config.cpp"
     "test/test_core_status.cpp"
     "test/test_core_task.cpp"

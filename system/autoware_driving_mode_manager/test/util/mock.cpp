@@ -29,7 +29,7 @@ bool MockInterface::get_enable_debug_topics() const
 
 rclcpp::Time MockInterface::now() const
 {
-  return rclcpp::Time{};
+  return stamp;
 }
 
 void MockInterface::change_trajectory_source(const TrajectorySource & source)
@@ -63,12 +63,12 @@ void MockInterface::publish_operation_mode(const OperationModeState & state)
 
 void MockInterface::publish_mrm_state(const MrmState & state)
 {
-  (void)state;
+  mrm_state = state;
 }
 
 void MockInterface::publish_driving_mode_request(const ModeRequest & request)
 {
-  (void)request;
+  mode_request = request;
 }
 
 void MockInterface::publish_driving_mode_info(const ModeInfo & info)
@@ -99,7 +99,7 @@ void MockInterface::log_info(const std::string & message)
 
 void MockInterface::log_warn(const std::string & message)
 {
-  (void)message;
+  warn_messages.push_back(message);
 }
 
 void MockInterface::log_error(const std::string & message)

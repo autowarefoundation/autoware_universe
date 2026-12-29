@@ -47,3 +47,6 @@
       comfortable_stop:
         behavior: 3
         description: "Comfortable stop"
+      builtin_stop:
+        behavior: 9
+        description: "Stop without feedback because no MRM is available"
