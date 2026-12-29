@@ -15,9 +15,7 @@
 #ifndef STATE_HPP_
 #define STATE_HPP_
 
-#include "autoware_operation_mode_transition_manager/msg/operation_mode_transition_manager_debug.hpp"
-#include "data.hpp"
-
+#include <autoware_operation_mode_transition_manager/msg/operation_mode_transition_manager_debug.hpp>
 #include <autoware_vehicle_info_utils/vehicle_info_utils.hpp>
 #include <rclcpp/rclcpp.hpp>
 
@@ -41,7 +39,27 @@ struct InputData
   std::optional<Trajectory> trajectory;
   std::optional<Control> trajectory_follower_control_cmd;
   std::optional<Control> control_cmd;
-  OperationModeState gate_operation_mode;
+};
+
+struct EngageAcceptableParam
+{
+  bool allow_autonomous_in_stopped = true;
+  double dist_threshold = 2.0;
+  double speed_upper_threshold = 10.0;
+  double speed_lower_threshold = -10.0;
+  double yaw_threshold = 0.785;
+  double acc_threshold = 2.0;
+  double lateral_acc_threshold = 2.0;
+  double lateral_acc_diff_threshold = 1.0;
+};
+
+struct StableCheckParam
+{
+  double duration = 3.0;
+  double dist_threshold = 0.5;
+  double speed_upper_threshold = 3.0;
+  double speed_lower_threshold = -3.0;
+  double yaw_threshold = M_PI / 10.0;
 };
 
 class ModeChangeBase
@@ -55,13 +73,6 @@ public:
   using DebugInfo =
     autoware_operation_mode_transition_manager::msg::OperationModeTransitionManagerDebug;
   virtual DebugInfo getDebugInfo() { return DebugInfo{}; }
-};
-
-class StopMode : public ModeChangeBase
-{
-public:
-  bool isModeChangeCompleted(const InputData &) override { return true; }
-  bool isModeChangeAvailable(const InputData &) override { return true; }
 };
 
 class AutonomousMode : public ModeChangeBase
@@ -92,22 +103,6 @@ private:
 
   DebugInfo debug_info_;
   std::shared_ptr<rclcpp::Time> stable_start_time_;  // Reset every transition start.
-};
-
-// TODO(Takagi, Isamu): Connect with status from local operation node
-class LocalMode : public ModeChangeBase
-{
-public:
-  bool isModeChangeCompleted(const InputData &) override { return true; }
-  bool isModeChangeAvailable(const InputData &) override { return true; }
-};
-
-// TODO(Takagi, Isamu): Connect with status from remote operation node
-class RemoteMode : public ModeChangeBase
-{
-public:
-  bool isModeChangeCompleted(const InputData &) override { return true; }
-  bool isModeChangeAvailable(const InputData &) override { return true; }
 };
 
 }  // namespace autoware::operation_mode_transition_manager

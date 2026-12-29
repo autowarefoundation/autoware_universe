@@ -14,8 +14,6 @@
 
 #include "state.hpp"
 
-#include "util.hpp"
-
 #include <autoware/motion_utils/trajectory/trajectory.hpp>
 #include <autoware_utils/geometry/geometry.hpp>
 #include <autoware_utils/geometry/pose_deviation.hpp>
@@ -31,6 +29,24 @@ namespace autoware::operation_mode_transition_manager
 using autoware::motion_utils::findNearestIndex;
 using autoware_utils::calc_distance2d;
 using autoware_utils::calc_yaw_deviation;
+
+using DebugInfo =
+  autoware_operation_mode_transition_manager::msg::OperationModeTransitionManagerDebug;
+
+void setAllOk(DebugInfo & debug_info)
+{
+  debug_info.is_all_ok = true;
+  debug_info.engage_allowed_for_stopped_vehicle = true;
+  debug_info.large_acceleration_ok = true;
+  debug_info.large_lateral_acceleration_diff_ok = true;
+  debug_info.large_lateral_acceleration_ok = true;
+  debug_info.lateral_deviation_ok = true;
+  debug_info.speed_lower_deviation_ok = true;
+  debug_info.speed_upper_deviation_ok = true;
+  debug_info.stop_ok = true;
+  debug_info.trajectory_available_ok = true;
+  debug_info.yaw_deviation_ok = true;
+}
 
 AutonomousMode::AutonomousMode(rclcpp::Node * node)
 : logger_(node->get_logger()), clock_(node->get_clock())

@@ -27,11 +27,6 @@ AutonomousModeTransitionFlagNode::AutonomousModeTransitionFlagNode(
   declare_parameter<double>("stable_check.duration");
   autonomous_mode_ = std::make_unique<AutonomousMode>(this);
 
-  pub_transition_available_ =
-    create_publisher<ModeChangeAvailable>("/system/command_mode/transition/available", 1);
-  pub_transition_completed_ =
-    create_publisher<ModeChangeAvailable>("/system/command_mode/transition/completed", 1);
-
   pub_driving_mode_available_ = create_publisher<DiagnosticArray>("/diagnostics", 1);
   pub_driving_mode_stable_ = create_publisher<DrivingModeFlag>("/system/driving_mode/stable", 1);
   sub_driving_mode_info_ = create_subscription<DrivingModeInfo>(
@@ -46,25 +41,15 @@ AutonomousModeTransitionFlagNode::AutonomousModeTransitionFlagNode(
 
 void AutonomousModeTransitionFlagNode::on_timer()
 {
-  const auto publish = [](auto pub, rclcpp::Time stamp, bool value) {
-    ModeChangeAvailable msg;
-    msg.stamp = stamp;
-    msg.available = value;
-    pub->publish(msg);
-  };
-
   const auto input = take_data();
   const bool is_available = autonomous_mode_->isModeChangeAvailable(input);
   const bool is_completed = autonomous_mode_->isModeChangeCompleted(input);
 
-  const auto stamp = get_clock()->now();
-  publish(pub_transition_available_, stamp, is_available);
-  publish(pub_transition_completed_, stamp, is_completed);
   publish_driving_mode_available(is_available);
   publish_driving_mode_stable(is_completed);
 
   ModeChangeBase::DebugInfo debug = autonomous_mode_->getDebugInfo();
-  debug.stamp = stamp;
+  debug.stamp = now();
   pub_debug_->publish(debug);
 }
 

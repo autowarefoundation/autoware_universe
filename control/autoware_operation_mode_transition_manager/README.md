@@ -1,99 +1,54 @@
 # autoware_operation_mode_transition_manager
 
-## Note
-
-The state management functionality of this package is currently being moved to the command_mode_decider package.
-When used with the command_mode_decider package, this package is only responsible for determining transition conditions.
-Also, the data `status`, `in_autoware_control`, and `in_transition` contained in the debug topic is not available, so use the `/system/command_mode_decider/debug` topic instead.
-
-- in_autoware_control: True when the current command mode is manual mode (default value 1000).
-- in_transition: See the is_in_transition function in the command_mode_decider package.
-- status:
-  - If in_autoware_control, `DISENGAGE (autoware mode = curr_mode)`
-  - Else if in_transition, `curr_mode (in transition from prev_mode)`
-  - Else `curr_mode`
-  - Note: `curr_mode = current operation mode` and `prev_mode = last operation mode`
-
 ## Purpose / Use cases
 
-This module is responsible for managing the different modes of operation for the Autoware system. The possible modes are:
+This package provides the `autonomous_mode_transition_flag_node`, which decides whether the transition to the autonomous mode is available and whether it is completed.
 
-- `Autonomous`: the vehicle is fully controlled by the autonomous driving system
-- `Local`: the vehicle is controlled by a physically connected control system such as a joy stick
-- `Remote`: the vehicle is controlled by a remote controller
-- `Stop`: the vehicle is stopped and there is no active control system.
+Note that the package name is a remnant of the former functionality. This package used to provide a node that managed the operation mode transitions, but that functionality has been moved to the `autoware_driving_mode_manager` package, and only the transition condition check remains here. The `autoware_driving_mode_manager` uses the flags published by this node as the driving mode flags of the `autonomous` driving mode.
 
-There is also an `In Transition` state that occurs during each mode transitions. During this state, the transition to the new operator is not yet complete, and the previous operator is still responsible for controlling the system until the transition is complete. Some actions may be restricted during the `In Transition` state, such as sudden braking or steering. (This is restricted by the `vehicle_cmd_gate`).
+These flags are additional flags intended for switching to the autonomous mode while the vehicle is being driven manually.
+They check that the vehicle state is consistent with the trajectory and the control command so that the switch does not cause sudden motion.
+The basic availability of the autonomous mode (e.g. whether the planning and control components are working) is expected to be determined by diagnostics.
 
 ### Features
 
-- Transit mode between `Autonomous`, `Local`, `Remote` and `Stop` based on the indication command.
-- Check whether the each transition is available (safe or not).
-- Limit some sudden motion control in `In Transition` mode (this is done with `vehicle_cmd_gate` feature).
-- Check whether the transition is completed.
-
-- Transition between the `Autonomous`, `Local`, `Remote`, and `Stop` modes based on the indicated command.
-- Determine whether each transition is safe to execute.
-- Restrict certain sudden motion controls during the `In Transition` mode (using the `vehicle_cmd_gate` feature).
-- Verify that the transition is complete.
+- Check whether the transition to the autonomous mode is available (safe or not).
+- Check whether the transition to the autonomous mode is completed (the vehicle follows the trajectory stably).
 
 ## Design
 
-A rough design of the relationship between `autoware_operation_mode_transition_manager`` and the other nodes is shown below.
+The node periodically (`frequency_hz`) takes the latest inputs and evaluates the following two conditions.
 
-![transition_rough_structure](image/transition_rough_structure.drawio.svg)
+- **Transition available**: the vehicle state and the control command are within `engage_acceptable_limits`, so it is safe to start the autonomous mode.
+- **Transition completed**: the deviation between the vehicle and the trajectory has been within `stable_check` limits for `stable_check.duration`.
 
-A more detailed structure is below.
+The results are sent to the `autoware_driving_mode_manager` as follows.
 
-![transition_detailed_structure](image/transition_detailed_structure.drawio.svg)
+- The available flag is published as a diagnostic status. It is expected to be aggregated by the diagnostic graph and reported as the available flag of the driving mode.
+- The completed flag is published directly as the stable flag of the driving mode. The driving mode ID is obtained from the driving mode info by the name `autonomous`.
 
-Here we see that `autoware_operation_mode_transition_manager` has multiple state transitions as follows
+The node also publishes a debug topic that shows the details of each check.
+Note that the `status`, `in_autoware_control`, and `in_transition` fields of the debug topic are no longer set by this node. Use the `/system/operation_mode/state` topic or the `~/debug/request` topic of the `autoware_driving_mode_manager` instead.
 
-- **AUTOWARE ENABLED <---> DISABLED**
-  - **ENABLED**: the vehicle is controlled by Autoware.
-  - **DISABLED**: the vehicle is out of Autoware control, expecting the e.g. manual driving.
-- **AUTOWARE ENABLED <---> AUTO/LOCAL/REMOTE/NONE**
-  - **AUTO**: the vehicle is controlled by Autoware, with the autonomous control command calculated by the planning/control component.
-  - **LOCAL**: the vehicle is controlled by Autoware, with the locally connected operator, e.g. joystick controller.
-  - **REMOTE**: the vehicle is controlled by Autoware, with the remotely connected operator.
-  - **NONE**: the vehicle is not controlled by any operator.
-- **IN TRANSITION <---> COMPLETED**
-  - **IN TRANSITION**: the mode listed above is in the transition process, expecting the former operator to have a responsibility to confirm the transition is completed.
-  - **COMPLETED**: the mode transition is completed.
-
-## Inputs / Outputs / API
+## Inputs / Outputs
 
 ### Inputs
 
-For the mode transition:
-
-- /system/operation_mode/change_autoware_control [`autoware_system_msgs/srv/ChangeAutowareControl`]: change operation mode to Autonomous
-- /system/operation_mode/change_operation_mode [`autoware_system_msgs/srv/ChangeOperationMode`]: change operation mode
-
-For the transition availability/completion check:
-
-- /control/command/control_cmd [`autoware_control_msgs/msg/Control`]: vehicle control signal
-- /localization/kinematic_state [`nav_msgs/msg/Odometry`]: ego vehicle state
-- /planning/trajectory [`autoware_planning_msgs/msg/Trajectory`]: planning trajectory
-- /vehicle/status/control_mode [`autoware_vehicle_msgs/msg/ControlModeReport`]: vehicle control mode (autonomous/manual)
-- /control/vehicle_cmd_gate/operation_mode [`autoware_adapi_v1_msgs/msg/OperationModeState`]: the operation mode in the `vehicle_cmd_gate`. (To be removed)
-
-For the backward compatibility (to be removed):
-
-- /api/autoware/get/engage [`autoware_vehicle_msgs/msg/Engage`]
-- /control/current_gate_mode [`tier4_control_msgs/msg/GateMode`]
-- /control/external_cmd_selector/current_selector_mode [`tier4_control_msgs/msg/ExternalCommandSelectorMode`]
+| Name                              | Type                                    | Description                                                                           |
+| :-------------------------------- | :-------------------------------------- | :------------------------------------------------------------------------------------ |
+| `kinematics`                      | `nav_msgs/msg/Odometry`                 | Ego vehicle state.                                                                    |
+| `trajectory`                      | `autoware_planning_msgs/msg/Trajectory` | Planning trajectory.                                                                  |
+| `control_cmd`                     | `autoware_control_msgs/msg/Control`     | Control command to the vehicle.                                                       |
+| `trajectory_follower_control_cmd` | `autoware_control_msgs/msg/Control`     | Control command from the trajectory follower. Used to check the vehicle stop command. |
+| `/system/driving_mode/info`       | `tier4_system_msgs/msg/DrivingModeInfo` | Driving mode list. Used to find the ID of the `autonomous` driving mode.              |
 
 ### Outputs
 
-- /system/operation_mode/state [`autoware_adapi_v1_msgs/msg/OperationModeState`]: to inform the current operation mode
-- /control/autoware_operation_mode_transition_manager/debug_info [`autoware_operation_mode_transition_manager/msg/OperationModeTransitionManagerDebug`]: detailed information about the operation mode transition
-
-- /control/gate_mode_cmd [`tier4_control_msgs/msg/GateMode`]: to change the `vehicle_cmd_gate` state to use its features (to be removed)
-- /autoware/engage [`autoware_vehicle_msgs/msg/Engage`]:
-
-- /control/control_mode_request [`autoware_vehicle_msgs/srv/ControlModeCommand`]: to change the vehicle control mode (autonomous/manual)
-- /control/external_cmd_selector/select_external_command [`tier4_control_msgs/srv/ExternalCommandSelect`]:
+| Name                          | Type                                                                                 | Description                                                                   |
+| :---------------------------- | :----------------------------------------------------------------------------------- | :---------------------------------------------------------------------------- |
+| `/system/driving_mode/stable` | `tier4_system_msgs/msg/DrivingModeFlag`                                              | Stable flag of the `autonomous` driving mode (same as the completed flag).    |
+| `/diagnostics`                | `diagnostic_msgs/msg/DiagnosticArray`                                                | Available flag as a diagnostic status (`<node name>: mode_change_available`). |
+| `~/debug_info`                | `autoware_operation_mode_transition_manager/msg/OperationModeTransitionManagerDebug` | Detailed information about the transition checks.                             |
 
 ## Parameters
 
@@ -101,10 +56,9 @@ For the backward compatibility (to be removed):
 
 | Name                               | Type     | Description                                                                                                                                                                                                                                                                                                                                                                                                                   | Default value |
 | :--------------------------------- | :------- | :---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :------------ |
-| `transition_timeout`               | `double` | If the state transition is not completed within this time, it is considered a transition failure.                                                                                                                                                                                                                                                                                                                             | 10.0          |
 | `frequency_hz`                     | `double` | running hz                                                                                                                                                                                                                                                                                                                                                                                                                    | 10.0          |
-| `enable_engage_on_driving`         | `bool`   | Set true if you want to engage the autonomous driving mode while the vehicle is driving. If set to false, it will deny Engage in any situation where the vehicle speed is not zero. Note that if you use this feature without adjusting the parameters, it may cause issues like sudden deceleration. Before using, please ensure the engage condition and the vehicle_cmd_gate transition filter are appropriately adjusted. | 0.1           |
-| `check_engage_condition`           | `bool`   | If false, autonomous transition is always available                                                                                                                                                                                                                                                                                                                                                                           | 0.1           |
+| `enable_engage_on_driving`         | `bool`   | Set true if you want to engage the autonomous driving mode while the vehicle is driving. If set to false, it will deny Engage in any situation where the vehicle speed is not zero. Note that if you use this feature without adjusting the parameters, it may cause issues like sudden deceleration. Before using, please ensure the engage condition and the vehicle_cmd_gate transition filter are appropriately adjusted. | false         |
+| `check_engage_condition`           | `bool`   | If false, autonomous transition is always available                                                                                                                                                                                                                                                                                                                                                                           | false         |
 | `nearest_dist_deviation_threshold` | `double` | distance threshold used to find nearest trajectory point                                                                                                                                                                                                                                                                                                                                                                      | 3.0           |
 | `nearest_yaw_deviation_threshold`  | `double` | angle threshold used to find nearest trajectory point                                                                                                                                                                                                                                                                                                                                                                         | 1.57          |
 
@@ -129,7 +83,7 @@ For `stable_check` related parameters:
 | `dist_threshold`        | `double` | the distance between the trajectory and ego vehicle must be within this distance to complete `Autonomous` transition.             | 1.5           |
 | `yaw_threshold`         | `double` | the yaw angle between trajectory and ego vehicle must be within this threshold to complete `Autonomous` transition.               | 0.262         |
 | `speed_upper_threshold` | `double` | the velocity deviation between control command and ego vehicle must be within this threshold to complete `Autonomous` transition. | 2.0           |
-| `speed_lower_threshold` | `double` | the velocity deviation between control command and ego vehicle must be within this threshold to complete `Autonomous` transition. | 2.0           |
+| `speed_lower_threshold` | `double` | the velocity deviation between control command and ego vehicle must be within this threshold to complete `Autonomous` transition. | -2.0          |
 
 ## Engage check behavior on each parameter setting
 
@@ -145,8 +99,3 @@ This matrix describes the scenarios in which the vehicle can be engaged based on
 |             o              |            x             |               o               | At any time (Caution: Not recommended).                           |
 |             o              |            o             |               x               | When all engage conditions are met, regardless of vehicle status. |
 |             o              |            o             |               o               | When all engage conditions are met or the vehicle is stationary.  |
-
-## Future extensions / Unimplemented parts
-
-- Need to remove backward compatibility interfaces.
-- This node should be merged to the `vehicle_cmd_gate` due to its strong connection.

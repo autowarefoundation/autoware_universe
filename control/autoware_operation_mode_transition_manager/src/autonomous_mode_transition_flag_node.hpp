@@ -23,7 +23,6 @@
 #include <diagnostic_msgs/msg/diagnostic_array.hpp>
 #include <tier4_system_msgs/msg/driving_mode_flag.hpp>
 #include <tier4_system_msgs/msg/driving_mode_info.hpp>
-#include <tier4_system_msgs/msg/mode_change_available.hpp>
 
 #include <memory>
 
@@ -36,7 +35,6 @@ public:
   explicit AutonomousModeTransitionFlagNode(const rclcpp::NodeOptions & options);
 
 private:
-  using ModeChangeAvailable = tier4_system_msgs::msg::ModeChangeAvailable;
   using DrivingModeFlag = tier4_system_msgs::msg::DrivingModeFlag;
   using DrivingModeInfo = tier4_system_msgs::msg::DrivingModeInfo;
   using DiagnosticArray = diagnostic_msgs::msg::DiagnosticArray;
@@ -44,8 +42,6 @@ private:
   InputData take_data();
 
   rclcpp::TimerBase::SharedPtr timer_;
-  rclcpp::Publisher<ModeChangeAvailable>::SharedPtr pub_transition_available_;
-  rclcpp::Publisher<ModeChangeAvailable>::SharedPtr pub_transition_completed_;
   rclcpp::Publisher<ModeChangeBase::DebugInfo>::SharedPtr pub_debug_;
 
   template <class T>
