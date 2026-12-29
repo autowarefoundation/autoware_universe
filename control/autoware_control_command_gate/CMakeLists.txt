@@ -51,7 +51,7 @@ if(BUILD_TESTING)
   target_include_directories(${PROJECT_NAME}_test PRIVATE src)
   target_link_libraries(${PROJECT_NAME}_test
     ${rclcpp_TARGETS}
-    ament_index_cpp::ament_index_cpp
+    ${autoware_utils_system_TARGETS}
     ${PROJECT_NAME}
   )
 endif()
