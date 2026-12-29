@@ -21,6 +21,10 @@ ament_auto_add_library(${PROJECT_NAME} SHARED
   src/experimental/time_to_collision.cpp
   src/experimental/util.cpp
 )
+# GCC 15 reports a false -Wmaybe-uninitialized inside Boost.Geometry disjoint (linear_areal.hpp).
+if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 15)
+  target_compile_options(${PROJECT_NAME} PRIVATE -Wno-error=maybe-uninitialized)
+endif()
 
 if(BUILD_TESTING)
   if(EXPORT_TEST_PLOT_FIGURE)
