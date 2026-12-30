@@ -272,7 +272,12 @@ cv::Mat TRTBEVDetNode::cloneAndResize(const sensor_msgs::msg::Image::ConstShared
 
 TRTBEVDetNode::~TRTBEVDetNode()
 {
-  delete imgs_dev_;
+  if (imgs_dev_ != nullptr) {
+    const auto status = cudaFree(imgs_dev_);
+    if (status != cudaSuccess) {
+      RCLCPP_ERROR(get_logger(), "Failed to free the image buffer: %s", cudaGetErrorString(status));
+    }
+  }
 }
 }  // namespace tensorrt_bevdet
 }  // namespace autoware
