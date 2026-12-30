@@ -12,8 +12,10 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include "ament_index_cpp/get_package_share_directory.hpp"
 #include "control_command_gate.hpp"
+
+#include <autoware_utils_system/get_package_share_path.hpp>
+#include <rclcpp/executors/single_threaded_executor.hpp>
 
 #include <gtest/gtest.h>
 
@@ -353,9 +355,9 @@ std::shared_ptr<ControlCmdGate> generateNode()
   auto node_options = rclcpp::NodeOptions{};
 
   const auto control_command_gate_dir =
-    ament_index_cpp::get_package_share_directory("autoware_control_command_gate");
+    autoware_utils_system::get_package_share_path("autoware_control_command_gate").string();
   const auto vehicle_info_util_dir =
-    ament_index_cpp::get_package_share_directory("autoware_vehicle_info_utils");
+    autoware_utils_system::get_package_share_path("autoware_vehicle_info_utils").string();
 
   node_options.arguments(
     {"--ros-args", "--params-file", control_command_gate_dir + "/config/default.param.yaml",
@@ -395,9 +397,10 @@ protected:
 
   void spinNodes()
   {
+    rclcpp::executors::SingleThreadedExecutor executor;
     for (int j = 0; j < 20; ++j) {
-      rclcpp::spin_some(pub_sub_node_.get_node_base_interface());
-      rclcpp::spin_some(control_cmd_gate_node_->get_node_base_interface());
+      executor.spin_node_some(pub_sub_node_.get_node_base_interface());
+      executor.spin_node_some(control_cmd_gate_node_->get_node_base_interface());
     }
   }
 
