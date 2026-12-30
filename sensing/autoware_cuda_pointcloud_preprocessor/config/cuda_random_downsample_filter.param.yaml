@@ -1,0 +1,5 @@
+/**:
+  ros__parameters:
+    sample_num: 1500
+    processing_time_threshold_sec: 0.01
+    max_mem_pool_size_in_byte: 1000000000

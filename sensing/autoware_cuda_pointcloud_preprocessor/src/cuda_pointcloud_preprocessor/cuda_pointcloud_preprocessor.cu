@@ -16,6 +16,7 @@
 #include "autoware/cuda_pointcloud_preprocessor/cuda_pointcloud_preprocessor.hpp"
 #include "autoware/cuda_pointcloud_preprocessor/outlier_kernels.hpp"
 #include "autoware/cuda_pointcloud_preprocessor/point_types.hpp"
+#include "autoware/cuda_pointcloud_preprocessor/transform_utils.hpp"
 #include "autoware/cuda_pointcloud_preprocessor/types.hpp"
 #include "autoware/cuda_pointcloud_preprocessor/undistort_kernels.hpp"
 
@@ -307,25 +308,7 @@ std::unique_ptr<cuda_blackboard::CudaPointCloud2> CudaPointcloudPreprocessor::pr
     thrust::raw_pointer_cast(device_processing_stats_.data()), 0,
     processing_stat_count * sizeof(std::uint32_t), stream_));
 
-  tf2::Quaternion rotation_quaternion(
-    transform_msg.transform.rotation.x, transform_msg.transform.rotation.y,
-    transform_msg.transform.rotation.z, transform_msg.transform.rotation.w);
-  tf2::Matrix3x3 rotation_matrix;
-  rotation_matrix.setRotation(rotation_quaternion);
-
-  TransformStruct transform_struct{};
-  transform_struct.x = static_cast<float>(transform_msg.transform.translation.x);
-  transform_struct.y = static_cast<float>(transform_msg.transform.translation.y);
-  transform_struct.z = static_cast<float>(transform_msg.transform.translation.z);
-  transform_struct.m11 = static_cast<float>(rotation_matrix.getRow(0).getX());
-  transform_struct.m12 = static_cast<float>(rotation_matrix.getRow(0).getY());
-  transform_struct.m13 = static_cast<float>(rotation_matrix.getRow(0).getZ());
-  transform_struct.m21 = static_cast<float>(rotation_matrix.getRow(1).getX());
-  transform_struct.m22 = static_cast<float>(rotation_matrix.getRow(1).getY());
-  transform_struct.m23 = static_cast<float>(rotation_matrix.getRow(1).getZ());
-  transform_struct.m31 = static_cast<float>(rotation_matrix.getRow(2).getX());
-  transform_struct.m32 = static_cast<float>(rotation_matrix.getRow(2).getY());
-  transform_struct.m33 = static_cast<float>(rotation_matrix.getRow(2).getZ());
+  const TransformStruct transform_struct = to_transform_struct(transform_msg.transform);
 
   // Twist preprocessing
   std::uint64_t pointcloud_stamp_nsec =
