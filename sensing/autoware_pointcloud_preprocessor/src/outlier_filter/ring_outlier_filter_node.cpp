@@ -51,11 +51,13 @@ size_t group_points_by_ring(
     indices.reserve(max_points_num_per_ring);
   }
 
+  const uint8_t * const input_data = input.data.data();
+  const size_t input_size = input.data.size();
   size_t num_points_with_invalid_ring = 0;
-  for (size_t data_idx = 0; data_idx + channel_offset + sizeof(uint16_t) <= input.data.size();
+  for (size_t data_idx = 0; data_idx + channel_offset + sizeof(uint16_t) <= input_size;
        data_idx += input.point_step) {
     const uint16_t ring =
-      *reinterpret_cast<const uint16_t *>(&input.data[data_idx + channel_offset]);
+      *reinterpret_cast<const uint16_t *>(input_data + data_idx + channel_offset);
     if (ring >= ring2indices.size()) {
       ++num_points_with_invalid_ring;
       continue;
@@ -155,6 +157,8 @@ void RingOutlierFilterComponent::faster_filter(
   output.point_step = sizeof(OutputPointType);
   output.data.resize(output.point_step * input->width);
   size_t output_size = 0;
+  const uint8_t * const input_data = input->data.data();
+  uint8_t * const output_data = output.data.data();
 
   pcl::PointCloud<InputPointType>::Ptr outlier_pcl(new pcl::PointCloud<InputPointType>);
 
@@ -204,17 +208,17 @@ void RingOutlierFilterComponent::faster_filter(
       // if(std::abs(iter->distance - (iter+1)->distance) <= std::sqrt(iter->distance) * 0.08)
 
       const float & current_azimuth =
-        *reinterpret_cast<const float *>(&input->data[current_data_idx + input_azimuth_offset]);
+        *reinterpret_cast<const float *>(input_data + current_data_idx + input_azimuth_offset);
       const float & next_azimuth =
-        *reinterpret_cast<const float *>(&input->data[next_data_idx + input_azimuth_offset]);
+        *reinterpret_cast<const float *>(input_data + next_data_idx + input_azimuth_offset);
       // Unsigned, so that azimuths decreasing along the ring are handled like increasing ones
       const float azimuth_diff = utils::azimuth_distance(current_azimuth, next_azimuth);
       azimuth_order.add_sampled(idx, current_azimuth, next_azimuth);
 
       const float & current_distance =
-        *reinterpret_cast<const float *>(&input->data[current_data_idx + input_distance_offset]);
+        *reinterpret_cast<const float *>(input_data + current_data_idx + input_distance_offset);
       const float & next_distance =
-        *reinterpret_cast<const float *>(&input->data[next_data_idx + input_distance_offset]);
+        *reinterpret_cast<const float *>(input_data + next_data_idx + input_distance_offset);
 
       if (
         std::max(current_distance, next_distance) <
@@ -225,8 +229,8 @@ void RingOutlierFilterComponent::faster_filter(
 
       if (is_cluster(input, std::make_pair(indices[walk_first_idx], indices[walk_last_idx]))) {
         for (int i = walk_first_idx; i <= walk_last_idx; i++) {
-          auto output_ptr = reinterpret_cast<OutputPointType *>(&output.data[output_size]);
-          auto input_ptr = reinterpret_cast<const InputPointType *>(&input->data[indices[i]]);
+          auto output_ptr = reinterpret_cast<OutputPointType *>(output_data + output_size);
+          auto input_ptr = reinterpret_cast<const InputPointType *>(input_data + indices[i]);
 
           if (transform_info.need_transform) {
             Eigen::Vector4f p(input_ptr->x, input_ptr->y, input_ptr->z, 1);
@@ -240,22 +244,22 @@ void RingOutlierFilterComponent::faster_filter(
             output_ptr->z = input_ptr->z;
           }
           const std::uint8_t & intensity = *reinterpret_cast<const std::uint8_t *>(
-            &input->data[indices[i] + input_intensity_offset]);
+            input_data + indices[i] + input_intensity_offset);
           output_ptr->intensity = intensity;
 
           const std::uint8_t & return_type = *reinterpret_cast<const std::uint8_t *>(
-            &input->data[indices[i] + input_return_type_offset]);
+            input_data + indices[i] + input_return_type_offset);
           output_ptr->return_type = return_type;
 
           const std::uint16_t & channel = *reinterpret_cast<const std::uint16_t *>(
-            &input->data[indices[i] + input_channel_offset]);
+            input_data + indices[i] + input_channel_offset);
           output_ptr->channel = channel;
 
           output_size += output.point_step;
         }
       } else if (publish_outlier_pointcloud_) {
         for (int i = walk_first_idx; i <= walk_last_idx; i++) {
-          auto input_ptr = reinterpret_cast<const InputPointType *>(&input->data[indices[i]]);
+          auto input_ptr = reinterpret_cast<const InputPointType *>(input_data + indices[i]);
           InputPointType outlier_point = *input_ptr;
 
           if (transform_info.need_transform) {
@@ -282,8 +286,8 @@ void RingOutlierFilterComponent::faster_filter(
 
     if (is_cluster(input, std::make_pair(indices[walk_first_idx], indices[walk_last_idx]))) {
       for (int i = walk_first_idx; i <= walk_last_idx; i++) {
-        auto output_ptr = reinterpret_cast<OutputPointType *>(&output.data[output_size]);
-        auto input_ptr = reinterpret_cast<const InputPointType *>(&input->data[indices[i]]);
+        auto output_ptr = reinterpret_cast<OutputPointType *>(output_data + output_size);
+        auto input_ptr = reinterpret_cast<const InputPointType *>(input_data + indices[i]);
 
         if (transform_info.need_transform) {
           Eigen::Vector4f p(input_ptr->x, input_ptr->y, input_ptr->z, 1);
@@ -296,23 +300,23 @@ void RingOutlierFilterComponent::faster_filter(
           output_ptr->y = input_ptr->y;
           output_ptr->z = input_ptr->z;
         }
-        const std::uint8_t & intensity = *reinterpret_cast<const std::uint8_t *>(
-          &input->data[indices[i] + input_intensity_offset]);
+        const std::uint8_t & intensity =
+          *reinterpret_cast<const std::uint8_t *>(input_data + indices[i] + input_intensity_offset);
         output_ptr->intensity = intensity;
 
         const std::uint8_t & return_type = *reinterpret_cast<const std::uint8_t *>(
-          &input->data[indices[i] + input_return_type_offset]);
+          input_data + indices[i] + input_return_type_offset);
         output_ptr->return_type = return_type;
 
         const std::uint16_t & channel =
-          *reinterpret_cast<const std::uint16_t *>(&input->data[indices[i] + input_channel_offset]);
+          *reinterpret_cast<const std::uint16_t *>(input_data + indices[i] + input_channel_offset);
         output_ptr->channel = channel;
 
         output_size += output.point_step;
       }
     } else if (publish_outlier_pointcloud_) {
       for (int i = walk_first_idx; i <= walk_last_idx; i++) {
-        auto input_ptr = reinterpret_cast<const InputPointType *>(&input->data[indices[i]]);
+        auto input_ptr = reinterpret_cast<const InputPointType *>(input_data + indices[i]);
         InputPointType outlier_point = *input_ptr;
         if (transform_info.need_transform) {
           Eigen::Vector4f p(input_ptr->x, input_ptr->y, input_ptr->z, 1);

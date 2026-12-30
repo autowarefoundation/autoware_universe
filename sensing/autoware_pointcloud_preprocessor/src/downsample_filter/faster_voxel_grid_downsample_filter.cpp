@@ -96,17 +96,17 @@ void FasterVoxelGridDownsampleFilter::filter(
 }
 
 Eigen::Vector4f FasterVoxelGridDownsampleFilter::get_point_from_global_offset(
-  const PointCloud2ConstPtr & input, size_t global_offset)
+  const uint8_t * input_data, size_t global_offset)
 {
   float intensity = 0.0;
   if (intensity_index_ >= 0) {
     intensity = static_cast<float>(
-      *reinterpret_cast<const uint8_t *>(&input->data[global_offset + intensity_offset_]));
+      *reinterpret_cast<const uint8_t *>(input_data + global_offset + intensity_offset_));
   }
   Eigen::Vector4f point(
-    *reinterpret_cast<const float *>(&input->data[global_offset + x_offset_]),
-    *reinterpret_cast<const float *>(&input->data[global_offset + y_offset_]),
-    *reinterpret_cast<const float *>(&input->data[global_offset + z_offset_]), intensity);
+    *reinterpret_cast<const float *>(input_data + global_offset + x_offset_),
+    *reinterpret_cast<const float *>(input_data + global_offset + y_offset_),
+    *reinterpret_cast<const float *>(input_data + global_offset + z_offset_), intensity);
   return point;
 }
 
@@ -117,9 +117,11 @@ bool FasterVoxelGridDownsampleFilter::get_min_max_voxel(
   Eigen::Vector3f min_point, max_point;
   min_point.setConstant(FLT_MAX);
   max_point.setConstant(-FLT_MAX);
-  for (size_t global_offset = 0; global_offset + input->point_step <= input->data.size();
+  const auto * input_data = input->data.data();
+  const size_t input_size = input->data.size();
+  for (size_t global_offset = 0; global_offset + input->point_step <= input_size;
        global_offset += input->point_step) {
-    Eigen::Vector4f point = get_point_from_global_offset(input, global_offset);
+    Eigen::Vector4f point = get_point_from_global_offset(input_data, global_offset);
     if (std::isfinite(point[0]) && std::isfinite(point[1]) && std::isfinite(point[2])) {
       min_point = min_point.cwiseMin(point.head<3>());
       max_point = max_point.cwiseMax(point.head<3>());
@@ -157,9 +159,11 @@ FasterVoxelGridDownsampleFilter::calc_centroids_each_voxel(
   // Set up the division multiplier
   Eigen::Vector3i div_b_mul(1, div_b[0], div_b[0] * div_b[1]);
 
-  for (size_t global_offset = 0; global_offset + input->point_step <= input->data.size();
+  const auto * input_data = input->data.data();
+  const size_t input_size = input->data.size();
+  for (size_t global_offset = 0; global_offset + input->point_step <= input_size;
        global_offset += input->point_step) {
-    Eigen::Vector4f point = get_point_from_global_offset(input, global_offset);
+    Eigen::Vector4f point = get_point_from_global_offset(input_data, global_offset);
     if (std::isfinite(point[0]) && std::isfinite(point[1]), std::isfinite(point[2])) {
       // Calculate the voxel index to which the point belongs
       int ijk0 = static_cast<int>(std::floor(point[0] * inverse_voxel_size_[0]) - min_voxel[0]);
@@ -183,6 +187,7 @@ void FasterVoxelGridDownsampleFilter::copy_centroids_to_output(
   std::unordered_map<uint32_t, Centroid> & voxel_centroid_map, PointCloud2 & output,
   const TransformInfo & transform_info)
 {
+  auto * output_data = output.data.data();
   size_t output_data_size = 0;
   for (const auto & pair : voxel_centroid_map) {
     Eigen::Vector4f centroid = pair.second.calc_centroid();
@@ -192,10 +197,10 @@ void FasterVoxelGridDownsampleFilter::copy_centroids_to_output(
         (transform_info.eigen_transform * Eigen::Vector4f(centroid[0], centroid[1], centroid[2], 1))
           .head<3>();
     }
-    *reinterpret_cast<float *>(&output.data[output_data_size + x_offset_]) = centroid[0];
-    *reinterpret_cast<float *>(&output.data[output_data_size + y_offset_]) = centroid[1];
-    *reinterpret_cast<float *>(&output.data[output_data_size + z_offset_]) = centroid[2];
-    *reinterpret_cast<uint8_t *>(&output.data[output_data_size + intensity_offset_]) =
+    *reinterpret_cast<float *>(output_data + output_data_size + x_offset_) = centroid[0];
+    *reinterpret_cast<float *>(output_data + output_data_size + y_offset_) = centroid[1];
+    *reinterpret_cast<float *>(output_data + output_data_size + z_offset_) = centroid[2];
+    *reinterpret_cast<uint8_t *>(output_data + output_data_size + intensity_offset_) =
       static_cast<uint8_t>(centroid[3]);
     output_data_size += output.point_step;
   }

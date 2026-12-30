@@ -94,10 +94,11 @@ private:
 
   bool is_cluster(const PointCloud2ConstPtr & input, std::pair<int, int> data_idx_both_ends) const
   {
+    const uint8_t * const input_data = input->data.data();
     auto first_point =
-      reinterpret_cast<const InputPointType *>(&input->data[data_idx_both_ends.first]);
+      reinterpret_cast<const InputPointType *>(input_data + data_idx_both_ends.first);
     auto last_point =
-      reinterpret_cast<const InputPointType *>(&input->data[data_idx_both_ends.second]);
+      reinterpret_cast<const InputPointType *>(input_data + data_idx_both_ends.second);
 
     const auto x = first_point->x - last_point->x;
     const auto y = first_point->y - last_point->y;

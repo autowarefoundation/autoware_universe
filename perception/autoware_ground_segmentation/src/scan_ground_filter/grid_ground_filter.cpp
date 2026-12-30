@@ -31,13 +31,14 @@ void GridGroundFilter::convert()
   if (time_keeper_) st_ptr = std::make_unique<ScopedTimeTrack>(__func__, *time_keeper_);
 
   const size_t in_cloud_data_size = in_cloud_->data.size();
+  const uint8_t * const in_cloud_data = in_cloud_->data.data();
   const size_t in_cloud_point_step = in_cloud_->point_step;
 
   for (size_t data_index = 0; data_index + in_cloud_point_step <= in_cloud_data_size;
        data_index += in_cloud_point_step) {
     // Get Point
     pcl::PointXYZ input_point;
-    data_accessor_.getPoint(in_cloud_, data_index, input_point);
+    data_accessor_.getPoint(in_cloud_data, data_index, input_point);
     grid_ptr_->addPoint(input_point.x, input_point.y, input_point.z, data_index);
   }
 }
