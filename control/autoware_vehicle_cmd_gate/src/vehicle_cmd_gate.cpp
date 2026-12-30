@@ -22,6 +22,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <functional>
 #include <memory>
 #include <string>
@@ -42,6 +43,13 @@ const char * getGateModeName(const GateMode::_data_type & gate_mode)
     return "EXTERNAL";
   }
   return "NOT_SUPPORTED";
+}
+
+bool isFinite(const Control & cmd)
+{
+  return std::isfinite(cmd.longitudinal.velocity) && std::isfinite(cmd.longitudinal.acceleration) &&
+         std::isfinite(cmd.longitudinal.jerk) && std::isfinite(cmd.lateral.steering_tire_angle) &&
+         std::isfinite(cmd.lateral.steering_tire_rotation_rate);
 }
 
 }  // namespace
@@ -98,15 +106,23 @@ VehicleCmdGate::VehicleCmdGate(const rclcpp::NodeOptions & node_options)
   engage_sub_ = create_subscription<EngageMsg>(
     "input/engage", 1, std::bind(&VehicleCmdGate::onEngage, this, _1));
   kinematics_sub_ = create_subscription<Odometry>(
-    "/localization/kinematic_state", 1,
-    [this](Odometry::SharedPtr msg) { current_kinematics_ = *msg; });
+    "/localization/kinematic_state", 1, [this](Odometry::SharedPtr msg) {
+      if (isFiniteMeasurement(msg->twist.twist.linear.x, "velocity")) {
+        current_kinematics_ = *msg;
+      }
+    });
   acc_sub_ = create_subscription<AccelWithCovarianceStamped>(
     "input/acceleration", 1, [this](AccelWithCovarianceStamped::SharedPtr msg) {
-      current_acceleration_ = msg->accel.accel.linear.x;
+      if (isFiniteMeasurement(msg->accel.accel.linear.x, "acceleration")) {
+        current_acceleration_ = msg->accel.accel.linear.x;
+      }
     });
-  steer_sub_ = create_subscription<SteeringReport>(
-    "input/steering", 1,
-    [this](SteeringReport::SharedPtr msg) { current_steer_ = msg->steering_tire_angle; });
+  steer_sub_ =
+    create_subscription<SteeringReport>("input/steering", 1, [this](SteeringReport::SharedPtr msg) {
+      if (isFiniteMeasurement(msg->steering_tire_angle, "steering")) {
+        current_steer_ = msg->steering_tire_angle;
+      }
+    });
   operation_mode_sub_ = create_subscription<OperationModeState>(
     "input/operation_mode", rclcpp::QoS(1).transient_local(),
     [this](const OperationModeState::SharedPtr msg) { current_operation_mode_ = *msg; });
@@ -598,6 +614,15 @@ void VehicleCmdGate::publishControlCommands(const Commands & commands)
     filtered_control = emergency_commands_.control;
   }
 
+  // Replace a non-finite command, which the limits of the filter do not work on, with a stop
+  if (!isFinite(filtered_control)) {
+    RCLCPP_ERROR_THROTTLE(
+      get_logger(), *get_clock(), 1000,
+      "The control command has a non-finite value. Replaced with the emergency stop command.");
+    filtered_control = createEmergencyStopControlCmd();
+    filtered_control.stamp = commands.control.stamp;
+  }
+
   // Check engage
   if (!is_engaged_) {
     filtered_control.longitudinal = createLongitudinalStopControlCmd();
@@ -718,6 +743,14 @@ Control VehicleCmdGate::filterControlCommand(const Control & in)
     filter_.filterAll(dt, current_steer_, out, is_filter_activated);
   }
 
+  // Never output a non-finite value, nor keep it as the previous command
+  if (!isFinite(out)) {
+    RCLCPP_ERROR_THROTTLE(
+      get_logger(), *get_clock(), 1000,
+      "The filtered command has a non-finite value. Replaced with the emergency stop command.");
+    out = createEmergencyStopControlCmd();
+  }
+
   // set prev value for both to keep consistency over switching:
   // Actual steer, vel, acc should be considered in manual mode to prevent sudden motion when
   // switching from manual to autonomous
@@ -836,6 +869,17 @@ double VehicleCmdGate::getDt()
   *prev_time_ = current_time;
 
   return dt;
+}
+
+bool VehicleCmdGate::isFiniteMeasurement(const double value, const char * name)
+{
+  if (std::isfinite(value)) {
+    return true;
+  }
+  RCLCPP_ERROR_THROTTLE(
+    get_logger(), *get_clock(), 1000,
+    "The measured %s is non-finite. Ignored, and the last finite value is used.", name);
+  return false;
 }
 
 Control VehicleCmdGate::getActualStatusAsCommand()
