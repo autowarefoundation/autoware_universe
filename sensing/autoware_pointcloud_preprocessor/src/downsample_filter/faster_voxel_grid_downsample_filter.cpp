@@ -120,7 +120,7 @@ bool FasterVoxelGridDownsampleFilter::get_min_max_voxel(
   for (size_t global_offset = 0; global_offset + input->point_step <= input->data.size();
        global_offset += input->point_step) {
     Eigen::Vector4f point = get_point_from_global_offset(input, global_offset);
-    if (std::isfinite(point[0]) && std::isfinite(point[1]) && std::isfinite(point[2])) {
+    if (point.head<3>().allFinite()) {
       min_point = min_point.cwiseMin(point.head<3>());
       max_point = max_point.cwiseMax(point.head<3>());
     }
@@ -160,7 +160,7 @@ FasterVoxelGridDownsampleFilter::calc_centroids_each_voxel(
   for (size_t global_offset = 0; global_offset + input->point_step <= input->data.size();
        global_offset += input->point_step) {
     Eigen::Vector4f point = get_point_from_global_offset(input, global_offset);
-    if (std::isfinite(point[0]) && std::isfinite(point[1]) && std::isfinite(point[2])) {
+    if (point.head<3>().allFinite()) {
       // Calculate the voxel index to which the point belongs
       int ijk0 = static_cast<int>(std::floor(point[0] * inverse_voxel_size_[0]) - min_voxel[0]);
       int ijk1 = static_cast<int>(std::floor(point[1] * inverse_voxel_size_[1]) - min_voxel[1]);
