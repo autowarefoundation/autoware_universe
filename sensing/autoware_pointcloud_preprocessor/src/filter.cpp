@@ -362,6 +362,28 @@ bool autoware::pointcloud_preprocessor::FilterBase<NodeT>::calculate_transform_m
   return true;
 }
 
+// Returns false in error cases
+template <typename NodeT>
+bool autoware::pointcloud_preprocessor::FilterBase<NodeT>::prepare_input_frame(
+  PointCloud2ConstPtr & cloud, TransformInfo & transform_info /*output*/)
+{
+  if (applies_transform_info()) {
+    // For performance reason, defer the transform computation.
+    // Do not use pcl_ros::transformPointCloud(). It's too slow due to the unnecessary copy.
+    return calculate_transform_matrix(tf_input_frame_, *cloud, transform_info);
+  }
+
+  transform_info.need_transform = false;
+  if (tf_input_frame_.empty() || cloud->header.frame_id == tf_input_frame_) return true;
+
+  // Transform the cloud here, so that the filter does not have to. No transform happens in the
+  // standard Autoware configuration, where input_frame is empty or the frame of the input.
+  auto cloud_transformed = std::make_shared<PointCloud2>();
+  if (!transform_pointcloud(tf_input_frame_, *cloud, *cloud_transformed)) return false;
+  cloud = cloud_transformed;
+  return true;
+}
+
 template <typename NodeT>
 bool autoware::pointcloud_preprocessor::FilterBase<NodeT>::transform_pointcloud(
   const std::string & target_frame, const sensor_msgs::msg::PointCloud2 & in,
@@ -487,10 +509,9 @@ void autoware::pointcloud_preprocessor::FilterBase<NodeT>::faster_input_indices_
 
   tf_input_orig_frame_ = cloud->header.frame_id;
 
-  // For performance reason, defer the transform computation.
-  // Do not use pcl_ros::transformPointCloud(). It's too slow due to the unnecessary copy.
   TransformInfo transform_info;
-  if (!calculate_transform_matrix(tf_input_frame_, *cloud, transform_info)) return;
+  PointCloud2ConstPtr cloud_to_filter = cloud;
+  if (!prepare_input_frame(cloud_to_filter, transform_info)) return;
 
   // Need setInputCloud() here because we have to extract x/y/z
   IndicesPtr vindices;
@@ -501,7 +522,7 @@ void autoware::pointcloud_preprocessor::FilterBase<NodeT>::faster_input_indices_
   auto output = allocate_output_message();
 
   // TODO(sykwer): Change to `filter()` call after when the filter nodes conform to new API.
-  faster_filter(cloud, vindices, *output, transform_info);
+  faster_filter(cloud_to_filter, vindices, *output, transform_info);
 
   if (!convert_output_costly(output)) return;
 

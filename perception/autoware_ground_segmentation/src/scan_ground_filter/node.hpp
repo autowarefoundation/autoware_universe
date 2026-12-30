@@ -144,6 +144,7 @@ private:
   void faster_filter(
     const PointCloud2ConstPtr & input, const IndicesPtr & indices, PointCloud2 & output,
     const autoware::pointcloud_preprocessor::TransformInfo & transform_info) override;
+  bool applies_transform_info() const override { return true; }
 
   // data accessor
   PclDataAccessor data_accessor_;
