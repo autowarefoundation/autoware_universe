@@ -275,6 +275,12 @@ bool OcclusionSpotModule::modifyPathVelocity(
   const bool show_time = param_.is_show_processing_time;
   if (show_time) stop_watch_.tic("processing_time");
 
+  // The predicted ego velocity only shapes the detection area: the output path keeps its own
+  // velocity and gets only the slow down points below. Otherwise the smoothed profile, which
+  // starts from the current velocity, becomes the planned one and a stopped ego never starts.
+  auto predicted_path = new_path;
+  auto s_ego_predicted = *s_ego;
+  bool is_smoothed = false;
   if (param_.pass_judge == occlusion_spot_utils::PASS_JUDGE::SMOOTH_VELOCITY) {
     PathWithLaneId cropped_path_msg;
     cropped_path_msg.points = new_path.restore();
@@ -283,18 +289,24 @@ bool OcclusionSpotModule::modifyPathVelocity(
       const auto smoothed_path =
         autoware::experimental::trajectory::pretty_build(smoothed_path_msg.points);
       if (smoothed_path) {
-        new_path = *smoothed_path;
-      } else {
-        utils::applyVelocityToPath(new_path, param_.v.v_ego);
+        const auto s_ego_smoothed = autoware::experimental::trajectory::find_first_nearest_index(
+          *smoothed_path, ego_pose, param_.dist_thr, param_.angle_thr);
+        if (s_ego_smoothed) {
+          predicted_path = *smoothed_path;
+          s_ego_predicted = *s_ego_smoothed;
+          is_smoothed = true;
+        }
       }
     }
-  } else {
-    utils::applyVelocityToPath(new_path, param_.v.v_ego);
+  }
+  if (!is_smoothed) {
+    // use the current ego velocity if the smoothing failed
+    utils::applyVelocityToPath(predicted_path, param_.v.v_ego);
   }
   DEBUG_PRINT(show_time, "apply velocity [ms]: ", stop_watch_.toc("processing_time", true));
 
   if (!utils::buildDetectionAreaPolygons(
-        debug_data_.detection_area_polygons, new_path, *s_ego, param_)) {
+        debug_data_.detection_area_polygons, predicted_path, s_ego_predicted, param_)) {
     return true;  // path point is not enough
   }
   DEBUG_PRINT(show_time, "generate poly[ms]: ", stop_watch_.toc("processing_time", true));
@@ -363,14 +375,13 @@ bool OcclusionSpotModule::modifyPathVelocity(
 
   // apply safe velocity using ebs and pbs deceleration
   utils::applySafeVelocityConsideringPossibleCollision(
-    new_path, possible_collisions, debug_data_.debug_poses, param_);
+    path, possible_collisions, debug_data_.debug_poses, param_);
   debug_data_.baselink_to_front = param_.baselink_to_front;
 
   // these debug topics needs computation resource
   debug_data_.z = new_path.compute(0).point.pose.position.z;
   debug_data_.possible_collisions = possible_collisions;
 
-  path = new_path;
   DEBUG_PRINT(show_time, "total [ms]: ", stop_watch_.toc("total_processing_time", true));
 
   return true;
