@@ -54,13 +54,8 @@ TEST_F(ObstacleMetrics, CollisionExcludesOnlyThatObjectFromPet)
   ASSERT_EQ(ttc.size(), 2U);
   EXPECT_EQ(ttc.front().first, "01000000000000000000000000000000");
   EXPECT_NEAR(ttc.front().second.min(), 2.0, 0.01);
-  const auto pet = calculator.getMetric(Metric::obstacle_pet);
-  ASSERT_EQ(pet.size(), 2U);
-  EXPECT_EQ(pet.front().first, "02000000000000000000000000000000");
   // Second object leaves at 1.3 s, ego enters at 3.0 s.
-  EXPECT_NEAR(pet.front().second.min(), 1.7, 0.001);
-  EXPECT_EQ(pet.back().first, "worst");
-  EXPECT_EQ(pet.back().second.min(), pet.front().second.min());
+  expectSinglePet("02000000000000000000000000000000", 1.7);
 }
 
 TEST_F(ObstacleMetrics, IgnoreCurrentOverlapAndRearImpactsButKeepLeadingCollision)

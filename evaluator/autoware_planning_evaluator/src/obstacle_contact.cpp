@@ -86,6 +86,15 @@ double rotation_travel(const Pose & p, const Pose & q, double radius)
   return radius * from.angularDistance(to);
 }
 
+template <typename T>
+Projection swept_projection(const T & from, const T & to, double nx, double ny)
+{
+  const auto bounds = project(*from.polygon, nx, ny);
+  const double delta = nx * (to.pose.position.x - from.pose.position.x) +
+                       ny * (to.pose.position.y - from.pose.position.y);
+  return {bounds.min + std::min(0.0, delta), bounds.max + std::max(0.0, delta)};
+}
+
 // Each center stays on its segment, even under acceleration. Project both
 // swept intervals on the ego axes before constructing intermediate footprints.
 
@@ -98,14 +107,8 @@ bool separated_during_segment(const Step & step, FootprintRadii radii)
   const double turn =
     rotation_travel(u.pose, v.pose, radii.ego) + rotation_travel(a.pose, b.pose, radii.object);
   const auto separate = [&](double nx, double ny) {
-    const auto sweep = [&](const auto & from, const auto & to) {
-      const auto bounds = project(*from.polygon, nx, ny);
-      const double delta = nx * (to.pose.position.x - from.pose.position.x) +
-                           ny * (to.pose.position.y - from.pose.position.y);
-      return Projection{bounds.min + std::min(0.0, delta), bounds.max + std::max(0.0, delta)};
-    };
-    const auto host = sweep(u, v);
-    const auto target = sweep(a, b);
+    const auto host = swept_projection(u, v, nx, ny);
+    const auto target = swept_projection(a, b, nx, ny);
     constexpr double tolerance_m = 1e-6;
     return host.min - target.max > turn + tolerance_m || target.min - host.max > turn + tolerance_m;
   };
@@ -151,25 +154,26 @@ bool outside_bounds(const Step & step, double radius)
          separated(u.pose.position.y, v.pose.position.y, a.pose.position.y, b.pose.position.y);
 }
 
+bool contact_at(const Step & step, const Encounter & encounter, double t)
+{
+  auto host = interpolate_ego(step.u, step.v, t);
+  const auto pose = encounter.predict(t);
+  if (calc_distance2d(host.pose, pose) > encounter.radii.sum()) {
+    return false;
+  }
+  host.setPolygon(encounter.vehicle, encounter.params.collision_thr_m);
+  return metrics::utils::polygon_intersects(
+    *host.polygon, autoware_utils::to_polygon2d(pose, encounter.shape));
+}
+
 std::optional<Contact> search_step(
   const Step & step, const Encounter & encounter, size_t j, size_t i)
 {
-  const auto & u = step.u;
-  const auto & v = step.v;
   const double start = step.a.time_from_start_s;
   const double end = step.b.time_from_start_s;
   const auto n =
     contact_subdivisions(step, encounter.radii, encounter.params.max_relative_displacement_m);
-  const auto intersects = [&](double t) {
-    auto host = interpolate_ego(u, v, t);
-    const auto pose = encounter.predict(t);
-    if (calc_distance2d(host.pose, pose) > encounter.radii.sum()) {
-      return false;
-    }
-    host.setPolygon(encounter.vehicle, encounter.params.collision_thr_m);
-    return metrics::utils::polygon_intersects(
-      *host.polygon, autoware_utils::to_polygon2d(pose, encounter.shape));
-  };
+  const auto intersects = [&](double t) { return contact_at(step, encounter, t); };
   double previous = start;
   for (size_t k = 1; k <= n; ++k) {
     const double t = k == n ? end : start + (end - start) * k / n;

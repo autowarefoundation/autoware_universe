@@ -106,6 +106,19 @@ double calc_lookahead_trajectory_distance(const Trajectory & traj, const Pose & 
   return dist;
 }
 
+namespace
+{
+bool closed_ring(const autoware_utils::LinearRing2d & ring)
+{
+  return ring.front().x() == ring.back().x() && ring.front().y() == ring.back().y();
+}
+
+double turn_cross_product(const Point2d & prev, const Point2d & a, const Point2d & b)
+{
+  return (a.x() - prev.x()) * (b.y() - a.y()) - (a.y() - prev.y()) * (b.x() - a.x());
+}
+}  // namespace
+
 // Small rings are cheaper to scan. For larger closed rings, require strictly
 // clockwise turns and a single sweep of edge directions. This excludes stars.
 bool is_large_convex_ring(const Polygon2d & polygon)
@@ -115,7 +128,7 @@ bool is_large_convex_ring(const Polygon2d & polygon)
   if (ring.size() <= direct_scan_vertices + 1) {
     return false;
   }
-  if (ring.front().x() != ring.back().x() || ring.front().y() != ring.back().y()) {
+  if (!closed_ring(ring)) {
     return false;
   }
   size_t wraps = 0;
@@ -123,8 +136,7 @@ bool is_large_convex_ring(const Polygon2d & polygon)
   for (size_t i = 0; i + 1 < ring.size(); ++i) {
     const auto & a = ring[i];
     const auto & b = ring[i + 1];
-    const double cross =
-      (a.x() - prev->x()) * (b.y() - a.y()) - (a.y() - prev->y()) * (b.x() - a.x());
+    const double cross = turn_cross_product(*prev, a, b);
     if (!(cross < 0.0)) {
       return false;
     }
@@ -141,6 +153,25 @@ namespace
 {
 using autoware_utils::LinearRing2d;
 
+std::pair<double, double> projection_bounds(const LinearRing2d & ring, double nx, double ny)
+{
+  double lo = std::numeric_limits<double>::infinity();
+  double hi = -lo;
+  for (const auto & p : ring) {
+    const double d = p.x() * nx + p.y() * ny;
+    lo = std::min(lo, d);
+    hi = std::max(hi, d);
+  }
+  return {lo, hi};
+}
+
+bool projections_overlap(const LinearRing2d & a, const LinearRing2d & b, double nx, double ny)
+{
+  const auto first = projection_bounds(a, nx, ny);
+  const auto second = projection_bounds(b, nx, ny);
+  return first.first <= second.second && second.first <= first.second;
+}
+
 // Separating Axis Theorem: test perpendicular axes of both polygon edges.
 bool test_axes(const LinearRing2d & poly_outer, const LinearRing2d & other_outer)
 {
@@ -152,34 +183,17 @@ bool test_axes(const LinearRing2d & poly_outer, const LinearRing2d & other_outer
     const double edge_x = p2.x() - p1.x();
     const double edge_y = p2.y() - p1.y();
     // Even a short edge can supply the only separating axis.
-    if (edge_x == 0.0 && edge_y == 0.0) continue;
-
-    const double axis_x = -edge_y;
-    const double axis_y = edge_x;
-
-    double min1 = poly_outer[0].x() * axis_x + poly_outer[0].y() * axis_y;
-    double max1 = min1;
-    for (size_t j = 1; j < n; ++j) {
-      const double proj = poly_outer[j].x() * axis_x + poly_outer[j].y() * axis_y;
-      min1 = std::min(min1, proj);
-      max1 = std::max(max1, proj);
+    if (edge_x == 0.0 && edge_y == 0.0) {
+      continue;
     }
 
-    const size_t m = other_outer.size();
-    double min2 = other_outer[0].x() * axis_x + other_outer[0].y() * axis_y;
-    double max2 = min2;
-    for (size_t j = 1; j < m; ++j) {
-      const double proj = other_outer[j].x() * axis_x + other_outer[j].y() * axis_y;
-      min2 = std::min(min2, proj);
-      max2 = std::max(max2, proj);
-    }
-
-    if (max1 < min2 || max2 < min1) {
+    if (!projections_overlap(poly_outer, other_outer, -edge_y, edge_x)) {
       return false;  // Found separating axis
     }
   }
   return true;
 }
+
 bool inside_supporting_lines(const LinearRing2d & outer1, const LinearRing2d & outer2)
 {
   // For a clockwise convex obstacle each edge is already a supporting line.
@@ -206,7 +220,9 @@ bool polygon_intersects(const Polygon2d & poly1, const Polygon2d & poly2)
   const auto & outer1 = poly1.outer();
   const auto & outer2 = poly2.outer();
 
-  if (!test_axes(outer1, outer2)) return false;
+  if (!test_axes(outer1, outer2)) {
+    return false;
+  }
   return is_large_convex_ring(poly2) ? inside_supporting_lines(outer1, outer2)
                                      : test_axes(outer2, outer1);
 }

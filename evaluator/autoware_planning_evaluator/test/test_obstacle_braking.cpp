@@ -14,6 +14,9 @@
 
 #include "obstacle_metrics_fixture.hpp"
 
+#include <algorithm>
+#include <limits>
+
 namespace planning_diagnostics
 {
 namespace

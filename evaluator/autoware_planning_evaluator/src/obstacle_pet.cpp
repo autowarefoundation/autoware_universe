@@ -217,6 +217,42 @@ bool clip_axis(
   return !pairs.empty();
 }
 
+bool clip_footprint(
+  TimePairs & pairs, EgoSegment host, ObjectSegmentProjection & projection,
+  const Polygon2d & polygon)
+{
+  const auto & ring = polygon.outer();
+  for (size_t k = 0; k < ring.size(); ++k) {
+    const auto & a = ring[k];
+    const auto & b = ring[(k + 1) % ring.size()];
+    const double nx = a.y() - b.y();
+    const double ny = b.x() - a.x();
+    if (nx == 0.0 && ny == 0.0) {
+      continue;
+    }
+
+    if (!clip_axis(pairs, host, projection, {nx, ny})) {
+      return false;
+    }
+  }
+  return true;
+}
+
+double closest_time_gap(
+  const TimePairs & pairs, double initial_gap, double ego_dt, double object_dt)
+{
+  // The signed time difference is linear, so its extrema lie at vertices.
+  // Straddling the diagonal means a simultaneous contact between samples.
+  double lo = std::numeric_limits<double>::infinity();
+  double hi = -lo;
+  for (const auto & t : pairs) {
+    const double gap = initial_gap + t.ego * ego_dt - t.object * object_dt;
+    lo = std::min(lo, gap);
+    hi = std::max(hi, gap);
+  }
+  return hi < 0.0 ? hi : std::max(0.0, lo);
+}
+
 double signed_time_gap(EgoSegment host, ObjectSegment target, double horizon)
 {
   const auto & [e0, e1] = host;
@@ -227,32 +263,11 @@ double signed_time_gap(EgoSegment host, ObjectSegment target, double horizon)
   TimePairs pairs{{0.0, 0.0}, {end, 0.0}, {end, 1.0}, {0.0, 1.0}};
   ObjectSegmentProjection projection{{*o0.polygon}, {*o1.polygon}};
   for (const auto * polygon : {&*e0.polygon, &*e1.polygon, &*o0.polygon, &*o1.polygon}) {
-    const auto & ring = polygon->outer();
-    for (size_t k = 0; k < ring.size(); ++k) {
-      const auto & a = ring[k];
-      const auto & b = ring[(k + 1) % ring.size()];
-      const double nx = a.y() - b.y();
-      const double ny = b.x() - a.x();
-      if (nx == 0.0 && ny == 0.0) {
-        continue;
-      }
-
-      if (!clip_axis(pairs, host, projection, {nx, ny})) {
-        return std::numeric_limits<double>::infinity();
-      }
+    if (!clip_footprint(pairs, host, projection, *polygon)) {
+      return std::numeric_limits<double>::infinity();
     }
   }
-  // The signed time difference is linear, so its extrema lie at vertices.
-  // Straddling the diagonal means a simultaneous contact between samples.
-  double lo = std::numeric_limits<double>::infinity();
-  double hi = -lo;
-  for (const auto & t : pairs) {
-    const double gap =
-      e0.time_from_start_s - o0.time_from_start_s + t.ego * ego_dt - t.object * object_dt;
-    lo = std::min(lo, gap);
-    hi = std::max(hi, gap);
-  }
-  return hi < 0.0 ? hi : std::max(0.0, lo);
+  return closest_time_gap(pairs, e0.time_from_start_s - o0.time_from_start_s, ego_dt, object_dt);
 }
 
 // A crossing can momentarily cover the entire lane. Require the lateral
@@ -306,9 +321,8 @@ struct SharedPath
   // For a departure with no side entry, exclude preceding parallel travel.
   bool parallel(size_t k) const
   {
-    const auto & p = object[k - 1].pose.position;
-    const auto & q = object[k].pose.position;
     const auto & host = closest(object[k]);
+    const auto & q = object[k].pose.position;
     const double yaw = tf2::getYaw(host.pose.orientation);
     // Adjacent traffic grazing the edge of the path is not an offset follower.
     const auto corridor = project(*host.polygon, -std::sin(yaw), std::cos(yaw));
@@ -316,12 +330,10 @@ struct SharedPath
     if (lateral < corridor.min || lateral > corridor.max) {
       return false;
     }
-    const double dx = q.x - p.x;
-    const double dy = q.y - p.y;
-    const double along = dx * std::cos(yaw) + dy * std::sin(yaw);
-    const double across = dy * std::cos(yaw) - dx * std::sin(yaw);
-    const double dt = object[k].time_from_start_s - object[k - 1].time_from_start_s;
-    return along > 0.0 && std::abs(across) <= stop_velocity_mps * dt;
+    const auto & p = object[k - 1].pose.position;
+    const double along = (q.x - p.x) * std::cos(yaw) + (q.y - p.y) * std::sin(yaw);
+    const auto motion = lateral_motion(k, host);
+    return along > 0.0 && std::abs(motion.change) <= stop_velocity_mps * motion.duration;
   }
 
   // Once a side entry is observed, only an established following pose cancels it.
@@ -338,41 +350,57 @@ struct SharedPath
     return object_enters_from_side(ego, object, begin, shape) || approaching(begin, contact);
   }
 
-  // A cut-in can start before the first ego footprint. Trace the lateral
-  // motion back from contact, comparing headings at the same path location.
+  struct LateralMotion
+  {
+    double offset;
+    double change;
+    double duration;
+
+    // Slow drift away from the centerline ends an entry. A fast crossing
+    // can still be in progress after the centerline has been crossed.
+    bool drifting_away(double threshold) const
+    {
+      return change * offset >= 0.0 && std::abs(change) <= threshold * duration;
+    }
+  };
+
+  LateralMotion lateral_motion(size_t k, const EgoTrajectoryPoint & host) const
+  {
+    const auto & from = object[k - 1];
+    const auto & to = object[k];
+    const double yaw = tf2::getYaw(host.pose.orientation);
+    const auto offset = [&](const Pose & pose) {
+      return std::cos(yaw) * (pose.position.y - host.pose.position.y) -
+             std::sin(yaw) * (pose.position.x - host.pose.position.x);
+    };
+    const double current = offset(to.pose);
+    return {current, current - offset(from.pose), to.time_from_start_s - from.time_from_start_s};
+  }
+
+  bool outside_entry(size_t k, const EgoTrajectoryPoint & entry) const
+  {
+    object[k].setPolygon(shape);
+    return laterally_separated(
+      *entry.polygon, *object[k].polygon, tf2::getYaw(entry.pose.orientation));
+  }
+
+  // A cut-in can start before the first ego footprint. Trace lateral motion
+  // back from contact, comparing headings at the same path location.
   bool approaching(size_t begin, size_t contact) const
   {
     const auto & entry = ego[object[begin].first_overlapping_ego_trajectory_index];
-    double direction = 0.0;
+    const auto last = lateral_motion(contact, closest(object[contact]));
+    if (last.drifting_away(stop_velocity_mps)) {
+      return false;
+    }
+    const double direction = std::copysign(1.0, last.change);
     for (size_t k = contact; k > 0; --k) {
-      auto & from = object[k - 1];
-      auto & to = object[k];
-      const auto * host = k >= begin ? &closest(to) : &entry;
-      const double yaw = tf2::getYaw(host->pose.orientation);
-      const auto offset = [&](const Pose & pose) {
-        return std::cos(yaw) * (pose.position.y - host->pose.position.y) -
-               std::sin(yaw) * (pose.position.x - host->pose.position.x);
-      };
-      const double dy = offset(to.pose) - offset(from.pose);
-      if (k == contact) {
-        // A slow drift away from the centerline after crossing behind ego
-        // is no longer an entry. A fast crossing may still be in progress.
-        if (
-          dy * offset(to.pose) >= 0.0 &&
-          std::abs(dy) <= stop_velocity_mps * (to.time_from_start_s - from.time_from_start_s)) {
-          return false;
-        }
-        direction = std::copysign(1.0, dy);
-      }
-      if (direction * dy <= 0.0) {
+      const auto & host = k >= begin ? closest(object[k]) : entry;
+      if (direction * lateral_motion(k, host).change <= 0.0) {
         return false;
       }
-      if (k <= begin) {
-        from.setPolygon(shape);
-        if (
-          laterally_separated(*entry.polygon, *from.polygon, tf2::getYaw(entry.pose.orientation))) {
-          return true;
-        }
+      if (k <= begin && outside_entry(k - 1, entry)) {
+        return true;
       }
     }
     return false;
@@ -417,6 +445,14 @@ struct SharedPath
     size_t entry_end;
     size_t exit_begin;
 
+    void mark_following(size_t k, bool leaves)
+    {
+      entry_end = std::min(entry_end, k);
+      if (leaves) {
+        exit_begin = k;
+      }
+    }
+
     bool allows_ego_first(size_t k) const { return k <= entry_end || k > exit_begin; }
   };
 
@@ -430,10 +466,15 @@ struct SharedPath
     return following(k, host) || (!enters && parallel(k));
   }
 
-  Passage passage(Run run) const
+  bool enters_side(const Run & run) const
   {
-    const bool enters = object_enters_from_side(ego, object, run.begin, shape) ||
-                        ego_enters_from_side(ego, object[run.entry], shape);
+    return object_enters_from_side(ego, object, run.begin, shape) ||
+           ego_enters_from_side(ego, object[run.entry], shape);
+  }
+
+  Passage passage(const Run & run) const
+  {
+    const bool enters = enters_side(run);
     const bool leaves = exits_side(run.last);
     Passage window{enters ? run.last + 1 : 0, leaves ? 0 : object.size()};
     if (!enters && !leaves) {
@@ -441,13 +482,22 @@ struct SharedPath
     }
     for (size_t k = std::max(run.begin, size_t{1}); k <= run.last; ++k) {
       if (settled(k, enters)) {
-        window.entry_end = std::min(window.entry_end, k);
-        if (leaves) {
-          window.exit_begin = k;
-        }
+        window.mark_following(k, leaves);
       }
     }
     return window;
+  }
+
+  // Simultaneous occupancy invalidates PET for this object.
+  static bool include_gap(double gap, bool allow_ego_first, double & pet)
+  {
+    if (std::abs(gap) <= 1e-9) {
+      return false;
+    }
+    if (gap > 0.0 || allow_ego_first) {
+      pet = std::min(pet, std::abs(gap));
+    }
+    return true;
   }
 
   bool improve_gap(size_t k, bool allow_ego_first, double & pet) const
@@ -473,11 +523,8 @@ struct SharedPath
       a.setPolygon(shape);
       b.setPolygon(shape);
       const double gap = signed_time_gap({e0, e1}, {a, b}, horizon);
-      if (std::abs(gap) <= 1e-9) {
+      if (!include_gap(gap, allow_ego_first, pet)) {
         return false;
-      }
-      if (gap > 0.0 || allow_ego_first) {
-        pet = std::min(pet, std::abs(gap));
       }
     }
     return true;
@@ -492,7 +539,7 @@ struct SharedPath
            target.from.time_from_start_s - host.to.time_from_start_s < pet;
   }
 
-  bool evaluate(Run run, double & pet) const
+  bool evaluate(const Run & run, double & pet) const
   {
     const auto window = passage(run);
     // Test each segment pair separately so the legs of a U-turn never share an exit time.
@@ -512,28 +559,35 @@ struct SharedPath
     return true;
   }
 };
-}  // namespace
 
-double Encounter::calculate_pet(const EgoPath & ego) const
+bool has_motion(const Samples & object, double speed, double stop_velocity_mps)
 {
-  const double stop_velocity_mps = params.stop_velocity_mps;
-  for (auto & sample : samples) {
-    find_overlaps(ego, sample);
+  if (speed > stop_velocity_mps) {
+    return true;
   }
-  const auto & object = samples;
   const double horizon = object.back().time_from_start_s;
   // A single jittery segment can exceed the speed threshold on a parked car.
   // If reported stopped, require a predicted excursion of two seconds
   // of motion at that threshold (or the available horizon when shorter).
   constexpr double motion_window_s = 2.0;
   const double min_motion = stop_velocity_mps * std::min(motion_window_s, horizon);
-  if (
-    predict.speed <= stop_velocity_mps &&
-    std::none_of(object.begin(), object.end(), [&](const auto & p) {
-      return calc_distance2d(p.pose, object.front().pose) > min_motion;
-    })) {
+
+  return std::any_of(object.begin(), object.end(), [&](const auto & p) {
+    return calc_distance2d(p.pose, object.front().pose) > min_motion;
+  });
+}
+}  // namespace
+
+double Encounter::calculate_pet(const EgoPath & ego) const
+{
+  const double stop_velocity_mps = params.stop_velocity_mps;
+  if (!has_motion(samples, predict.speed, stop_velocity_mps)) {
     return std::numeric_limits<double>::infinity();
   }
+  for (auto & sample : samples) {
+    find_overlaps(ego, sample);
+  }
+  const auto & object = samples;
   const SharedPath path{ego, samples, shape, stop_velocity_mps};
   double pet = std::numeric_limits<double>::infinity();
   for (size_t i = 0; i < object.size(); ++i) {

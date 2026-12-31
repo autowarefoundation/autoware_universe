@@ -127,15 +127,25 @@ struct BrakingConstraints
            fraction * (ego[inside].distance_from_start_m - ego[outside].distance_from_start_m);
   }
 
+  double reachable_distance(double t) const
+  {
+    const double moving_time = required > 0.0 ? std::min(t, v / required) : t;
+    return moving_time * (v - 0.5 * required * moving_time);
+  }
+
+  double entry_distance(size_t first, const Polygon2d & polygon) const
+  {
+    return first == 0 ? 0.0 : boundary(first - 1, first, polygon);
+  }
+
   // Each occupied stretch forbids a range of braking magnitudes.
   void add_interval(double t, size_t first, size_t last, const Polygon2d & polygon)
   {
-    const double moving_time = required > 0.0 ? std::min(t, v / required) : t;
-    const double reachable = moving_time * (v - 0.5 * required * moving_time);
+    const double reachable = reachable_distance(t);
     if (first > 0 && ego[first - 1].distance_from_start_m >= reachable) {
       return;
     }
-    const double entry = first == 0 ? 0.0 : boundary(first - 1, first, polygon);
+    const double entry = entry_distance(first, polygon);
     if (entry >= reachable) {
       return;
     }
@@ -199,22 +209,35 @@ struct BrakingConstraints
     }
   }
 
+  size_t last_occupied(size_t first, const ObstacleTrajectoryPoint & point) const
+  {
+    size_t last = first;
+    while (has_station(last + 1) && overlaps(last + 1, point)) {
+      ++last;
+    }
+    return last;
+  }
+
+  bool beyond_reach(size_t j, double limit) const
+  {
+    // Retain the station just past the limit to bracket the contact boundary.
+    return j > 0 && ego[j - 1].distance_from_start_m > limit;
+  }
+
   void add_sample(
     const ObstacleTrajectoryPoint & point, const std::optional<ObstacleTrajectoryPoint> & later)
   {
     // One footprint can cover both legs of a U-turn. Keep the two intervals separate.
     const double limit = v * (later ? later->time_from_start_s : point.time_from_start_s);
     for (size_t j = 0; has_station(j); ++j) {
-      if (j > 0 && ego[j - 1].distance_from_start_m > limit) {
+      if (beyond_reach(j, limit)) {
         break;
       }
       if (!overlaps(j, point)) {
         continue;
       }
       const size_t first = j;
-      while (has_station(j + 1) && overlaps(j + 1, point)) {
-        ++j;
-      }
+      j = last_occupied(first, point);
       add_interval(point.time_from_start_s, first, j, *point.polygon);
       if (!std::isfinite(required)) {
         return;

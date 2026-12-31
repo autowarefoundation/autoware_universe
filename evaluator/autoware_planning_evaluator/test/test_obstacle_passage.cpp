@@ -14,6 +14,8 @@
 
 #include "obstacle_metrics_fixture.hpp"
 
+#include <algorithm>
+
 namespace planning_diagnostics
 {
 namespace
@@ -40,13 +42,9 @@ TEST_F(ObstacleMetrics, PetUsesTheSameLocationEvenWhenCrossingAreaOccupancyOverl
   }
   evaluate();
   EXPECT_TRUE(calculator.getMetric(Metric::obstacle_ttc).empty());
-  const auto pet = calculator.getMetric(Metric::obstacle_pet);
-  ASSERT_EQ(pet.size(), 3U);
   // At t=5 s the 11.3 degree crossing ends. The two cars' rear corners
   // leave x=78 and 68 m. Ego's front reaches those points at 7.6 and 6.6 s.
-  EXPECT_NEAR(pet[0].second.min(), 2.6, 0.001);
-  EXPECT_NEAR(pet[1].second.min(), 1.6, 0.001);
-  EXPECT_NEAR(pet.back().second.min(), 1.6, 0.001);
+  expectPetPair(2.6, 1.6);
 }
 
 TEST_F(ObstacleMetrics, PetForShallowMergesInBothArrivalOrders)
@@ -61,12 +59,8 @@ TEST_F(ObstacleMetrics, PetForShallowMergesInBothArrivalOrders)
     objects.objects.push_back(target);
   }
   evaluate();
-  const auto pet = calculator.getMetric(Metric::obstacle_pet);
-  ASSERT_EQ(pet.size(), 3U);
   // Both cars travel at 10 m/s with a 6 m bumper gap on the shared path.
-  EXPECT_NEAR(pet[0].second.min(), 0.6, 0.001);
-  EXPECT_NEAR(pet[1].second.min(), 0.6, 0.001);
-  EXPECT_NEAR(pet.back().second.min(), 0.6, 0.001);
+  expectPetPair(0.6, 0.6);
 }
 
 TEST_F(ObstacleMetrics, PetDoesNotExtendARearMergeIntoSubsequentTailgating)

@@ -14,6 +14,9 @@
 
 #include "planning_evaluator_fixture.hpp"
 
+#include <algorithm>
+#include <limits>
+
 TEST_F(EvalTest, TestObstacleDistance)
 {
   setTargetMetric(planning_diagnostics::Metric::obstacle_distance, "/worst");

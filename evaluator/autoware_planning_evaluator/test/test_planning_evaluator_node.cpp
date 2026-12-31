@@ -14,6 +14,8 @@
 
 #include "planning_evaluator_fixture.hpp"
 
+#include <vector>
+
 TEST_F(EvalTest, TestCurvature)
 {
   setTargetMetric(planning_diagnostics::Metric::curvature);

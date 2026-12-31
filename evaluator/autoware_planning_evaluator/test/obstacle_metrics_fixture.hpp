@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <string>
 
 namespace planning_diagnostics
 {
@@ -60,6 +61,25 @@ protected:
     calculator.setPredictedObjects(objects);
     calculator.setTrajectory(trajectory);
     calculator.calculateMetrics();
+  }
+
+  void expectSinglePet(const std::string & id, double expected)
+  {
+    const auto pet = calculator.getMetric(Metric::obstacle_pet);
+    ASSERT_EQ(pet.size(), 2U);
+    EXPECT_EQ(pet.front().first, id);
+    EXPECT_NEAR(pet.front().second.min(), expected, 0.001);
+    EXPECT_EQ(pet.back().first, "worst");
+    EXPECT_EQ(pet.back().second.min(), pet.front().second.min());
+  }
+
+  void expectPetPair(double first, double second)
+  {
+    const auto pet = calculator.getMetric(Metric::obstacle_pet);
+    ASSERT_EQ(pet.size(), 3U);
+    EXPECT_NEAR(pet[0].second.min(), first, 0.001);
+    EXPECT_NEAR(pet[1].second.min(), second, 0.001);
+    EXPECT_NEAR(pet.back().second.min(), std::min(first, second), 0.001);
   }
 
   void expectTtc(double expected, double tolerance)
