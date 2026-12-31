@@ -41,6 +41,10 @@
 
 namespace planning_diagnostics
 {
+namespace obstacle
+{
+struct Encounter;
+}
 using autoware::vehicle_info_utils::VehicleInfo;
 using autoware_perception_msgs::msg::PredictedObject;
 using autoware_perception_msgs::msg::PredictedObjects;
@@ -267,6 +271,8 @@ private:
    * obstacle_metrics_.
    */
   void ProcessObstaclesTrajectory();
+  void evaluateEncounter(const std::string & uuid, const obstacle::Encounter & encounter);
+  void record(Metric metric, const std::string & id, double value);
 
   // input data
   std::optional<PredictedObjects> predicted_objects_;

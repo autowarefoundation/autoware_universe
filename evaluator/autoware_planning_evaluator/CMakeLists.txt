@@ -27,6 +27,9 @@ if(BUILD_TESTING)
     ament_add_ros_isolated_gtest(test_planning_evaluator
       test/test_planning_evaluator_node.cpp
       test/test_obstacle_metrics_calculator.cpp
+      test/test_obstacle_braking.cpp
+      test/test_obstacle_node.cpp
+      test/test_obstacle_passage.cpp
     )
     target_link_libraries(test_planning_evaluator
       planning_evaluator_node

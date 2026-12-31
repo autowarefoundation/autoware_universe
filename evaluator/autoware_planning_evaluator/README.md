@@ -184,7 +184,9 @@ position at that exact time, assuming constant acceleration within the segment. 
 participant reacts to the other in this prediction.
 
 - `obstacle.stop_velocity_mps` suppresses future encounter metrics at or below this ego speed
-  (default 0.2777 m/s). PET also uses this threshold for object motion.
+  (default 0.2777 m/s). The test runs independently on every frame, without hysteresis.
+  Speeds alternating between 0.25 and 0.30 m/s therefore alternate between suppressing and
+  evaluating future encounters. PET also uses this threshold for object motion.
 - `obstacle.collision_thr_m` expands the ego footprint in the road plane.
 - `obstacle.min_time_interval_s` and `obstacle.min_spatial_interval_m` thin the ego trajectory.
 - `obstacle.max_relative_displacement_m` sets the target travel between contact checks
@@ -195,6 +197,11 @@ participant reacts to the other in this prediction.
   Higher relative speeds, acceleration or footprint rotation can shorten that step further.
   Each interval has at most 256 subdivisions.
   Brief contacts can still fall between checks.
+
+For a local timing check, run the release build of `test_planning_evaluator` with
+`--gtest_also_run_disabled_tests --gtest_filter=ObstacleMetrics.DISABLED_OneHundredObjectsWithinOneCycle`.
+It exercises 100 objects with eight-second predictions and checks ten warmed-up calculator
+cycles against 100 ms each. This opt-in benchmark excludes ROS transport and node overhead.
 
 #### Implemented metrics
 
@@ -229,7 +236,10 @@ participant reacts to the other in this prediction.
     overlap by at least 90% of the narrower projected width. For two parallel 2 m wide cars
     this allows a centerline offset of 0.2 m. A later drift does not restart the merge. If
     the object leaves to the side, evaluate the departure after the last following pose.
-    This heuristic can affect the measured gap on bends and partial lane changes.
+    When there was no side entry, a rear vehicle moving forward parallel to the path can
+    follow at a larger lateral offset. Exclude prior travel while its center stays within
+    the lateral bounds of the ego footprint and its lateral speed stays at or below the
+    same threshold. This heuristic can affect the measured gap on bends and partial lane changes.
   - Ignore object segments at or below `stop_velocity_mps`. For an initially stopped object,
     require the predicted center to move farther from its initial position than the threshold
     speed times two seconds (or the shared horizon if shorter). This rejects short tracking jumps
