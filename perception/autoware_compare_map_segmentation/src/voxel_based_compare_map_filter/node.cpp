@@ -234,15 +234,18 @@ void VoxelBasedCompareMapFilterComponent::filter(
   output.data.resize(input->data.size());
   output.point_step = point_step;
   size_t output_size = 0;
-  for (size_t global_offset = 0; global_offset < input->data.size(); global_offset += point_step) {
+  const auto * input_data = input->data.data();
+  const size_t input_size = input->data.size();
+  auto * output_data = output.data.data();
+  for (size_t global_offset = 0; global_offset < input_size; global_offset += point_step) {
     pcl::PointXYZ point{};
-    std::memcpy(&point.x, &input->data[global_offset + offset_x], sizeof(float));
-    std::memcpy(&point.y, &input->data[global_offset + offset_y], sizeof(float));
-    std::memcpy(&point.z, &input->data[global_offset + offset_z], sizeof(float));
+    std::memcpy(&point.x, input_data + global_offset + offset_x, sizeof(float));
+    std::memcpy(&point.y, input_data + global_offset + offset_y, sizeof(float));
+    std::memcpy(&point.z, input_data + global_offset + offset_z, sizeof(float));
     if (voxel_grid_map_loader_->is_close_to_map(point, distance_threshold_)) {
       continue;
     }
-    std::memcpy(&output.data[output_size], &input->data[global_offset], point_step);
+    std::memcpy(output_data + output_size, input_data + global_offset, point_step);
     output_size += point_step;
   }
   output.header = input->header;

@@ -143,6 +143,7 @@ void ScanGroundFilterComponent::convertPointcloud(
   const auto inv_radial_divider_angle_rad = 1.0f / radial_divider_angle_rad_;
 
   const size_t in_cloud_data_size = in_cloud->data.size();
+  const uint8_t * const in_cloud_data = in_cloud->data.data();
   const size_t in_cloud_point_step = in_cloud->point_step;
 
   {  // grouping pointcloud by its azimuth angle
@@ -154,7 +155,7 @@ void ScanGroundFilterComponent::convertPointcloud(
     for (size_t data_index = 0; data_index + in_cloud_point_step <= in_cloud_data_size;
          data_index += in_cloud_point_step) {
       // Get Point
-      data_accessor_.getPoint(in_cloud, data_index, input_point);
+      data_accessor_.getPoint(in_cloud_data, data_index, input_point);
 
       // determine the azimuth angle group
       auto radius{static_cast<float>(std::hypot(input_point.x, input_point.y))};
@@ -199,6 +200,7 @@ void ScanGroundFilterComponent::classifyPointCloud(
 
   out_no_ground_indices.indices.clear();
 
+  const uint8_t * const in_cloud_data = in_cloud->data.data();
   const pcl::PointXYZ init_ground_point(0, 0, 0);
   pcl::PointXYZ virtual_ground_point(0, 0, 0);
   calcVirtualGroundOrigin(virtual_ground_point);
@@ -225,7 +227,7 @@ void ScanGroundFilterComponent::classifyPointCloud(
       const PointData & pd = in_radial_ordered_clouds[i][j];
       point_label_curr = pd.point_state;
 
-      data_accessor_.getPoint(in_cloud, pd.data_index, point_curr);
+      data_accessor_.getPoint(in_cloud_data, pd.data_index, point_curr);
       if (j == 0) {
         bool is_front_side = (point_curr.x > virtual_ground_point.x);
         if (use_virtual_ground_point_ && is_front_side) {
@@ -322,11 +324,12 @@ void ScanGroundFilterComponent::extractObjectPoints(
   if (time_keeper_) st_ptr = std::make_unique<ScopedTimeTrack>(__func__, *time_keeper_);
 
   size_t output_data_size = 0;
+  const uint8_t * const in_data = in_cloud_ptr->data.data();
+  uint8_t * const out_data = out_object_cloud.data.data();
 
   for (const auto & idx : in_indices.indices) {
     std::memcpy(
-      &out_object_cloud.data[output_data_size], &in_cloud_ptr->data[idx],
-      in_cloud_ptr->point_step * sizeof(uint8_t));
+      out_data + output_data_size, in_data + idx, in_cloud_ptr->point_step * sizeof(uint8_t));
     output_data_size += in_cloud_ptr->point_step;
   }
 }

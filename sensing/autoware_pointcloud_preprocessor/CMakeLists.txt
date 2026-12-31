@@ -544,6 +544,11 @@ if(BUILD_TESTING)
     )
     target_link_libraries(test_keep_input_fields pointcloud_preprocessor_filter)
 
+    ament_add_gtest(test_crop_box_filter_node
+      test/test_crop_box_filter_node.cpp
+    )
+    target_link_libraries(test_crop_box_filter_node pointcloud_preprocessor_filter)
+
     ament_add_gtest(test_voxel_grid_downsample_filter_node
       test/test_voxel_grid_downsample_filter_node.cpp
     )

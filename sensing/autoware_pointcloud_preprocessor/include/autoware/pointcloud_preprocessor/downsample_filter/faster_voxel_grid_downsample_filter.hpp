@@ -81,8 +81,7 @@ private:
   int intensity_offset_;
   bool offset_initialized_;
 
-  Eigen::Vector4f get_point_from_global_offset(
-    const PointCloud2ConstPtr & input, size_t global_offset);
+  Eigen::Vector4f get_point_from_global_offset(const uint8_t * input_data, size_t global_offset);
 
   bool get_min_max_voxel(
     const PointCloud2ConstPtr & input, Eigen::Vector3i & min_voxel, Eigen::Vector3i & max_voxel);
