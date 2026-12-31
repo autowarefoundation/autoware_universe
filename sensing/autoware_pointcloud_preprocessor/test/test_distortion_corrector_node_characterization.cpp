@@ -1273,6 +1273,36 @@ TEST_F(DistortionCorrectorCharacterizationTest, StillPublishesWhenCloudTransform
 
 TEST_F(
   DistortionCorrectorCharacterizationTest,
+  StillPublishesWithAzimuthUpdateWhenCloudTransformIsMissing)
+{
+  // Arrange
+  constexpr double speed = 10.0;
+  start(NodeParams{}.with_azimuth_update());
+
+  // Act
+  // One cloud before the first twist and one after it.
+  const auto first_input = publish_cloud(unmapped_frame, base_stamp_sec);
+  const auto first = await_output_cloud(1);
+  publish_twist(base_stamp_sec + 0.1, speed, 0.0);
+  const auto second_input = publish_cloud(unmapped_frame, base_stamp_sec + 0.1);
+  const auto second = await_output_cloud(2);
+
+  // Assert
+  // Azimuth and distance are left alone until the transform resolves.
+  expect_cloud_unchanged(first, first_input);
+  expect_points_shifted_by(second, second_input, linear_shifts(speed), exact_tolerance);
+  const auto input_points = read_points(second_input);
+  const auto output_points = read_points(second);
+  ASSERT_EQ(output_points.size(), input_points.size());
+  for (size_t i = 0; i < input_points.size(); ++i) {
+    SCOPED_TRACE("point " + std::to_string(i));
+    EXPECT_EQ(output_points[i].azimuth, input_points[i].azimuth);
+    EXPECT_EQ(output_points[i].distance, input_points[i].distance);
+  }
+}
+
+TEST_F(
+  DistortionCorrectorCharacterizationTest,
   DiagnosticsDescribeCloudJustProcessedWhenItsTransformIsMissing)
 {
   // Arrange

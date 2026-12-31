@@ -10,7 +10,6 @@ set(CGAL_DATA_DIR ".")
 
 find_package(OpenCV REQUIRED COMPONENTS core imgproc)
 find_package(Eigen3 REQUIRED)
-find_package(Sophus REQUIRED)
 find_package(Boost REQUIRED)
 find_package(PCL REQUIRED)
 find_package(CGAL REQUIRED COMPONENTS Core)
@@ -171,7 +170,6 @@ target_include_directories(distortion_corrector_core SYSTEM PUBLIC
   ${autoware_point_types_INCLUDE_DIRS}
   ${tf2_INCLUDE_DIRS}
 )
-target_link_libraries(distortion_corrector_core PRIVATE Sophus::Sophus)
 target_link_libraries(distortion_corrector_core PUBLIC
   Eigen3::Eigen
   ${sensor_msgs_TARGETS}

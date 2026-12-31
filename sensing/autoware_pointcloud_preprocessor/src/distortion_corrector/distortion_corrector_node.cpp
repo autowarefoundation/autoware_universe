@@ -143,27 +143,13 @@ void DistortionCorrectorComponent::pointcloud_callback(PointCloud2::UniquePtr po
   }
   const auto lidar_to_base_link = lidar_to_base_link_.value_or(identity_transform(base_frame_));
 
-  if (update_azimuth_and_distance_ && !angle_conversion_opt_.has_value()) {
-    const auto angle_conversion =
-      distortion_corrector_->try_compute_angle_conversion(*pointcloud_msg);
-    if (angle_conversion.has_value()) {
-      angle_conversion_opt_ = *angle_conversion;
-      RCLCPP_INFO(
-        this->get_logger(),
-        "Success to get the conversion formula between Cartesian coordinates and LiDAR azimuth "
-        "coordinates");
-    } else {
-      RCLCPP_WARN_STREAM_THROTTLE(
-        this->get_logger(), *this->get_clock(), 10000 /* ms */, angle_conversion.error());
-      RCLCPP_ERROR_STREAM_THROTTLE(
-        this->get_logger(), *this->get_clock(), 10000 /* ms */,
-        "Failed to get the angle conversion between Cartesian coordinates and LiDAR azimuth "
-        "coordinates. This pointcloud will not update azimuth and distance");
-    }
-  }
+  update_angle_conversion(*pointcloud_msg);
 
+  // Without the transform, the cloud passes as one in the base frame, for which the corrector
+  // refuses to update azimuth and distance. They are left alone until it resolves.
   const auto undistortion_result = distortion_corrector_->undistort_pointcloud(
-    use_imu_, angle_conversion_opt_, lidar_to_base_link, *pointcloud_msg);
+    use_imu_, lidar_to_base_link_.has_value() ? angle_conversion_opt_ : std::nullopt,
+    lidar_to_base_link, *pointcloud_msg);
   log_undistortion_result(undistortion_result, *pointcloud_msg);
 
   const rclcpp::Time stamp(pointcloud_msg->header.stamp);
@@ -193,6 +179,27 @@ void DistortionCorrectorComponent::pointcloud_callback(PointCloud2::UniquePtr po
     update_azimuth_and_distance_, timestamp_mismatch_fraction_threshold_);
 
   publish_diagnostics({latency_diagnostics, distortion_corrector_diagnostics});
+}
+
+void DistortionCorrectorComponent::update_angle_conversion(PointCloud2 & pointcloud)
+{
+  if (!update_azimuth_and_distance_ || angle_conversion_opt_.has_value()) return;
+
+  const auto angle_conversion = distortion_corrector_->try_compute_angle_conversion(pointcloud);
+  if (angle_conversion.has_value()) {
+    angle_conversion_opt_ = *angle_conversion;
+    RCLCPP_INFO(
+      this->get_logger(),
+      "Success to get the conversion formula between Cartesian coordinates and LiDAR azimuth "
+      "coordinates");
+  } else {
+    RCLCPP_WARN_STREAM_THROTTLE(
+      this->get_logger(), *this->get_clock(), 10000 /* ms */, angle_conversion.error());
+    RCLCPP_ERROR_STREAM_THROTTLE(
+      this->get_logger(), *this->get_clock(), 10000 /* ms */,
+      "Failed to get the angle conversion between Cartesian coordinates and LiDAR azimuth "
+      "coordinates. This pointcloud will not update azimuth and distance");
+  }
 }
 
 void DistortionCorrectorComponent::log_undistortion_result(
