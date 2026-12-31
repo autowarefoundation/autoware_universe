@@ -24,6 +24,7 @@
       - obstacle_ttc
       - obstacle_pet
       - obstacle_drac
+      - obstacle_overlap_count
       - modified_goal_longitudinal_deviation
       - modified_goal_lateral_deviation
       - modified_goal_yaw_deviation
@@ -54,6 +55,7 @@
       - obstacle_ttc
       - obstacle_pet
       - obstacle_drac
+      - obstacle_overlap_count
       - modified_goal_longitudinal_deviation
       - modified_goal_lateral_deviation
       - modified_goal_yaw_deviation
@@ -72,12 +74,13 @@
 
     obstacle: # parameters for obstacle metrics calculation
       worst_only: true # if true, only the worst obstacle metric value is published
-      use_ego_traj_vel: false # if true, the planned trajectory velocity is used
+      use_ego_traj_vel: true # use planned trajectory velocity for TTC and PET, or current ego velocity if false
       collision_thr_m: 0.0 # [m] distance threshold to consider a collision occurs between object footprints and ego trajectory footprints
-      stop_velocity_mps: 0.2777 # [m/s] velocity threshold to consider the object or ego is static, used for speed up the calculation
+      stop_velocity_mps: 0.2777 # [m/s] skip TTC, PET and DRAC below this ego speed
 
       min_time_interval_s: 0.05 # [s] minimum time interval between two successive points to use for ego trajectory resampling to save calculation.
       min_spatial_interval_m: 0.1 # [m] minimum spatial interval between two successive points to use for ego trajectory resampling to save calculation.
+      max_relative_displacement_m: 0.1 # [m] target relative travel between footprint contact checks
 
     stop_decision:
       topic_prefix: /planning/planning_factors/ # topic prefix for planning factors

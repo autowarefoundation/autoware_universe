@@ -52,7 +52,9 @@ public:
    * @brief update the accumulator with new value-based metrics
    * @param value new metric data to add to the accumulator
    */
-  void update(const double value);
+  void update(const double value, unsigned int count = 1);
+
+  void updateDrac(double value, unsigned int count = 1);
 
   /**
    * @brief get the output json data for the OutputMetric
@@ -65,6 +67,7 @@ private:
   Accumulator<double> max_accumulator_;
   Accumulator<long double> mean_accumulator_;
   unsigned int count_ = 0;
+  bool has_infinite_drac_ = false;
 };
 
 }  // namespace planning_diagnostics

@@ -168,7 +168,7 @@ public:
     const std::shared_ptr<const Odometry> ego_state_ptr, const std::string & module_name);
 
   /**
-   * @brief add obstacle metric for a specific object
+   * @brief add an obstacle reading to the message and record the worst value for JSON output
    * @param [in] metric the obstacle metric type
    * @param [in] metric_stat the metric statistics
    * @param [in] object_name the object identifier (e.g., "worst" or object UUID)
