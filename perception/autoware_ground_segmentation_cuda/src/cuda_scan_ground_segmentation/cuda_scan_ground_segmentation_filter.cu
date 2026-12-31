@@ -642,7 +642,9 @@ struct NonGroundChecker
 {
   CUDA_HOSTDEV bool operator()(const ClassifiedPointType & p) const
   {
-    return (p.type != PointType::GROUND);
+    // Only the points classified as obstacles, as the CPU scan_ground_filter: the unclassified
+    // (INIT) and OUT_OF_RANGE points are neither ground nor obstacle
+    return (p.type == PointType::NON_GROUND);
   }
 };
 
