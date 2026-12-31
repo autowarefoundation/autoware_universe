@@ -52,7 +52,7 @@ bool is_rear_impact(
     return false;  // Transverse or opposing motion.
   }
   const auto behind = [&](double x, double y) {
-    return project(*previous.polygon, x, y).max <= project(*ego.polygon, x, y).min;
+    return project(*previous.polygon, {x, y}).max <= project(*ego.polygon, {x, y}).min;
   };
   if (behind(ux, uy)) {
     return true;
@@ -89,7 +89,7 @@ double rotation_travel(const Pose & p, const Pose & q, double radius)
 template <typename T>
 Projection swept_projection(const T & from, const T & to, double nx, double ny)
 {
-  const auto bounds = project(*from.polygon, nx, ny);
+  const auto bounds = project(*from.polygon, {nx, ny});
   const double delta = nx * (to.pose.position.x - from.pose.position.x) +
                        ny * (to.pose.position.y - from.pose.position.y);
   return {bounds.min + std::min(0.0, delta), bounds.max + std::max(0.0, delta)};

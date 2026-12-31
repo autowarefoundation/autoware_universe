@@ -27,12 +27,12 @@
 
 namespace planning_diagnostics::obstacle
 {
-Projection project(const Polygon2d & polygon, double nx, double ny)
+Projection project(const Polygon2d & polygon, const Point2d & axis)
 {
   double lo = std::numeric_limits<double>::infinity();
   double hi = -lo;
   for (const auto & p : polygon.outer()) {
-    const double d = nx * p.x() + ny * p.y();
+    const double d = axis.x() * p.x() + axis.y() * p.y();
     lo = std::min(lo, d);
     hi = std::max(hi, d);
   }
@@ -50,14 +50,14 @@ struct Support
   size_t lo = 0;
   size_t hi = 0;
 
-  Projection operator()(double nx, double ny)
+  Projection operator()(const Point2d & axis)
   {
     if (!convex) {
-      return project(polygon, nx, ny);
+      return project(polygon, axis);
     }
     const auto & ring = polygon.outer();
     const size_t n = ring.size() - 1;
-    const auto dot = [&](size_t i) { return nx * ring[i].x() + ny * ring[i].y(); };
+    const auto dot = [&](size_t i) { return axis.x() * ring[i].x() + axis.y() * ring[i].y(); };
     const auto extreme = [&](size_t & i, auto better) {
       const auto improves = [&](size_t j) {
         const double candidate = dot(j);
@@ -69,7 +69,7 @@ struct Support
         // same value. Project the local edge to resolve the tie.
         const double dx = ring[j].x() - ring[i].x();
         const double dy = ring[j].y() - ring[i].y();
-        return better(nx * dx + ny * dy, 0.0);
+        return better(axis.x() * dx + axis.y() * dy, 0.0);
       };
       while (true) {
         const size_t next = i + 1 == n ? 0 : i + 1;
@@ -91,10 +91,9 @@ struct Support
 // says nothing about whether a vehicle enters the other's path from the side.
 bool laterally_separated(const Polygon2d & a, const Polygon2d & b, double yaw)
 {
-  const double nx = -std::sin(yaw);
-  const double ny = std::cos(yaw);
-  const auto ego = project(a, nx, ny);
-  const auto object = project(b, nx, ny);
+  const Point2d axis{-std::sin(yaw), std::cos(yaw)};
+  const auto ego = project(a, axis);
+  const auto object = project(b, axis);
   return ego.max < object.min || object.max < ego.min;
 }
 
@@ -194,11 +193,10 @@ struct ObjectSegmentProjection
 bool clip_axis(
   TimePairs & pairs, EgoSegment ego, ObjectSegmentProjection & projection, Point2d axis)
 {
-  const double nx = axis.x(), ny = axis.y();
-  const auto object_start = projection.start(nx, ny);
-  const auto object_end = projection.finish(nx, ny);
-  const auto ego_start = project(*ego.from.polygon, nx, ny);
-  const auto ego_end = project(*ego.to.polygon, nx, ny);
+  const auto object_start = projection.start(axis);
+  const auto object_end = projection.finish(axis);
+  const auto ego_start = project(*ego.from.polygon, axis);
+  const auto ego_end = project(*ego.to.polygon, axis);
   clip_times(pairs, [&](TimePair t) {
     const double ego_min = ego_start.min + t.ego * (ego_end.min - ego_start.min);
     const double object_max = object_start.max + t.object * (object_end.max - object_start.max);
@@ -277,17 +275,16 @@ bool is_following(
   const ObstacleTrajectoryPoint & object, double stop_velocity_mps)
 {
   const double yaw = tf2::getYaw(ego.pose.orientation);
-  const double nx = -std::sin(yaw);
-  const double ny = std::cos(yaw);
-  const double lateral_motion = nx * (object.pose.position.x - previous.pose.position.x) +
-                                ny * (object.pose.position.y - previous.pose.position.y);
+  const Point2d axis{-std::sin(yaw), std::cos(yaw)};
+  const double lateral_motion = axis.x() * (object.pose.position.x - previous.pose.position.x) +
+                                axis.y() * (object.pose.position.y - previous.pose.position.y);
   const double dt = object.time_from_start_s - previous.time_from_start_s;
   if (std::abs(lateral_motion) > stop_velocity_mps * dt) {
     return false;
   }
   // Exact containment would require perfect alignment for equal-width cars.
-  const auto a = project(*ego.polygon, nx, ny);
-  const auto b = project(*object.polygon, nx, ny);
+  const auto a = project(*ego.polygon, axis);
+  const auto b = project(*object.polygon, axis);
   const double overlap = std::min(a.max, b.max) - std::max(a.min, b.min);
   constexpr double aligned_fraction = 0.9;
   return overlap >= aligned_fraction * std::min(a.max - a.min, b.max - b.min);
@@ -325,7 +322,7 @@ struct SharedPath
     const auto & q = object[k].pose.position;
     const double yaw = tf2::getYaw(host.pose.orientation);
     // Adjacent traffic grazing the edge of the path is not an offset follower.
-    const auto corridor = project(*host.polygon, -std::sin(yaw), std::cos(yaw));
+    const auto corridor = project(*host.polygon, {-std::sin(yaw), std::cos(yaw)});
     const double lateral = q.y * std::cos(yaw) - q.x * std::sin(yaw);
     if (lateral < corridor.min || lateral > corridor.max) {
       return false;
@@ -488,19 +485,34 @@ struct SharedPath
     return window;
   }
 
-  // Simultaneous occupancy invalidates PET for this object.
-  static bool include_gap(double gap, bool allow_ego_first, double & pet)
+  struct GapSearch
   {
-    if (std::abs(gap) <= 1e-9) {
-      return false;
-    }
-    if (gap > 0.0 || allow_ego_first) {
-      pet = std::min(pet, std::abs(gap));
-    }
-    return true;
-  }
+    bool allow_ego_first;
+    double pet;
 
-  bool improve_gap(size_t k, bool allow_ego_first, double & pet) const
+    // Simultaneous occupancy invalidates PET for this object.
+    bool include_gap(double gap)
+    {
+      if (std::abs(gap) <= 1e-9) {
+        return false;
+      }
+      if (gap > 0.0 || allow_ego_first) {
+        pet = std::min(pet, std::abs(gap));
+      }
+      return true;
+    }
+
+    bool can_improve(EgoSegment host, ObjectSegment target) const
+    {
+      if (!allow_ego_first && host.to.time_from_start_s < target.from.time_from_start_s) {
+        return false;
+      }
+      return host.from.time_from_start_s - target.to.time_from_start_s < pet &&
+             target.from.time_from_start_s - host.to.time_from_start_s < pet;
+    }
+  };
+
+  bool improve_gap(size_t k, GapSearch & search) const
   {
     auto & a = object[k - 1];
     auto & b = object[k];
@@ -517,26 +529,17 @@ struct SharedPath
         break;
       }
 
-      if (!can_improve({e0, e1}, {a, b}, allow_ego_first, pet)) {
+      if (!search.can_improve({e0, e1}, {a, b})) {
         continue;
       }
       a.setPolygon(shape);
       b.setPolygon(shape);
       const double gap = signed_time_gap({e0, e1}, {a, b}, horizon);
-      if (!include_gap(gap, allow_ego_first, pet)) {
+      if (!search.include_gap(gap)) {
         return false;
       }
     }
     return true;
-  }
-
-  static bool can_improve(EgoSegment host, ObjectSegment target, bool allow_ego_first, double pet)
-  {
-    if (!allow_ego_first && host.to.time_from_start_s < target.from.time_from_start_s) {
-      return false;
-    }
-    return host.from.time_from_start_s - target.to.time_from_start_s < pet &&
-           target.from.time_from_start_s - host.to.time_from_start_s < pet;
   }
 
   bool evaluate(const Run & run, double & pet) const
@@ -552,17 +555,23 @@ struct SharedPath
         stop_velocity_mps * (b.time_from_start_s - a.time_from_start_s)) {
         continue;
       }
-      if (!improve_gap(k, window.allows_ego_first(k), pet)) {
+      GapSearch search{window.allows_ego_first(k), pet};
+      if (!improve_gap(k, search)) {
         return false;
       }
+      pet = search.pet;
     }
     return true;
   }
 };
 
-bool has_motion(const Samples & object, double speed, double stop_velocity_mps)
+}  // namespace
+
+bool Encounter::has_motion() const
 {
-  if (speed > stop_velocity_mps) {
+  const auto & object = samples;
+  const double stop_velocity_mps = params.stop_velocity_mps;
+  if (predict.speed > stop_velocity_mps) {
     return true;
   }
   const double horizon = object.back().time_from_start_s;
@@ -576,12 +585,11 @@ bool has_motion(const Samples & object, double speed, double stop_velocity_mps)
     return calc_distance2d(p.pose, object.front().pose) > min_motion;
   });
 }
-}  // namespace
 
 double Encounter::calculate_pet(const EgoPath & ego) const
 {
   const double stop_velocity_mps = params.stop_velocity_mps;
-  if (!has_motion(samples, predict.speed, stop_velocity_mps)) {
+  if (!has_motion()) {
     return std::numeric_limits<double>::infinity();
   }
   for (auto & sample : samples) {

@@ -77,6 +77,7 @@ struct Encounter
   void find_overlaps(const EgoPath & ego, ObstacleTrajectoryPoint & point) const;
   bool ignore_rear_contact(
     const EgoPath & path, const EgoPath & ego, const Contact & contact) const;
+  bool has_motion() const;
   double calculate_pet(const EgoPath & ego) const;
   double calculate_drac(const EgoPath & path) const;
 };
@@ -105,7 +106,7 @@ struct Projection
   double max;
 };
 
-Projection project(const Polygon2d & polygon, double nx, double ny);
+Projection project(const Polygon2d & polygon, const Point2d & axis);
 EgoTrajectoryPoint interpolate_ego(
   const EgoTrajectoryPoint & a, const EgoTrajectoryPoint & b, double t);
 bool is_rear_impact(
