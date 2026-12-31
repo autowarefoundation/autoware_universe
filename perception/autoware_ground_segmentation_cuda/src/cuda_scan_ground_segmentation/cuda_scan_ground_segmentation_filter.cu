@@ -716,6 +716,7 @@ void CudaScanGroundSegmentationFilter::extractPoints(
   output.data = cuda_blackboard::make_unique<uint8_t[]>(output_size * output.point_step);
   output.height = 1;
   output.width = output_size;
+  output.row_step = output.width * output.point_step;
 
   // Get the points
   CHECK_CUDA_ERROR(
@@ -806,6 +807,7 @@ void CudaScanGroundSegmentationFilter::removeOutliers(
 
   dev_input_points_->height = 1;
   dev_input_points_->width = remain_size;
+  dev_input_points_->row_step = dev_input_points_->width * dev_input_points_->point_step;
   dev_input_points_->data =
     cuda_blackboard::make_unique<uint8_t[]>(remain_size * dev_input_points_->point_step);
 
