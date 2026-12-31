@@ -14,6 +14,8 @@
 
 #include "autoware/cuda_pointcloud_preprocessor/cuda_pointcloud_preprocessor_node.hpp"
 
+#include "autoware/cuda_pointcloud_preprocessor/crop_box_parameters.hpp"
+#include "autoware/cuda_pointcloud_preprocessor/filter_diagnostics.hpp"
 #include "autoware/cuda_pointcloud_preprocessor/memory.hpp"
 #include "autoware/cuda_pointcloud_preprocessor/point_types.hpp"
 #include "autoware/cuda_pointcloud_preprocessor/queue_bounds.hpp"
@@ -172,38 +174,7 @@ CudaPointcloudPreprocessorNode::CudaPointcloudPreprocessorNode(
   timestamp_mismatch_fraction_threshold_ =
     declare_parameter<double>("timestamp_mismatch_fraction_threshold");
 
-  const auto crop_box_min_x_vector = declare_parameter<std::vector<double>>("crop_box.min_x");
-  const auto crop_box_min_y_vector = declare_parameter<std::vector<double>>("crop_box.min_y");
-  const auto crop_box_min_z_vector = declare_parameter<std::vector<double>>("crop_box.min_z");
-
-  const auto crop_box_max_x_vector = declare_parameter<std::vector<double>>("crop_box.max_x");
-  const auto crop_box_max_y_vector = declare_parameter<std::vector<double>>("crop_box.max_y");
-  const auto crop_box_max_z_vector = declare_parameter<std::vector<double>>("crop_box.max_z");
-  const auto crop_box_negative_vector = declare_parameter<std::vector<bool>>("crop_box.negative");
-
-  if (
-    crop_box_min_x_vector.size() != crop_box_min_y_vector.size() ||
-    crop_box_min_x_vector.size() != crop_box_min_z_vector.size() ||
-    crop_box_min_x_vector.size() != crop_box_max_x_vector.size() ||
-    crop_box_min_x_vector.size() != crop_box_max_y_vector.size() ||
-    crop_box_min_x_vector.size() != crop_box_max_z_vector.size() ||
-    crop_box_min_x_vector.size() != crop_box_negative_vector.size()) {
-    throw std::runtime_error("Crop box parameters must have the same size");
-  }
-
-  std::vector<CropBoxParameters> crop_box_parameters;
-
-  for (std::size_t i = 0; i < crop_box_min_x_vector.size(); i++) {
-    CropBoxParameters parameters{};
-    parameters.min_x = static_cast<float>(crop_box_min_x_vector.at(i));
-    parameters.min_y = static_cast<float>(crop_box_min_y_vector.at(i));
-    parameters.min_z = static_cast<float>(crop_box_min_z_vector.at(i));
-    parameters.max_x = static_cast<float>(crop_box_max_x_vector.at(i));
-    parameters.max_y = static_cast<float>(crop_box_max_y_vector.at(i));
-    parameters.max_z = static_cast<float>(crop_box_max_z_vector.at(i));
-    parameters.negative = static_cast<bool>(crop_box_negative_vector.at(i));
-    crop_box_parameters.push_back(parameters);
-  }
+  const auto crop_box_parameters = declare_crop_box_parameters(*this);
 
   // Publisher
   pub_ =
@@ -505,30 +476,10 @@ void CudaPointcloudPreprocessorNode::publishDiagnostics(
     angular_velocity_queue_.size(), input_bounds_params_.max_imu_queue_size,
     latest_input_bounds_status_.dropped_imu_count, stats.max_points_per_ring);
 
-  diagnostics_interface_->clear();
-
-  std::vector<std::shared_ptr<const autoware::pointcloud_preprocessor::DiagnosticsBase>>
-    diagnostics = {
-      latency_diag, pass_rate_diag, crop_box_diag, distortion_corrector_diag, input_bounds_diag};
-
-  int worst_level = diagnostic_msgs::msg::DiagnosticStatus::OK;
-  std::string message;
-
-  for (const auto & diag : diagnostics) {
-    diag->add_to_interface(*diagnostics_interface_);
-    if (const auto status = diag->evaluate_status(); status.has_value()) {
-      worst_level = std::max(worst_level, status->first);
-      if (!message.empty()) {
-        message += " / ";
-      }
-      message += status->second;
-    }
-  }
-  if (message.empty()) {
-    message = "CudaPointcloudPreprocessor operating normally";
-  }
-  diagnostics_interface_->update_level_and_message(static_cast<int8_t>(worst_level), message);
-  diagnostics_interface_->publish(this->get_clock()->now());
+  publish_diagnostics(
+    *diagnostics_interface_,
+    {latency_diag, pass_rate_diag, crop_box_diag, distortion_corrector_diag, input_bounds_diag},
+    "CudaPointcloudPreprocessor operating normally", this->get_clock()->now());
 
   debug_publisher_->publish<autoware_internal_debug_msgs::msg::Float64Stamped>(
     "debug/processing_time_ms", processing_time_ms);

@@ -20,6 +20,8 @@
 
 #include <cuda_runtime.h>
 
+#include <cstdint>
+
 namespace autoware::cuda_pointcloud_preprocessor
 {
 void ringKeysLaunch(
@@ -39,6 +41,20 @@ void cropBoxLaunch(
   InputPointType * d_points, std::uint32_t * output_crop_mask, std::uint8_t * output_nan_mask,
   int num_points, const CropBoxParameters * crop_box_parameters_ptr, int num_crop_boxes,
   int threads_per_block, int blocks_per_grid, cudaStream_t & stream);
+
+/// As above, for points of any layout with float x, y and z. Each point is moved by `transform`
+/// into the frame of the crop boxes before the test; `data` is not modified. Entries of the masks
+/// that are not set are left as they are, so both must be zeroed first.
+void cropBoxLaunch(
+  const std::uint8_t * data, const PointCloud2Layout & layout, const TransformStruct & transform,
+  std::uint32_t * output_crop_mask, std::uint8_t * output_nan_mask, int num_points,
+  const CropBoxParameters * crop_box_parameters_ptr, int num_crop_boxes, int threads_per_block,
+  int blocks_per_grid, cudaStream_t stream);
+
+/// Applies `transform` to x, y and z of every point in `data`, leaving the other fields untouched.
+void transformPointsInPlaceLaunch(
+  std::uint8_t * data, const PointCloud2Layout & layout, const TransformStruct & transform,
+  int num_points, int threads_per_block, int blocks_per_grid, cudaStream_t stream);
 
 void combineMasksLaunch(
   const std::uint32_t * mask1, const std::uint32_t * mask2, int num_points,
