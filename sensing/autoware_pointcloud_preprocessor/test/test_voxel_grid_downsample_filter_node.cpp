@@ -22,6 +22,7 @@
 #include <gtest/gtest.h>
 #include <pcl_conversions/pcl_conversions.h>
 
+#include <limits>
 #include <memory>
 
 using autoware::point_types::PointXYZIRC;
@@ -112,6 +113,39 @@ TEST(VoxelGridDownsampleFilterTest, KeepsInputFrameWithoutTransform)
   EXPECT_FLOAT_EQ(result[0].x, 0.3F);
   EXPECT_FLOAT_EQ(result[0].y, 0.5F);
   EXPECT_FLOAT_EQ(result[0].z, 0.5F);
+}
+
+TEST(VoxelGridDownsampleFilterTest, DropsPointsWithNonFiniteCoordinate)
+{
+  auto node = make_node();
+  for (const float invalid :
+       {std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity()}) {
+    for (const auto axis : {&PointXYZIRC::x, &PointXYZIRC::y, &PointXYZIRC::z}) {
+      // Arrange: the two valid points and one point where a single coordinate is not finite
+      pcl::PointCloud<PointXYZIRC> cloud;
+      pcl::fromROSMsg(*make_input(), cloud);
+      PointXYZIRC p = cloud.front();
+      p.*axis = invalid;
+      cloud.push_back(p);
+      auto input = std::make_shared<PointCloud2>();
+      pcl::toROSMsg(cloud, *input);
+      SCOPED_TRACE(testing::Message() << "point (" << p.x << ", " << p.y << ", " << p.z << ")");
+
+      // Act
+      PointCloud2 output;
+      node->faster_filter(input, nullptr, output, TransformInfo{});
+
+      // Assert: the same centroid as without that point
+      pcl::PointCloud<PointXYZIRC> result;
+      pcl::fromROSMsg(output, result);
+      EXPECT_EQ(result.size(), 1U);
+      for (const auto & centroid : result) {
+        EXPECT_FLOAT_EQ(centroid.x, 0.3F);
+        EXPECT_FLOAT_EQ(centroid.y, 0.5F);
+        EXPECT_FLOAT_EQ(centroid.z, 0.5F);
+      }
+    }
+  }
 }
 
 int main(int argc, char ** argv)
