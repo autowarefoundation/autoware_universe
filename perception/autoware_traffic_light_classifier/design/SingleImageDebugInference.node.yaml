@@ -28,4 +28,10 @@ param_values:
     default: ""
 
 # processes
-processes: []
+processes:
+  # loads the image at start-up; each crop selected in the OpenCV window is classified until 'q' shuts the node down
+  - name: classify_image
+    trigger_conditions:
+      - once: null
+    outcomes:
+      - terminal: null

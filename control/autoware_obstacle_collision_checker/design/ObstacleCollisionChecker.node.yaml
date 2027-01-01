@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 
 # node information
 name: ObstacleCollisionChecker.node
@@ -13,20 +13,37 @@ launch:
 
 # interfaces
 subscribers:
-  - name: lanelet_map_bin
-    message_type: autoware_map_msgs/msg/LaneletMapBin
+  - name: ros_transform
+    message_type: tf2_msgs/msg/TFMessage
+    global: /tf
+  - name: ros_transform_static
+    message_type: tf2_msgs/msg/TFMessage
+    global: /tf_static
   - name: obstacle_pointcloud
     message_type: sensor_msgs/msg/PointCloud2
+    remap_target: input/obstacle_pointcloud
   - name: reference_trajectory
     message_type: autoware_planning_msgs/msg/Trajectory
+    remap_target: input/reference_trajectory
   - name: predicted_trajectory
     message_type: autoware_planning_msgs/msg/Trajectory
+    remap_target: input/predicted_trajectory
   - name: odometry
     message_type: nav_msgs/msg/Odometry
+    remap_target: input/odometry
 
 publishers:
-  - name: collision_status
-    message_type: std_msgs/msg/Bool
+  - name: diagnostics
+    message_type: diagnostic_msgs/msg/DiagnosticArray
+    global: /diagnostics
+  - name: marker_array
+    message_type: visualization_msgs/msg/MarkerArray
+    remap_target: debug/marker/marker_array
+    debug: true
+  - name: processing_time_ms
+    message_type: diagnostic_msgs/msg/DiagnosticStatus
+    remap_target: ~/debug/processing_time_ms
+    debug: true
 
 # parameters
 param_files:
@@ -39,6 +56,8 @@ param_values: []
 processes:
   - name: check_obstacle
     trigger_conditions:
-      - on_input: obstacle_pointcloud
+      - periodic: 10.0 # Hz (update_rate)
     outcomes:
-      - to_output: collision_status
+      - to_output: diagnostics
+      - to_output: marker_array
+      - to_output: processing_time_ms

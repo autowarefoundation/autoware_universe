@@ -31,10 +31,13 @@ publishers:
     message_type: autoware_perception_msgs/msg/PredictedObjects
     qos:
       reliability: reliable
-      durability: transient_local
+      durability: volatile
   - name: diagnostics
     message_type: diagnostic_msgs/msg/DiagnosticArray
     global: /diagnostics
+    qos:
+      reliability: reliable
+      durability: volatile
 
 # parameters
 param_files:

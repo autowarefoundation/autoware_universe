@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 
 # node information
 name: ControlValidator.node
@@ -19,6 +19,7 @@ subscribers:
     message_type: nav_msgs/msg/Odometry
   - name: operation_mode_state
     message_type: autoware_adapi_v1_msgs/msg/OperationModeState
+    remap_target: ~/input/operational_mode_state
   - name: measured_acceleration
     message_type: geometry_msgs/msg/AccelWithCovarianceStamped
   - name: trajectory
@@ -31,6 +32,24 @@ subscribers:
 publishers:
   - name: validation_status
     message_type: autoware_control_validator/msg/ControlValidatorStatus
+  - name: diagnostics
+    message_type: diagnostic_msgs/msg/DiagnosticArray
+    global: /diagnostics
+  - name: markers
+    message_type: visualization_msgs/msg/MarkerArray
+    debug: true
+  - name: debug/marker
+    message_type: visualization_msgs/msg/MarkerArray
+    remap_target: ~/debug/marker
+    debug: true
+  - name: virtual_wall
+    message_type: visualization_msgs/msg/MarkerArray
+    remap_target: ~/virtual_wall
+    debug: true
+  - name: debug/processing_time_ms
+    message_type: autoware_internal_debug_msgs/msg/Float64Stamped
+    remap_target: ~/debug/processing_time_ms
+    debug: true
 
 # parameters
 param_files:
@@ -46,3 +65,4 @@ processes:
       - on_input: control_cmd
     outcomes:
       - to_output: validation_status
+      - to_output: diagnostics

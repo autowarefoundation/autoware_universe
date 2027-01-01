@@ -25,6 +25,9 @@ publishers:
     message_type: autoware_adapi_v1_msgs/msg/OperationModeState
     description: Operation mode state for the API, availability flags masked by the system availability.
     remap_target: /api/operation_mode/state
+    qos:
+      reliability: reliable
+      durability: transient_local
 
 servers:
   - name: change_to_stop

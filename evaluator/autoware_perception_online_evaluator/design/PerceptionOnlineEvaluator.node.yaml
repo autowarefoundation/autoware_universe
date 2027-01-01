@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 # node information
 name: PerceptionOnlineEvaluator.node
 package:
@@ -8,6 +8,7 @@ launch:
   plugin: autoware::perception_diagnostics::PerceptionOnlineEvaluatorNode
   executable: autoware_perception_online_evaluator_node
   node_output: screen
+debug: true
 # interfaces
 subscribers:
   - name: objects

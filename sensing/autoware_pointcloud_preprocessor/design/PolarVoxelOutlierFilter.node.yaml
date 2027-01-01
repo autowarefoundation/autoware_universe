@@ -1,0 +1,49 @@
+autoware_system_design_format: 0.4.1
+
+# node information
+name: PolarVoxelOutlierFilter.node
+
+package:
+  name: autoware_pointcloud_preprocessor
+  provider: autoware
+
+launch:
+  plugin: autoware::pointcloud_preprocessor::PolarVoxelOutlierFilterComponent
+  executable: polar_voxel_outlier_filter_node
+  node_output: screen
+
+# interfaces
+subscribers:
+  - name: ros_transform
+    message_type: tf2_msgs/msg/TFMessage
+    global: /tf
+  - name: input
+    message_type: sensor_msgs/msg/PointCloud2
+    remap_target: input
+
+publishers:
+  - name: output
+    message_type: sensor_msgs/msg/PointCloud2
+    remap_target: output
+    qos:
+      reliability: best_effort
+      durability: volatile
+  - name: diagnostics
+    message_type: diagnostic_msgs/msg/DiagnosticArray
+    global: /diagnostics
+
+# parameters
+param_files:
+  - name: param_file
+    default: config/polar_voxel_outlier_filter_node.param.yaml
+
+param_values: []
+
+# processes
+processes:
+  - name: filter
+    trigger_conditions:
+      - on_input: input
+    outcomes:
+      - to_output: output
+      - to_output: diagnostics

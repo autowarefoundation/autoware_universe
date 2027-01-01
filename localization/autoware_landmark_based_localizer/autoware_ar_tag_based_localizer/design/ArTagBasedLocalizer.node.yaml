@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 # node information
 name: ArTagBasedLocalizer.node
 package:
@@ -23,12 +23,15 @@ publishers:
   - name: image
     message_type: sensor_msgs/msg/Image
     remap_target: ~/debug/image
+    debug: true
   - name: mapped_tag
     message_type: visualization_msgs/msg/MarkerArray
     remap_target: ~/debug/mapped_tag
+    debug: true
   - name: detected_tag
     message_type: geometry_msgs/msg/PoseArray
     remap_target: ~/debug/detected_tag
+    debug: true
   - name: diagnostics
     message_type: diagnostic_msgs/msg/DiagnosticArray
     global: /diagnostics

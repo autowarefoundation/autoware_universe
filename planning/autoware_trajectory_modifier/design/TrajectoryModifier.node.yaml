@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 # node information
 name: TrajectoryModifier.node
 package:
@@ -9,29 +9,89 @@ launch:
   executable: autoware_trajectory_modifier_node
 # interfaces
 subscribers:
-  - name: candidate_trajectories
+  - name: trajectories
     message_type: autoware_internal_planning_msgs/msg/CandidateTrajectories
+  - name: odometry
+    message_type: nav_msgs/msg/Odometry
+  - name: acceleration
+    message_type: geometry_msgs/msg/AccelWithCovarianceStamped
+  - name: objects
+    message_type: autoware_perception_msgs/msg/PredictedObjects
+  - name: pointcloud
+    message_type: sensor_msgs/msg/PointCloud2
+  - name: route
+    message_type: autoware_planning_msgs/msg/LaneletRoute
+  - name: traffic_signals
+    message_type: autoware_perception_msgs/msg/TrafficLightGroupArray
+  - name: vector_map
+    message_type: autoware_map_msgs/msg/LaneletMapBin
+  - name: external_velocity_limit_mps
+    message_type: autoware_internal_planning_msgs/msg/VelocityLimit
 publishers:
-  - name: candidate_trajectories
+  - name: trajectory
+    message_type: autoware_planning_msgs/msg/Trajectory
+  - name: trajectories
     message_type: autoware_internal_planning_msgs/msg/CandidateTrajectories
+  - name: current_velocity_limit_mps
+    message_type: autoware_internal_planning_msgs/msg/VelocityLimit
+    qos:
+      reliability: reliable
+      durability: transient_local
   - name: processing_time_detail
     message_type: autoware_internal_debug_msgs/msg/ProcessingTimeTree
-    remap_target: ~/debug/processing_time_detail
-  - name: cluster_points
+    remap_target: ~/debug/processing_time_detail_ms
+    debug: true
+  - name: processing_time
+    message_type: autoware_internal_debug_msgs/msg/Float64Stamped
+    remap_target: ~/debug/processing_time_ms
+    debug: true
+  - name: filtered_points
     message_type: sensor_msgs/msg/PointCloud2
-    remap_target: ~/obstacle_stop/debug/cluster_points
+    remap_target: ~/obstacle_stop/debug/filtered_points
+    debug: true
   - name: marker
     message_type: visualization_msgs/msg/MarkerArray
     remap_target: ~/obstacle_stop/debug/marker
+    debug: true
+  - name: planning_factors/modifier_obstacle_stop
+    message_type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    remap_target: /planning/planning_factors/modifier_obstacle_stop
+  - name: planning_factors/modifier_surround_obstacle_stop
+    message_type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    remap_target: /planning/planning_factors/modifier_surround_obstacle_stop
+  - name: planning_factors/modifier_traffic_light_stop
+    message_type: autoware_internal_planning_msgs/msg/PlanningFactorArray
+    remap_target: /planning/planning_factors/modifier_traffic_light_stop
 # parameters
 param_files:
   - name: trajectory_modifier_param
     default: config/trajectory_modifier.param.yaml
+  - name: common_param
+    default: $(find-pkg-share autoware_core_planning)/config/common.param.yaml
+  - name: elastic_band_param
+    default: config/trajectory_smoothing/elastic_band_smoother.param.yaml
+  - name: trajectory_point_fixer_param
+    default: config/plugins/trajectory_point_fixer.param.yaml
+  - name: trajectory_extender_param
+    default: config/plugins/trajectory_extender.param.yaml
+  - name: trajectory_spline_smoother_param
+    default: config/plugins/trajectory_spline_smoother.param.yaml
+  - name: trajectory_qp_smoother_param
+    default: config/plugins/trajectory_qp_smoother.param.yaml
+  - name: trajectory_velocity_optimizer_param
+    default: config/plugins/trajectory_velocity_optimizer.param.yaml
+  - name: trajectory_kinematic_feasibility_enforcer_param
+    default: config/plugins/trajectory_kinematic_feasibility_enforcer.param.yaml
+  - name: trajectory_mpt_optimizer_param
+    default: config/plugins/trajectory_mpt_optimizer.param.yaml
+  - name: trajectory_temporal_mpt_optimizer_param
+    default: config/plugins/trajectory_temporal_mpt_optimizer.param.yaml
 param_values: []
 # processes
 processes:
-  - name: modify_trajectory
+  - name: modify_trajectories
     trigger_conditions:
-      - on_input: candidate_trajectories
+      - on_input: trajectories
     outcomes:
-      - to_output: candidate_trajectories
+      - to_output: trajectory
+      - to_output: trajectories

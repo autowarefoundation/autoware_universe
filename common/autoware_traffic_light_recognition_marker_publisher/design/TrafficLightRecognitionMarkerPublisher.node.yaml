@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 
 # node information
 name: TrafficLightRecognitionMarkerPublisher.node
@@ -10,6 +10,8 @@ package:
 launch:
   plugin: autoware::traffic_light_recognition_marker_publisher::TrafficLightRecognitionMarkerPublisher
   executable: autoware_traffic_light_recognition_marker_publisher_node
+
+debug: true
 
 # interfaces
 subscribers:

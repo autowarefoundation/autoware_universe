@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 
 # node information
 name: RawVehicleCmdConverter.node
@@ -32,14 +32,33 @@ subscribers:
 publishers:
   - name: actuation_cmd
     message_type: tier4_vehicle_msgs/msg/ActuationCommandStamped
+    qos:
+      reliability: reliable
+      durability: volatile
   - name: steering_status
     message_type: autoware_vehicle_msgs/msg/SteeringReport
+    qos:
+      reliability: reliable
+      durability: volatile
   - name: control_component_latency
     message_type: autoware_internal_debug_msgs/msg/Float64Stamped
-  - name: compensated_control_cmd
+    qos:
+      reliability: reliable
+      durability: volatile
+  - name: debug/compensated_control_cmd
     message_type: autoware_control_msgs/msg/Control
-  - name: steer_pid
+    remap_target: /vehicle/raw_vehicle_cmd_converter/debug/compensated_control_cmd
+    debug: true
+    qos:
+      reliability: reliable
+      durability: volatile
+  - name: debug/steer_pid
     message_type: autoware_internal_debug_msgs/msg/Float32MultiArrayStamped
+    remap_target: /vehicle/raw_vehicle_cmd_converter/debug/steer_pid
+    debug: true
+    qos:
+      reliability: reliable
+      durability: volatile
 
 # parameters
 param_files:

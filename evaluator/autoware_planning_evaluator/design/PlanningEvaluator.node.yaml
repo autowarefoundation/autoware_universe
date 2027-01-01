@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 
 # node information
 name: PlanningEvaluator.node
@@ -10,6 +10,8 @@ package:
 launch:
   plugin: planning_diagnostics::PlanningEvaluatorNode
   executable: planning_evaluator
+
+debug: true
 
 # interfaces
 subscribers:

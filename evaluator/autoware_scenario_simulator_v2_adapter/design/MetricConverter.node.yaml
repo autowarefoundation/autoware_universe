@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 # node information
 name: MetricConverter.node
 package:
@@ -8,6 +8,7 @@ launch:
   plugin: autoware::scenario_simulator_v2_adapter::MetricConverter
   executable: autoware_scenario_simulator_v2_adapter_node
   node_output: screen
+debug: true
 # interfaces
 # NOTE: metric subscriptions are created dynamically, one per topic listed in the
 # `metric_topic_list` parameter (defaults shown as representative sockets). For each

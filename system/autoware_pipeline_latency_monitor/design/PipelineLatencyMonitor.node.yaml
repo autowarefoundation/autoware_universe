@@ -24,7 +24,7 @@ publishers:
     global: /diagnostics
   - name: latency
     message_type: autoware_internal_debug_msgs/msg/Float64Stamped
-    remap_target: ~/latency
+    remap_target: ~/output/total_latency_ms
 
 # parameters
 param_files:
@@ -37,7 +37,7 @@ param_values: []
 processes:
   - name: monitor
     trigger_conditions:
-      - on_timer: true
+      - periodic: 10.0 # Hz
     outcomes:
       - to_output: diagnostics
       - to_output: latency

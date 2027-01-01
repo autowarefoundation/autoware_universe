@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 
 # node information
 name: MissionPlanner.node
@@ -29,12 +29,22 @@ publishers:
   - name: route
     message_type: autoware_planning_msgs/msg/LaneletRoute
     remap_target: ~/route
+    qos:
+      reliability: reliable
+      durability: transient_local
   - name: state
     message_type: autoware_planning_msgs/msg/RouteState
     remap_target: ~/state
+    qos:
+      reliability: reliable
+      durability: transient_local
   - name: route_marker
     message_type: visualization_msgs/msg/MarkerArray
     remap_target: ~/debug/route_marker
+    debug: true
+    qos:
+      reliability: reliable
+      durability: transient_local
 
 servers:
   - name: clear_route

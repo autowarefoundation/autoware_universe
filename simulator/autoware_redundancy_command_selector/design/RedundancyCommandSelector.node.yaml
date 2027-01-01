@@ -1,0 +1,107 @@
+autoware_system_design_format: 0.4.0
+
+# node information
+name: RedundancyCommandSelector.node
+
+description: Forwards the commands of the active control unit to the simulated vehicle, standing in for the ECU switch of the vehicle.
+
+package:
+  name: autoware_redundancy_command_selector
+  provider: autoware
+
+launch:
+  plugin: autoware::simulator::redundancy_command_selector::RedundancyCommandSelector
+  executable: redundancy_command_selector_node
+  node_output: screen
+
+# interfaces
+subscribers:
+  - name: main/control_command
+    message_type: autoware_control_msgs/msg/Control
+    remap_target: ~/input/main/control_command
+  - name: main/gear_command
+    message_type: autoware_vehicle_msgs/msg/GearCommand
+    remap_target: ~/input/main/gear_command
+  - name: main/hazard_lights_command
+    message_type: autoware_vehicle_msgs/msg/HazardLightsCommand
+    remap_target: ~/input/main/hazard_lights_command
+  - name: main/turn_indicators_command
+    message_type: autoware_vehicle_msgs/msg/TurnIndicatorsCommand
+    remap_target: ~/input/main/turn_indicators_command
+  - name: sub/control_command
+    message_type: autoware_control_msgs/msg/Control
+    remap_target: ~/input/sub/control_command
+  - name: sub/gear_command
+    message_type: autoware_vehicle_msgs/msg/GearCommand
+    remap_target: ~/input/sub/gear_command
+  - name: sub/hazard_lights_command
+    message_type: autoware_vehicle_msgs/msg/HazardLightsCommand
+    remap_target: ~/input/sub/hazard_lights_command
+  - name: sub/turn_indicators_command
+    message_type: autoware_vehicle_msgs/msg/TurnIndicatorsCommand
+    remap_target: ~/input/sub/turn_indicators_command
+  - name: active_control_unit
+    message_type: tier4_system_msgs/msg/ActiveControlUnit
+    remap_target: ~/input/active_control_unit
+    qos:
+      reliability: reliable
+      durability: transient_local
+
+publishers:
+  - name: control_command
+    message_type: autoware_control_msgs/msg/Control
+    remap_target: ~/output/control_command
+    qos:
+      reliability: reliable
+      durability: volatile
+  - name: gear_command
+    message_type: autoware_vehicle_msgs/msg/GearCommand
+    remap_target: ~/output/gear_command
+    qos:
+      reliability: reliable
+      durability: volatile
+  - name: hazard_lights_command
+    message_type: autoware_vehicle_msgs/msg/HazardLightsCommand
+    remap_target: ~/output/hazard_lights_command
+    qos:
+      reliability: reliable
+      durability: volatile
+  - name: turn_indicators_command
+    message_type: autoware_vehicle_msgs/msg/TurnIndicatorsCommand
+    remap_target: ~/output/turn_indicators_command
+    qos:
+      reliability: reliable
+      durability: volatile
+
+# parameters
+# main_ecu_id and sub_ecu_id come from the control unit information file of the vehicle.
+param_files: []
+
+param_values: []
+
+# processes
+processes:
+  - name: forward_control_command
+    trigger_conditions:
+      - on_input: main/control_command
+      - on_input: sub/control_command
+    outcomes:
+      - to_output: control_command
+  - name: forward_gear_command
+    trigger_conditions:
+      - on_input: main/gear_command
+      - on_input: sub/gear_command
+    outcomes:
+      - to_output: gear_command
+  - name: forward_hazard_lights_command
+    trigger_conditions:
+      - on_input: main/hazard_lights_command
+      - on_input: sub/hazard_lights_command
+    outcomes:
+      - to_output: hazard_lights_command
+  - name: forward_turn_indicators_command
+    trigger_conditions:
+      - on_input: main/turn_indicators_command
+      - on_input: sub/turn_indicators_command
+    outcomes:
+      - to_output: turn_indicators_command

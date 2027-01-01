@@ -29,14 +29,29 @@ subscribers:
 publishers:
   - name: predicted_trajectory
     message_type: autoware_planning_msgs/msg/Trajectory
+    qos:
+      reliability: reliable
+      durability: volatile
   - name: lateral_diagnostic
     message_type: autoware_internal_debug_msgs/msg/Float32MultiArrayStamped
+    qos:
+      reliability: reliable
+      durability: volatile
   - name: slope_angle
     message_type: autoware_internal_debug_msgs/msg/Float32MultiArrayStamped
+    qos:
+      reliability: reliable
+      durability: volatile
   - name: longitudinal_diagnostic
     message_type: autoware_internal_debug_msgs/msg/Float32MultiArrayStamped
+    qos:
+      reliability: reliable
+      durability: volatile
   - name: control_cmd
     message_type: autoware_control_msgs/msg/Control
+    qos:
+      reliability: reliable
+      durability: transient_local
 
 # parameters
 param_files:

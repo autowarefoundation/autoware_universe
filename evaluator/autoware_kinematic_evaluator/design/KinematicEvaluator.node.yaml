@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 # node information
 name: KinematicEvaluator.node
 package:
@@ -8,6 +8,7 @@ launch:
   plugin: autoware::kinematic_diagnostics::KinematicEvaluatorNode
   executable: autoware_kinematic_evaluator_node
   node_output: screen
+debug: true
 # interfaces
 subscribers:
   - name: twist

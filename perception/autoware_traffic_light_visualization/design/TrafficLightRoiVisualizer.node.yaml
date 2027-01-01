@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 
 # node information
 name: TrafficLightRoiVisualizer.node
@@ -11,6 +11,8 @@ launch:
   plugin: autoware::traffic_light::TrafficLightRoiVisualizerNode
   executable: traffic_light_visualization_node
   node_output: screen
+
+debug: true
 
 # interfaces
 # image + rois + rough_rois + traffic_signals are message_filters-synced.

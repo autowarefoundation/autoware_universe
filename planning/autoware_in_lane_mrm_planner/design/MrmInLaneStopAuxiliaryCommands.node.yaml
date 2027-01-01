@@ -1,0 +1,56 @@
+autoware_system_design_format: 0.4.0
+
+# node information
+name: MrmInLaneStopAuxiliaryCommands.node
+
+description: Publishes the fixed gear, hazard lights and turn indicators commands of the in-lane stop command source.
+
+package:
+  name: autoware_in_lane_mrm_planner
+  provider: autoware
+
+launch:
+  plugin: autoware::in_lane_mrm_planner::MrmInLaneStopAuxiliaryCommandsNode
+  executable: mrm_in_lane_stop_auxiliary_commands_node
+  node_output: screen
+
+# interfaces
+subscribers: []
+
+publishers:
+  - name: gear_command
+    message_type: autoware_vehicle_msgs/msg/GearCommand
+    remap_target: ~/output/gear_command
+    qos:
+      reliability: reliable
+      durability: volatile
+  - name: hazard_lights_command
+    message_type: autoware_vehicle_msgs/msg/HazardLightsCommand
+    remap_target: ~/output/hazard_lights_command
+    qos:
+      reliability: reliable
+      durability: volatile
+  - name: turn_indicators_command
+    message_type: autoware_vehicle_msgs/msg/TurnIndicatorsCommand
+    remap_target: ~/output/turn_indicators_command
+    qos:
+      reliability: reliable
+      durability: volatile
+
+# parameters
+param_files: []
+
+param_values:
+  - name: publish_hz
+    type: double
+    default: 10.0
+
+# processes
+processes:
+  - name: publish
+    trigger_conditions:
+      - periodic: 10.0 # Hz (publish_hz)
+    outcomes:
+      - to_output: gear_command
+      - to_output: hazard_lights_command
+      - to_output: turn_indicators_command

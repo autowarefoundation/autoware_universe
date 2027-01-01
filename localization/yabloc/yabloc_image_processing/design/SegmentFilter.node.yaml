@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 # node information
 name: SegmentFilter.node
 package:
@@ -21,9 +21,11 @@ publishers:
   - name: debug_line_segments
     message_type: sensor_msgs/msg/PointCloud2
     remap_target: ~/debug/debug_line_segments
+    debug: true
   - name: projected_image
     message_type: sensor_msgs/msg/Image
     remap_target: ~/debug/projected_image
+    debug: true
 # parameters
 param_files:
   - name: segment_filter_param

@@ -1,7 +1,9 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 
 # node information
 name: TopicStateMonitor.node
+
+description: Monitors the rate and timeout of one topic, or of one transform on /tf or /tf_static, and reports its state to the diagnostics.
 
 package:
   name: autoware_topic_state_monitor
@@ -13,25 +15,38 @@ launch:
   node_output: screen
 
 # interfaces
-# monitors an arbitrary topic (name/type set by the topic/topic_type parameters) via a
-# generic subscription, and reports its state to /diagnostics via diagnostic_updater.
-# the monitored topic has no fixed message type, so only the diagnostics output is modeled.
+# observer of the one topic a parameter set selects, read through a generic subscription.
 subscribers: []
 
 publishers:
   - name: diagnostics
     message_type: diagnostic_msgs/msg/DiagnosticArray
     global: /diagnostics
+    qos:
+      reliability: reliable
+      durability: volatile
 
 # parameters
 param_files: []
 
-param_values: []
+param_values:
+  - name: topic
+    type: string
+    default: ${observed topic}
+    description: Name of the monitored topic.
+  - name: topic_type
+    type: string
+    default: ${observed message_type}
+    description: Message type of the monitored topic.
+  - name: update_rate
+    type: double
+    default: 10.0
+    description: Rate of the state check and the diagnostics update [Hz].
 
 # processes
 processes:
   - name: monitor
     trigger_conditions:
-      - on_timer: true
+      - periodic: ${parameter update_rate}
     outcomes:
       - to_output: diagnostics

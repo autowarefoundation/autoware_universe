@@ -93,15 +93,27 @@ publishers:
   - name: control
     message_type: autoware_control_msgs/msg/Control
     remap_target: ~/output/control
+    qos:
+      reliability: reliable
+      durability: volatile
   - name: gear
     message_type: autoware_vehicle_msgs/msg/GearCommand
     remap_target: ~/output/gear
+    qos:
+      reliability: reliable
+      durability: volatile
   - name: turn_indicators
     message_type: autoware_vehicle_msgs/msg/TurnIndicatorsCommand
     remap_target: ~/output/turn_indicators
+    qos:
+      reliability: reliable
+      durability: volatile
   - name: hazard_lights
     message_type: autoware_vehicle_msgs/msg/HazardLightsCommand
     remap_target: ~/output/hazard_lights
+    qos:
+      reliability: reliable
+      durability: volatile
   - name: source_status
     message_type: tier4_system_msgs/msg/CommandSourceStatus
     remap_target: ~/source/status
@@ -142,6 +154,9 @@ publishers:
     message_type: diagnostic_msgs/msg/DiagnosticArray
     remap_target: /diagnostics
     global: /diagnostics
+    qos:
+      reliability: reliable
+      durability: volatile
 
 servers:
   - name: source_change

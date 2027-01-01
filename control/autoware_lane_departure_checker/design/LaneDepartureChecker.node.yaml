@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 
 # node information
 name: LaneDepartureChecker.node
@@ -25,10 +25,23 @@ subscribers:
     message_type: autoware_planning_msgs/msg/Trajectory
   - name: api_operation_mode_state
     message_type: autoware_adapi_v1_msgs/msg/OperationModeState
+    remap_target: /api/operation_mode/state
+  - name: control_mode
+    message_type: autoware_vehicle_msgs/msg/ControlModeReport
+    remap_target: /vehicle/status/control_mode
 
 publishers:
-  - name: diagnostic
+  - name: diagnostics
+    message_type: diagnostic_msgs/msg/DiagnosticArray
+    global: /diagnostics
+  - name: debug/processing_time_ms_diag
     message_type: diagnostic_msgs/msg/DiagnosticStatus
+    remap_target: ~/debug/processing_time_ms_diag
+    debug: true
+  - name: debug/processing_time_ms
+    message_type: autoware_internal_debug_msgs/msg/Float64Stamped
+    remap_target: ~/debug/processing_time_ms
+    debug: true
 
 # parameters
 param_files:
@@ -41,6 +54,6 @@ param_values: []
 processes:
   - name: check_departure
     trigger_conditions:
-      - on_input: odometry
+      - periodic: 10.0 # Hz (update_rate)
     outcomes:
-      - to_output: diagnostic
+      - to_output: diagnostics

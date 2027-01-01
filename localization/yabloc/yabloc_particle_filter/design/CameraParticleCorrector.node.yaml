@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 # node information
 name: CameraParticleCorrector.node
 package:
@@ -26,21 +26,27 @@ publishers:
   - name: match_image
     message_type: sensor_msgs/msg/Image
     remap_target: ~/debug/match_image
+    debug: true
   - name: cost_map_image
     message_type: sensor_msgs/msg/Image
     remap_target: ~/debug/cost_map_image
+    debug: true
   - name: cost_map_range
     message_type: visualization_msgs/msg/MarkerArray
     remap_target: ~/debug/cost_map_range
+    debug: true
   - name: state_string
     message_type: std_msgs/msg/String
     remap_target: ~/debug/state_string
+    debug: true
   - name: scored_cloud
     message_type: sensor_msgs/msg/PointCloud2
     remap_target: ~/debug/scored_cloud
+    debug: true
   - name: scored_post_cloud
     message_type: sensor_msgs/msg/PointCloud2
     remap_target: ~/debug/scored_post_cloud
+    debug: true
 servers:
   - name: switch_srv
     message_type: std_srvs/srv/SetBool

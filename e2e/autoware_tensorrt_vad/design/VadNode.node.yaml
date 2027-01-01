@@ -1,4 +1,4 @@
-autoware_system_design_format: 0.3.0
+autoware_system_design_format: 0.5.0
 # node information
 name: VadNode.node
 package:
@@ -50,6 +50,7 @@ publishers:
     message_type: autoware_perception_msgs/msg/PredictedObjects
   - name: map
     message_type: visualization_msgs/msg/MarkerArray
+    debug: true
 # parameters
 param_files:
   - name: vad_param
