@@ -89,22 +89,20 @@ protected:
     const sensor_msgs::msg::PointCloud2::ConstSharedPtr & input_cloud,
     sensor_msgs::msg::PointCloud2::UniquePtr & output_cloud, std::uint32_t time_offset_ns) const;
 
-  /// @brief Transform `in` into `out` with a 4x4 matrix (replaces pcl_ros::transformPointCloud).
+  /// @brief Transform `cloud` in place with a 4x4 matrix (replaces pcl_ros::transformPointCloud).
   /// Points with a non-finite coordinate are left unchanged, matching pcl_ros.
-  /// @pre `in` has FLOAT32 `x`, `y` and `z` fields, as every PointXYZIRC cloud does.
+  /// @pre `cloud` has FLOAT32 `x`, `y` and `z` fields, as both output layouts do.
   static void transform_pointcloud(
-    const Eigen::Matrix4f & transform, const sensor_msgs::msg::PointCloud2 & in,
-    sensor_msgs::msg::PointCloud2 & out);
+    const Eigen::Matrix4f & transform, sensor_msgs::msg::PointCloud2 & cloud);
 
   /// @brief Append the points of `src` to `dst`. Both must use the output point layout.
   static void append_pointcloud(
     const sensor_msgs::msg::PointCloud2 & src, sensor_msgs::msg::PointCloud2 & dst);
 
   void correct_pointcloud_motion(
-    const std::unique_ptr<sensor_msgs::msg::PointCloud2> & transformed_cloud_ptr,
+    sensor_msgs::msg::PointCloud2 & cloud,
     const std::vector<builtin_interfaces::msg::Time> & pc_stamps,
     std::unordered_map<builtin_interfaces::msg::Time, Eigen::Matrix4f, TimeHash> & transform_memo,
-    std::unique_ptr<sensor_msgs::msg::PointCloud2> & transformed_delay_compensated_cloud_ptr,
     MotionCompensationStatus * status);
 
 private:
