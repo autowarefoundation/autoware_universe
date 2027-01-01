@@ -125,10 +125,7 @@ std::pair<double, size_t> calcMaxCurvature(const Trajectory & trajectory)
   std::vector<double> curvature_vector;
   calcCurvature(trajectory, curvature_vector);
 
-  const auto max_curvature_it = std::max_element(curvature_vector.begin(), curvature_vector.end());
-  const size_t index = std::distance(curvature_vector.begin(), max_curvature_it);
-
-  return {*max_curvature_it, index};
+  return getAbsMaxValAndIdx(curvature_vector);
 }
 
 void calc_interval_distance(
@@ -200,12 +197,7 @@ std::pair<double, size_t> calcMaxLateralAcceleration(const Trajectory & trajecto
     return {0.0, 0};
   }
 
-  const auto max_it = std::max_element(
-    lateral_acceleration_vector.begin(), lateral_acceleration_vector.end(),
-    [](double a, double b) { return std::abs(a) < std::abs(b); });
-  const size_t max_index = std::distance(lateral_acceleration_vector.begin(), max_it);
-
-  return {*max_it, max_index};
+  return getAbsMaxValAndIdx(lateral_acceleration_vector);
 }
 
 void calc_lateral_jerk(const Trajectory & trajectory, std::vector<double> & lateral_jerk_vector)

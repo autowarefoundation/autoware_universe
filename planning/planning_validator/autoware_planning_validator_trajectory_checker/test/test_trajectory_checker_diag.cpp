@@ -333,21 +333,20 @@ TEST(TrajectoryCheckerModule, DiagCheckCurvature)
     runWithBadTrajectory(bad_trajectory, odom, accel, diag_name);
   }
 
-  // Higher curvature than threshold -> must be NG
-  {
-    constexpr double curvature = test_utils::THRESHOLD_CURVATURE * scale_margin;
-    auto bad_trajectory =
+  const auto test = [&](const auto curvature, const bool expect_ok) {
+    const auto trajectory =
       test_utils::generateTrajectoryWithConstantCurvature(interval, 1.0, curvature, 10, WHEELBASE);
-    runWithBadTrajectory(bad_trajectory, odom, accel, diag_name);
-  }
+    expect_ok ? runWithOKTrajectory(trajectory, odom, accel, diag_name)
+              : runWithBadTrajectory(trajectory, odom, accel, diag_name);
+  };
 
-  // Lower curvature than threshold -> must be OK
-  {
-    constexpr double curvature = test_utils::THRESHOLD_CURVATURE / scale_margin;
-    auto ok_trajectory =
-      test_utils::generateTrajectoryWithConstantCurvature(interval, 1.0, curvature, 10, WHEELBASE);
-    runWithOKTrajectory(ok_trajectory, odom, accel, diag_name);
-  }
+  // Higher curvature than threshold (left and right turn) -> must be NG
+  test(test_utils::THRESHOLD_CURVATURE * scale_margin, false);
+  test(-test_utils::THRESHOLD_CURVATURE * scale_margin, false);
+
+  // Lower curvature than threshold (left and right turn) -> must be OK
+  test(test_utils::THRESHOLD_CURVATURE / scale_margin, true);
+  test(-test_utils::THRESHOLD_CURVATURE / scale_margin, true);
 }
 
 TEST(TrajectoryCheckerModule, DiagCheckLateralAcceleration)
@@ -360,21 +359,20 @@ TEST(TrajectoryCheckerModule, DiagCheckLateralAcceleration)
 
   // Note: lateral_acceleration is speed^2 * curvature;
 
-  // Higher lateral acc than threshold -> must be NG
-  {
-    constexpr double curvature = test_utils::THRESHOLD_LATERAL_ACC / (speed * speed) * scale_margin;
-    const auto bad_trajectory =
-      test_utils::generateTrajectoryWithConstantCurvature(1.0, speed, curvature, 10, WHEELBASE);
-    runWithBadTrajectory(bad_trajectory, odom, accel, diag_name);
-  }
+  const auto test = [&](const auto lateral_acc, const bool expect_ok) {
+    const auto trajectory = test_utils::generateTrajectoryWithConstantCurvature(
+      1.0, speed, lateral_acc / (speed * speed), 10, WHEELBASE);
+    expect_ok ? runWithOKTrajectory(trajectory, odom, accel, diag_name)
+              : runWithBadTrajectory(trajectory, odom, accel, diag_name);
+  };
 
-  // Smaller lateral acc than threshold -> must be OK
-  {
-    constexpr double curvature = test_utils::THRESHOLD_LATERAL_ACC / (speed * speed) / scale_margin;
-    const auto ok_trajectory =
-      test_utils::generateTrajectoryWithConstantCurvature(1.0, speed, curvature, 10, WHEELBASE);
-    runWithOKTrajectory(ok_trajectory, odom, accel, diag_name);
-  }
+  // Higher lateral acc than threshold (left and right turn) -> must be NG
+  test(test_utils::THRESHOLD_LATERAL_ACC * scale_margin, false);
+  test(-test_utils::THRESHOLD_LATERAL_ACC * scale_margin, false);
+
+  // Smaller lateral acc than threshold (left and right turn) -> must be OK
+  test(test_utils::THRESHOLD_LATERAL_ACC / scale_margin, true);
+  test(-test_utils::THRESHOLD_LATERAL_ACC / scale_margin, true);
 }
 
 TEST(TrajectoryCheckerModule, DiagCheckLongitudinalMaxAcc)
