@@ -345,18 +345,9 @@ def _x_as_float64(cloud):
     return cloud
 
 
-# TODO: re-enable once the upcoming input sanity check covers data size and offsets.
-_NOT_CHECKED_YET = pytest.mark.skip(reason="data size and offsets are not checked yet")
-
-
 @pytest.mark.parametrize(
     "corrupt",
-    [
-        pytest.param(_truncated, marks=_NOT_CHECKED_YET),
-        pytest.param(_width_beyond_data, marks=_NOT_CHECKED_YET),
-        pytest.param(_field_past_point_step, marks=_NOT_CHECKED_YET),
-        _x_as_float64,
-    ],
+    [_truncated, _width_beyond_data, _field_past_point_step, _x_as_float64],
     ids=[
         "data_not_a_multiple_of_point_step",
         "width_beyond_data",
@@ -369,6 +360,7 @@ def test_inconsistent_cloud_layout_raises_value_error(corrupt):
 
     with pytest.raises(ValueError):
         concatenator.process_cloud("lidar_x", corrupt(_make_cloud(10, 0)), arrival_time=100.0)
+    assert concatenator.flush() == []
 
 
 def test_wrong_message_type_raises_type_error():

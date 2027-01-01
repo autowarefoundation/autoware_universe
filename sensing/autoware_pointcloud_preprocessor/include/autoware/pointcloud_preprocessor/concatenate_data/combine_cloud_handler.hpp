@@ -32,7 +32,6 @@
 namespace autoware::pointcloud_preprocessor
 {
 using autoware::point_types::PointXYZIRC;
-using point_cloud_msg_wrapper::PointCloud2Modifier;
 
 /// Combines one collector's clouds into a single cloud in the output frame. Specialized per message
 /// type: PointCloud2 here, cuda_blackboard::CudaPointCloud2 in

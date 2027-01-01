@@ -15,6 +15,7 @@
 #include "autoware/pointcloud_preprocessor/concatenate_data/concatenate_pointclouds.hpp"
 
 #include "autoware/pointcloud_preprocessor/utility/memory.hpp"
+#include "conversion.hpp"
 
 #include <pcl_ros/transforms.hpp>
 
@@ -334,61 +335,6 @@ void PointCloudConcatenationComponent::publish()
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-void PointCloudConcatenationComponent::convertToXYZIRCCloud(
-  const sensor_msgs::msg::PointCloud2::SharedPtr & input_ptr,
-  sensor_msgs::msg::PointCloud2::SharedPtr & output_ptr)
-{
-  output_ptr->header = input_ptr->header;
-
-  PointCloud2Modifier<PointXYZIRC, autoware::point_types::PointXYZIRCGenerator> output_modifier{
-    *output_ptr, input_ptr->header.frame_id};
-  output_modifier.reserve(input_ptr->width);
-
-  bool has_valid_intensity =
-    std::any_of(input_ptr->fields.begin(), input_ptr->fields.end(), [](const auto & field) {
-      return field.name == "intensity" && field.datatype == sensor_msgs::msg::PointField::UINT8;
-    });
-
-  bool has_valid_return_type =
-    std::any_of(input_ptr->fields.begin(), input_ptr->fields.end(), [](const auto & field) {
-      return field.name == "return_type" && field.datatype == sensor_msgs::msg::PointField::UINT8;
-    });
-
-  bool has_valid_channel =
-    std::any_of(input_ptr->fields.begin(), input_ptr->fields.end(), [](const auto & field) {
-      return field.name == "channel" && field.datatype == sensor_msgs::msg::PointField::UINT16;
-    });
-
-  sensor_msgs::PointCloud2Iterator<float> it_x(*input_ptr, "x");
-  sensor_msgs::PointCloud2Iterator<float> it_y(*input_ptr, "y");
-  sensor_msgs::PointCloud2Iterator<float> it_z(*input_ptr, "z");
-
-  if (has_valid_intensity && has_valid_return_type && has_valid_channel) {
-    sensor_msgs::PointCloud2Iterator<std::uint8_t> it_i(*input_ptr, "intensity");
-    sensor_msgs::PointCloud2Iterator<std::uint8_t> it_r(*input_ptr, "return_type");
-    sensor_msgs::PointCloud2Iterator<std::uint16_t> it_c(*input_ptr, "channel");
-
-    for (; it_x != it_x.end(); ++it_x, ++it_y, ++it_z, ++it_i, ++it_r, ++it_c) {
-      PointXYZIRC point;
-      point.x = *it_x;
-      point.y = *it_y;
-      point.z = *it_z;
-      point.intensity = *it_i;
-      point.return_type = *it_r;
-      point.channel = *it_c;
-      output_modifier.push_back(std::move(point));
-    }
-  } else {
-    for (; it_x != it_x.end(); ++it_x, ++it_y, ++it_z) {
-      PointXYZIRC point;
-      point.x = *it_x;
-      point.y = *it_y;
-      point.z = *it_z;
-      output_modifier.push_back(std::move(point));
-    }
-  }
-}
-
 void PointCloudConcatenationComponent::setPeriod(const int64_t new_period)
 {
   if (!timer_) {
@@ -422,9 +368,13 @@ void PointCloudConcatenationComponent::cloud_callback(
   }
 
   std::lock_guard<std::mutex> lock(mutex_);
-  auto input = std::make_shared<sensor_msgs::msg::PointCloud2>(*input_ptr);
-  sensor_msgs::msg::PointCloud2::SharedPtr xyzirc_input_ptr(new sensor_msgs::msg::PointCloud2());
-  convertToXYZIRCCloud(input, xyzirc_input_ptr);
+  auto xyzirc_input_ptr = std::make_shared<sensor_msgs::msg::PointCloud2>();
+  if (auto result = convert_to_xyzirc(*input_ptr, *xyzirc_input_ptr); !result) {
+    RCLCPP_ERROR(
+      get_logger(), "Cannot convert cloud from %s: %s", topic_name.c_str(),
+      result.error().message.c_str());
+    return;
+  }
 
   const bool is_already_subscribed_this = (cloud_stdmap_[topic_name] != nullptr);
   const bool is_already_subscribed_tmp = std::any_of(

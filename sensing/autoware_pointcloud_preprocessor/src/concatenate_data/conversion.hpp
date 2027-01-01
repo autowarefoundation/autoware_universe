@@ -16,12 +16,18 @@
 
 #include <Eigen/Core>
 #include <Eigen/Geometry>
+#include <point_cloud_view/result.hpp>
 
 #include <geometry_msgs/msg/transform.hpp>
+#include <sensor_msgs/msg/point_cloud2.hpp>
 
-// Package-internal message-to-Eigen conversion helpers that do not depend on the ROS runtime.
+// Package-internal conversion helpers that do not depend on the ROS runtime.
 namespace autoware::pointcloud_preprocessor
 {
+
+/// Use XYZ alone if the input lacks any of the three extra XYZIRC fields.
+point_cloud_view::Result<void> convert_to_xyzirc(
+  const sensor_msgs::msg::PointCloud2 & input, sensor_msgs::msg::PointCloud2 & output);
 
 /// Convert a transform message to a 4x4 homogeneous matrix (equivalent to tf2::transformToEigen).
 inline Eigen::Matrix4f to_eigen_matrix(const geometry_msgs::msg::Transform & transform)

@@ -23,8 +23,10 @@
   <depend>cuda_blackboard</depend>
   <depend>launch_ros</depend>
   <depend>perception_utils</depend>
+  <depend>point_cloud_view</depend>
   <depend>rclcpp</depend>
   <depend>rclcpp_components</depend>
+  <depend>sensor_msgs</depend>
   <depend>tf2_eigen</depend>
   <depend>tf2_ros</depend>
 

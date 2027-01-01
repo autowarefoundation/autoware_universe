@@ -16,8 +16,11 @@
 
 #include "autoware/pointcloud_preprocessor/concatenate_data/concatenation_info_manager.hpp"
 #include "autoware/pointcloud_preprocessor/concatenate_data/time_utils.hpp"
+#include "conversion.hpp"
 
 #include <Eigen/Dense>
+#include <autoware/point_types/point_traits.hpp>
+#include <point_cloud_view/builder.hpp>
 
 #include <sensor_msgs/point_cloud2_iterator.hpp>
 
@@ -26,7 +29,6 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
-#include <optional>
 #include <stdexcept>
 #include <string>
 #include <type_traits>
@@ -37,71 +39,85 @@
 namespace autoware::pointcloud_preprocessor
 {
 
+namespace pc = point_cloud_view;
 using autoware::point_types::PointXYZIRCT;
+using sensor_msgs::msg::PointCloud2;
 
-bool CombineCloudHandler<sensor_msgs::msg::PointCloud2>::is_input_layout_supported(
-  const sensor_msgs::msg::PointCloud2 & cloud) const
+bool CombineCloudHandler<PointCloud2>::is_input_layout_supported(const PointCloud2 & cloud) const
 {
-  // Fields are read by name, so any cloud that carries the output fields can be rewritten.
-  return autoware::point_types::is_data_convertible_to(cloud.fields, output_fields_);
+  // Sensors can report a nonzero width for an empty scan. No data will be read in that case.
+  if (cloud.data.empty()) {
+    return autoware::point_types::is_data_convertible_to(cloud.fields, output_fields_);
+  }
+  if (output_point_format_ == PointFormat::XYZIRCT) {
+    return static_cast<bool>(pc::project<PointXYZIRCT>(cloud));
+  }
+  return static_cast<bool>(pc::project<PointXYZIRC>(cloud));
 }
 
 namespace
 {
 
-/// Rewrites `input_cloud` into PointT. For PointXYZIRCT, `time_offset_ns` is added to every point's
-/// time_stamp.
-template <typename PointT, typename GeneratorT>
-void convert_cloud(
-  const sensor_msgs::msg::PointCloud2::ConstSharedPtr & input_cloud,
-  sensor_msgs::msg::PointCloud2::UniquePtr & output_cloud, std::uint32_t time_offset_ns)
+template <typename PointT, typename Range>
+pc::Result<void> write_points(
+  pc::Builder<PointT> & builder, const pc::Result<Range> & points, std::uint32_t time_offset_ns)
 {
-  output_cloud->header = input_cloud->header;
-
-  PointCloud2Modifier<PointT, GeneratorT> output_modifier{
-    *output_cloud, input_cloud->header.frame_id};
-  output_modifier.reserve(input_cloud->width);
-
-  sensor_msgs::PointCloud2ConstIterator<float> it_x(*input_cloud, "x");
-  sensor_msgs::PointCloud2ConstIterator<float> it_y(*input_cloud, "y");
-  sensor_msgs::PointCloud2ConstIterator<float> it_z(*input_cloud, "z");
-  sensor_msgs::PointCloud2ConstIterator<std::uint8_t> it_i(*input_cloud, "intensity");
-  sensor_msgs::PointCloud2ConstIterator<std::uint8_t> it_r(*input_cloud, "return_type");
-  sensor_msgs::PointCloud2ConstIterator<std::uint16_t> it_c(*input_cloud, "channel");
-  std::optional<sensor_msgs::PointCloud2ConstIterator<std::uint32_t>> it_t;
-  if constexpr (std::is_same_v<PointT, PointXYZIRCT>) {
-    it_t.emplace(*input_cloud, "time_stamp");
+  if (!points) return points.error();
+  if (auto result = builder.resize(points->size()); !result) {
+    return result;
   }
 
-  for (; it_x != it_x.end(); ++it_x, ++it_y, ++it_z, ++it_i, ++it_r, ++it_c) {
-    PointT point;
-    point.x = *it_x;
-    point.y = *it_y;
-    point.z = *it_z;
-    point.intensity = *it_i;
-    point.return_type = *it_r;
-    point.channel = *it_c;
+  std::size_t index = 0;
+  for (auto point : *points) {
     if constexpr (std::is_same_v<PointT, PointXYZIRCT>) {
-      point.time_stamp = time_offset_ns + **it_t;
-      ++*it_t;
+      point.time_stamp += time_offset_ns;
     }
-    output_modifier.push_back(std::move(point));
+    if (auto result = builder.set(index++, point); !result) {
+      return result;
+    }
   }
+  return {};
+}
+
+template <typename PointT>
+pc::Result<void> convert_cloud(
+  const PointCloud2 & input, PointCloud2 & output, std::uint32_t time_offset_ns)
+{
+  output.header = input.header;
+  auto builder = pc::builder<PointT>(output);
+  if (!builder) return builder.error();
+  if (input.data.empty()) return {};
+
+  return write_points(*builder, pc::project<PointT>(input), time_offset_ns);
 }
 
 }  // namespace
 
-void CombineCloudHandler<sensor_msgs::msg::PointCloud2>::convert_to_output_cloud(
-  const sensor_msgs::msg::PointCloud2::ConstSharedPtr & input_cloud,
-  sensor_msgs::msg::PointCloud2::UniquePtr & output_cloud, std::uint32_t time_offset_ns) const
+pc::Result<void> convert_to_xyzirc(const PointCloud2 & input, PointCloud2 & output)
 {
-  if (output_point_format_ == PointFormat::XYZIRCT) {
-    convert_cloud<PointXYZIRCT, autoware::point_types::PointXYZIRCTGenerator>(
-      input_cloud, output_cloud, time_offset_ns);
-  } else {
-    convert_cloud<PointXYZIRC, autoware::point_types::PointXYZIRCGenerator>(
-      input_cloud, output_cloud, 0U);
+  // The standalone synchronizer also accepts XYZ and float-intensity clouds. In that case
+  // all three extra fields keep their default values.
+  static const auto fields = autoware::point_types::create_fields_point_xyzirc();
+  if (autoware::point_types::is_data_convertible_to(input, fields)) {
+    return convert_cloud<PointXYZIRC>(input, output, 0U);
   }
+
+  output.header = input.header;
+  auto builder = pc::builder<PointXYZIRC>(output);
+  if (!builder) return builder.error();
+  const auto xyz = pc::select_as<PointXYZIRC>(
+    input, pc::field<float>("x"), pc::field<float>("y"), pc::field<float>("z"));
+  return write_points(*builder, xyz, 0U);
+}
+
+void CombineCloudHandler<PointCloud2>::convert_to_output_cloud(
+  const PointCloud2::ConstSharedPtr & input_cloud, PointCloud2::UniquePtr & output_cloud,
+  std::uint32_t time_offset_ns) const
+{
+  const auto result = output_point_format_ == PointFormat::XYZIRCT
+                        ? convert_cloud<PointXYZIRCT>(*input_cloud, *output_cloud, time_offset_ns)
+                        : convert_cloud<PointXYZIRC>(*input_cloud, *output_cloud, 0U);
+  if (!result) throw std::invalid_argument(result.error().message);
 }
 
 void CombineCloudHandler<sensor_msgs::msg::PointCloud2>::transform_pointcloud(
@@ -194,20 +210,11 @@ void CombineCloudHandler<sensor_msgs::msg::PointCloud2>::initialize_concatenated
     std::make_unique<autoware_sensing_msgs::msg::ConcatenatedPointCloudInfo>(
       concatenation_info_manager_.reset_and_get_base_info());
 
-  {
-    // append_pointcloud() is a raw byte append and never creates or copies a field layout, so the
-    // output cloud's layout (fields, point_step, frame_id) must be established here up
-    // front. This also keeps the output layout-compatible when every input cloud is empty and
-    // nothing is ever appended.
-    auto & concatenate_cloud = *result.concatenate_cloud_ptr;
-    if (output_point_format_ == PointFormat::XYZIRCT) {
-      PointCloud2Modifier<PointXYZIRCT, autoware::point_types::PointXYZIRCTGenerator>
-        concatenate_cloud_modifier{concatenate_cloud, output_frame_};
-    } else {
-      PointCloud2Modifier<PointXYZIRC, autoware::point_types::PointXYZIRCGenerator>
-        concatenate_cloud_modifier{concatenate_cloud, output_frame_};
-    }
-  }
+  // A byte append never copies the layout. Keep it even when every input cloud is empty.
+  auto & concatenate_cloud = *result.concatenate_cloud_ptr;
+  concatenate_cloud.header.frame_id = output_frame_;
+  concatenate_cloud.fields = output_fields_;
+  concatenate_cloud.point_step = output_point_step_;
 
   // An empty cloud is trivially dense; process_input_cloud() folds in each appended cloud's
   // density.

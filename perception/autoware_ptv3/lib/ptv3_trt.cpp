@@ -20,14 +20,18 @@
 
 #include <autoware/cuda_utils/cuda_unique_ptr.hpp>
 #include <autoware/cuda_utils/cuda_utils.hpp>
+#include <autoware/point_types/point_traits.hpp>
+#include <point_cloud_view/builder.hpp>
 #include <rclcpp/rclcpp.hpp>
 
+#include <sensor_msgs/msg/point_cloud2.hpp>
 #include <sensor_msgs/msg/point_field.hpp>
 
 #include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <stdexcept>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -152,7 +156,7 @@ void PTv3TRT::allocateSegOutputMessages()
     segmented_points_msg_ptr_->is_bigendian = false;
     segmented_points_msg_ptr_->is_dense = true;
     segmented_points_msg_ptr_->point_step =
-      static_cast<std::uint32_t>(sizeof(point_types::PointXYZCPE));
+      point_cloud_view::point_traits<point_types::PointXYZCPE>::point_step;
     segmented_points_msg_ptr_->data = cuda_blackboard::make_unique<std::uint8_t[]>(
       output_capacity * segmented_points_msg_ptr_->point_step);
   }
@@ -298,8 +302,11 @@ void PTv3TRT::allocateSerializedPoolingBuffers()
 
 void PTv3TRT::createPointFields()
 {
-  segmented_pointcloud_fields_ = point_cloud_msg_wrapper::generate_fields_from_point<
-    point_types::PointXYZCPE, point_types::PointXYZCPEFieldGenerator>();
+  sensor_msgs::msg::PointCloud2 layout;
+  if (auto result = point_cloud_view::builder<point_types::PointXYZCPE>(layout); !result) {
+    throw std::runtime_error(result.error().message);
+  }
+  segmented_pointcloud_fields_ = std::move(layout.fields);
 
   auto make_point_field = [](const std::string & name, int offset, int datatype, int count) {
     sensor_msgs::msg::PointField field;

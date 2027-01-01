@@ -19,9 +19,9 @@
 #include "autoware/calibration_status_classifier/data_type_eigen.hpp"
 
 #include <Eigen/Geometry>
-#include <autoware/point_types/types.hpp>
+#include <autoware/point_types/point_traits.hpp>
 #include <opencv2/opencv.hpp>
-#include <point_cloud_msg_wrapper/point_cloud_msg_wrapper.hpp>
+#include <point_cloud_view/builder.hpp>
 
 #include <sensor_msgs/msg/image.hpp>
 #include <sensor_msgs/msg/point_cloud2.hpp>
@@ -49,8 +49,6 @@ constexpr size_t channels = 5;
 
 using autoware::calibration_status_classifier::CameraLidarInfo;
 using autoware::point_types::PointXYZIRC;
-using autoware::point_types::PointXYZIRCGenerator;
-using point_cloud_msg_wrapper::PointCloud2Modifier;
 using sensor_msgs::msg::Image;
 using sensor_msgs::msg::PointCloud2;
 
@@ -135,10 +133,16 @@ PointCloud2::SharedPtr get_pointcloud(
 {
   const auto sample_dir = data_dir / sample_name;
   auto cloud_data = load_binary<uint8_t>(sample_dir / "pointcloud.dat.gz");
-  const size_t num_points = cloud_data.size() / sizeof(PointXYZIRC);
-  PointCloud2::SharedPtr pointcloud = std::make_shared<PointCloud2>();
-  PointCloud2Modifier<PointXYZIRC, PointXYZIRCGenerator> modifier(*pointcloud, "base_link");
-  modifier.resize(num_points);
+  if (cloud_data.size() % sizeof(PointXYZIRC) != 0) {
+    throw std::runtime_error("The sample contains an incomplete PointXYZIRC record");
+  }
+  auto pointcloud = std::make_shared<PointCloud2>();
+  pointcloud->header.frame_id = "base_link";
+  auto builder = point_cloud_view::builder<PointXYZIRC>(*pointcloud);
+  if (!builder) throw std::runtime_error(builder.error().message);
+  if (auto result = builder->resize(cloud_data.size() / sizeof(PointXYZIRC)); !result) {
+    throw std::runtime_error(result.error().message);
+  }
   pointcloud->data = std::move(cloud_data);
   return pointcloud;
 }

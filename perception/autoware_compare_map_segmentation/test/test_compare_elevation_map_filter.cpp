@@ -13,11 +13,10 @@
 // limitations under the License.
 
 #include "../src/compare_elevation_map_filter/node.hpp"
+#include "pointcloud_utils.hpp"
 
-#include <autoware/point_types/types.hpp>
 #include <autoware_utils_system/get_package_share_path.hpp>
 #include <grid_map_ros/GridMapRosConverter.hpp>
-#include <point_cloud_msg_wrapper/point_cloud_msg_wrapper.hpp>
 
 #include <grid_map_msgs/msg/grid_map.hpp>
 #include <sensor_msgs/point_cloud2_iterator.hpp>
@@ -33,9 +32,7 @@
 #include <vector>
 
 using autoware::compare_map_segmentation::CompareElevationMapFilterComponent;
-using autoware::point_types::PointXYZIRC;
-using autoware::point_types::PointXYZIRCGenerator;
-using point_cloud_msg_wrapper::PointCloud2Modifier;
+using autoware::compare_map_segmentation::test::create_pointcloud;
 using sensor_msgs::msg::PointCloud2;
 
 namespace
@@ -56,13 +53,12 @@ grid_map_msgs::msg::GridMap make_flat_elevation_map()
 // point 3 is outside it. Each point has a unique channel and intensity.
 PointCloud2 make_input_cloud()
 {
-  PointCloud2 cloud;
-  PointCloud2Modifier<PointXYZIRC, PointXYZIRCGenerator> modifier(cloud, "map");
-  modifier.push_back({1, 1, 1.0F, 10, 1, 0});
-  modifier.push_back({1, 1, 0.0F, 11, 1, 1});
-  modifier.push_back({2, 2, 0.5F, 12, 1, 2});
-  modifier.push_back({100, 100, 5.0F, 13, 1, 3});
-  return cloud;
+  return create_pointcloud({
+    {1, 1, 1.0F, 10, 1, 0},
+    {1, 1, 0.0F, 11, 1, 1},
+    {2, 2, 0.5F, 12, 1, 2},
+    {100, 100, 5.0F, 13, 1, 3},
+  });
 }
 
 std::vector<uint16_t> channels(const PointCloud2 & cloud)

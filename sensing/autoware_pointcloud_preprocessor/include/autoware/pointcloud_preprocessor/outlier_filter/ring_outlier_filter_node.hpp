@@ -22,7 +22,6 @@
 
 #include <diagnostic_updater/diagnostic_updater.hpp>
 #include <image_transport/image_transport.hpp>
-#include <point_cloud_msg_wrapper/point_cloud_msg_wrapper.hpp>
 
 #include <std_msgs/msg/header.hpp>
 
@@ -39,7 +38,6 @@
 
 namespace autoware::pointcloud_preprocessor
 {
-using point_cloud_msg_wrapper::PointCloud2Modifier;
 
 class RingOutlierFilterComponent : public autoware::pointcloud_preprocessor::Filter
 {

@@ -58,7 +58,7 @@
   <depend>pcl_conversions</depend>
   <depend>pcl_msgs</depend>
   <depend>pcl_ros</depend>
-  <depend>point_cloud_msg_wrapper</depend>
+  <depend>point_cloud_view</depend>
   <depend>pybind11_vendor</depend>
   <depend>python3-dev</depend>
   <depend>rclcpp</depend>

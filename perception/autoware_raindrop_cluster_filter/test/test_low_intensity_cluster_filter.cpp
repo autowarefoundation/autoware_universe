@@ -14,26 +14,25 @@
 
 #include "../src/low_intensity_cluster_filter_node.hpp"
 
-#include <autoware/point_types/types.hpp>
+#include <autoware/point_types/point_traits.hpp>
 #include <autoware_test_utils/autoware_test_utils.hpp>
 #include <autoware_utils_system/get_package_share_path.hpp>
-#include <point_cloud_msg_wrapper/point_cloud_msg_wrapper.hpp>
+#include <point_cloud_view/builder.hpp>
 
 #include <autoware_perception_msgs/msg/object_classification.hpp>
 #include <sensor_msgs/msg/point_cloud2.hpp>
 
 #include <gtest/gtest.h>
 
+#include <cstdint>
 #include <memory>
+#include <stdexcept>
 #include <string>
-#include <utility>
 #include <vector>
 
 using autoware::low_intensity_cluster_filter::LowIntensityClusterFilter;
 using autoware::point_types::PointXYZIRC;
-using autoware::point_types::PointXYZIRCGenerator;
 using autoware_perception_msgs::msg::ObjectClassification;
-using point_cloud_msg_wrapper::PointCloud2Modifier;
 using tier4_perception_msgs::msg::DetectedObjectsWithFeature;
 using tier4_perception_msgs::msg::DetectedObjectWithFeature;
 
@@ -66,18 +65,16 @@ DetectedObjectsWithFeature create_cluster(
   feature_obj.object.existence_probability = existence_probability;
   feature_obj.object.classification.resize(1);
   feature_obj.object.classification[0].label = label;
-  sensor_msgs::msg::PointCloud2 cluster;
-  PointCloud2Modifier<PointXYZIRC, autoware::point_types::PointXYZIRCGenerator> modifier(
-    cluster, "base_link");
-  for (int i = 0; i < cluster_size; i++) {
-    PointXYZIRC point;
-    point.x = x;
-    point.y = y;
-    point.z = z;
-    point.intensity = intensity;
-    modifier.push_back(std::move(point));
+  auto & cluster = feature_obj.feature.cluster;
+  cluster.header.frame_id = "base_link";
+  auto builder = point_cloud_view::builder<PointXYZIRC>(cluster);
+  if (!builder) throw std::runtime_error(builder.error().message);
+  const PointXYZIRC point{x, y, z, static_cast<std::uint8_t>(intensity)};
+  for (int i = 0; i < cluster_size; ++i) {
+    if (auto result = builder->push_back(point); !result) {
+      throw std::runtime_error(result.error().message);
+    }
   }
-  feature_obj.feature.cluster = cluster;
   msg.feature_objects.push_back(feature_obj);
   msg.header.frame_id = "base_link";
   return msg;

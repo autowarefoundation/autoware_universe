@@ -163,6 +163,7 @@ if(TRT_AVAIL AND CUDA_AVAIL)
       gtest
       gtest_main
       ${autoware_utils_system_TARGETS}
+      point_cloud_view::point_cloud_view
       opencv_core
       opencv_imgproc
       opencv_imgcodecs
@@ -184,6 +185,7 @@ if(TRT_AVAIL AND CUDA_AVAIL)
       gtest
       gtest_main
       ${autoware_utils_system_TARGETS}
+      point_cloud_view::point_cloud_view
       opencv_core
       opencv_imgproc
       opencv_imgcodecs
@@ -205,6 +207,7 @@ if(TRT_AVAIL AND CUDA_AVAIL)
       gtest
       gtest_main
       ${autoware_utils_system_TARGETS}
+      point_cloud_view::point_cloud_view
       opencv_core
       opencv_imgproc
       opencv_imgcodecs
