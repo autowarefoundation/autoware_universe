@@ -17,6 +17,7 @@
 
 #include <autoware_adapi_v1_msgs/msg/localization_initialization_state.hpp>
 #include <autoware_map_msgs/msg/lanelet_map_bin.hpp>
+#include <geometry_msgs/msg/pose_stamped.hpp>
 #include <geometry_msgs/msg/pose_with_covariance_stamped.hpp>
 #include <sensor_msgs/msg/image.hpp>
 #include <sensor_msgs/msg/point_cloud2.hpp>
@@ -76,6 +77,7 @@ struct SharedData
 {
 public:
   using Image = sensor_msgs::msg::Image;
+  using PoseStamped = geometry_msgs::msg::PoseStamped;
   using PoseCovStamped = geometry_msgs::msg::PoseWithCovarianceStamped;
   using PointCloud2 = sensor_msgs::msg::PointCloud2;
   using HADMapBin = autoware_map_msgs::msg::LaneletMapBin;
@@ -88,9 +90,11 @@ public:
   CallbackInvokingVariable<Image::ConstSharedPtr> artag_input_image;
   CallbackInvokingVariable<PointCloud2::ConstSharedPtr> ndt_input_points;
   CallbackInvokingVariable<Image::ConstSharedPtr> yabloc_input_image;
+  CallbackInvokingVariable<PoseCovStamped::ConstSharedPtr> gnss_pose_cov;
   // lidar_marker does not need input relay (directly subscribes to pointcloud)
 
   // Used for switch rule
+  CallbackInvokingVariable<PoseStamped::ConstSharedPtr> ndt_output_pose;
   CallbackInvokingVariable<PoseCovStamped::ConstSharedPtr> localization_pose_cov;
   CallbackInvokingVariable<PointCloud2::ConstSharedPtr> point_cloud_map;
   CallbackInvokingVariable<HADMapBin::ConstSharedPtr> vector_map;

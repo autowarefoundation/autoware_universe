@@ -17,6 +17,10 @@ subscribers:
     message_type: geometry_msgs/msg/PoseWithCovarianceStamped
   - name: artag_image
     message_type: sensor_msgs/msg/Image
+  - name: gnss_pose_with_covariance
+    message_type: geometry_msgs/msg/PoseWithCovarianceStamped
+  - name: ndt_pose
+    message_type: geometry_msgs/msg/PoseStamped
   - name: pose_with_covariance
     message_type: geometry_msgs/msg/PoseWithCovarianceStamped
   - name: pointcloud_map
@@ -47,6 +51,9 @@ publishers:
   - name: artag_image
     message_type: sensor_msgs/msg/Image
     remap_target: ~/output/artag/image
+  - name: gnss_pose_with_covariance
+    message_type: geometry_msgs/msg/PoseWithCovarianceStamped
+    remap_target: ~/output/gnss/pose_with_covariance
 clients:
   - name: yabloc_trigger_srv
     message_type: std_srvs/srv/SetBool
@@ -57,7 +64,7 @@ param_values: []
 processes:
   - name: arbitrate_pose_estimators
     trigger_conditions:
-      - periodic: 1.0 # Hz
+      - periodic: 10.0 # Hz
     outcomes:
       - to_output: diagnostics
       - to_output: string

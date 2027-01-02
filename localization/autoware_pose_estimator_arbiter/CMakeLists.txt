@@ -17,6 +17,8 @@ include_directories(
 ament_auto_add_library(${PROJECT_NAME} SHARED
   src/pose_estimator_arbiter_core.cpp
   src/switch_rule/enable_all_rule.cpp
+  src/switch_rule/gnss_fallback_judge.cpp
+  src/switch_rule/ndt_gnss_fallback_rule.cpp
 )
 target_include_directories(${PROJECT_NAME} PUBLIC src)
 target_link_libraries(${PROJECT_NAME} magic_enum::magic_enum)
@@ -46,9 +48,15 @@ if(BUILD_TESTING)
   endfunction()
 
   add_testcase(test/test_shared_data.cpp)
+  add_testcase(test/test_gnss_fallback_judge.cpp)
+  target_link_libraries(test_gnss_fallback_judge ${PROJECT_NAME})
   add_ros_test(
     test/test_pose_estimator_arbiter.py
     TIMEOUT "30"
+  )
+  add_ros_test(
+    test/test_ndt_gnss_fallback_rule.py
+    TIMEOUT "60"
   )
 endif()
 
@@ -60,5 +68,6 @@ add_subdirectory(example_rule)
 # ==============================
 ament_auto_package(
   INSTALL_TO_SHARE
+  config
   launch
 )

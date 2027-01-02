@@ -19,9 +19,11 @@
 
 #include <rclcpp/rclcpp.hpp>
 
+#include <diagnostic_msgs/msg/diagnostic_status.hpp>
 #include <visualization_msgs/msg/marker_array.hpp>
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -32,6 +34,7 @@ class BaseSwitchRule
 {
 protected:
   using MarkerArray = visualization_msgs::msg::MarkerArray;
+  using DiagnosticStatus = diagnostic_msgs::msg::DiagnosticStatus;
 
 public:
   explicit BaseSwitchRule(rclcpp::Node & node)
@@ -48,6 +51,8 @@ public:
   update() = 0;
   virtual std::string debug_string() { return std::string{}; }
   virtual MarkerArray debug_marker_array() { return MarkerArray{}; }
+  // A rule can have its own diagnostics, published next to the one of the node
+  virtual std::optional<DiagnosticStatus> diagnostic_status() { return std::nullopt; }
 
 protected:
   [[nodiscard]] rclcpp::Logger get_logger() const { return *logger_ptr_; }

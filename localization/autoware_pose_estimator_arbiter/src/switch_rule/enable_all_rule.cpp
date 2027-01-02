@@ -37,7 +37,7 @@ std::unordered_map<PoseEstimatorType, bool> EnableAllRule::update()
   return {
     {PoseEstimatorType::ndt, true},          {PoseEstimatorType::yabloc, true},
     {PoseEstimatorType::eagleye, true},      {PoseEstimatorType::artag, true},
-    {PoseEstimatorType::lidar_marker, true},
+    {PoseEstimatorType::lidar_marker, true}, {PoseEstimatorType::gnss, true},
   };
 }
 
