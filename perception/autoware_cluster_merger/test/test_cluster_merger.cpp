@@ -14,8 +14,8 @@
 
 #include "../src/cluster_merger_node.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <autoware_test_utils/autoware_test_utils.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 
 #include <gtest/gtest.h>
 
@@ -37,7 +37,7 @@ std::shared_ptr<ClusterMergerNode> generateNode()
 {
   auto node_options = rclcpp::NodeOptions{};
   const auto detected_object_validation_dir =
-    ament_index_cpp::get_package_share_directory("autoware_cluster_merger");
+    autoware_utils_system::get_package_share_path("autoware_cluster_merger").string();
   node_options.arguments(
     {"--ros-args", "--params-file",
      detected_object_validation_dir + "/config/cluster_merger.param.yaml"});

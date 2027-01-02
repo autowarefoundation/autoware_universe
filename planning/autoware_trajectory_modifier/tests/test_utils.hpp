@@ -15,11 +15,11 @@
 #ifndef PLANNING__AUTOWARE_TRAJECTORY_MODIFIER__TESTS__TEST_UTILS_HPP_
 #define PLANNING__AUTOWARE_TRAJECTORY_MODIFIER__TESTS__TEST_UTILS_HPP_
 
+#include <tf2/LinearMath/Quaternion.hpp>
+
 #include <autoware_planning_msgs/msg/trajectory_point.hpp>
 #include <nav_msgs/msg/odometry.hpp>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
-
-#include <tf2/LinearMath/Quaternion.h>
 
 #include <vector>
 

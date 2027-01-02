@@ -39,13 +39,12 @@ This feature breaks the generality of the graph and may be changed to a plugin o
 
 ## Interfaces
 
-| Interface Type | Interface Name                        | Data Type                                         | Description                        |
-| -------------- | ------------------------------------- | ------------------------------------------------- | ---------------------------------- |
-| subscription   | `/diagnostics`                        | `diagnostic_msgs/msg/DiagnosticArray`             | Diagnostics input.                 |
-| publisher      | `/diagnostics_graph/unknowns`         | `diagnostic_msgs/msg/DiagnosticArray`             | Diagnostics not included in graph. |
-| publisher      | `/diagnostics_graph/struct`           | `tier4_system_msgs/msg/DiagGraphStruct`           | Diagnostic graph (static part).    |
-| publisher      | `/diagnostics_graph/status`           | `tier4_system_msgs/msg/DiagGraphStatus`           | Diagnostic graph (dynamic part).   |
-| publisher      | `/system/operation_mode/availability` | `tier4_system_msgs/msg/OperationModeAvailability` | Operation mode availability.       |
+| Interface Type | Interface Name                | Data Type                               | Description                        |
+| -------------- | ----------------------------- | --------------------------------------- | ---------------------------------- |
+| subscription   | `/diagnostics`                | `diagnostic_msgs/msg/DiagnosticArray`   | Diagnostics input.                 |
+| publisher      | `/diagnostics_graph/unknowns` | `diagnostic_msgs/msg/DiagnosticArray`   | Diagnostics not included in graph. |
+| publisher      | `/diagnostics_graph/struct`   | `tier4_system_msgs/msg/DiagGraphStruct` | Diagnostic graph (static part).    |
+| publisher      | `/diagnostics_graph/status`   | `tier4_system_msgs/msg/DiagGraphStatus` | Diagnostic graph (dynamic part).   |
 
 ## Parameters
 
@@ -70,7 +69,7 @@ This is an example of a diagnostic graph configuration. The configuration can be
 ros2 launch autoware_diagnostic_graph_aggregator example-main.launch.xml
 ```
 
-If you want to share the same settings with a configuration that is missing some diagnostics due to differences in variations, we recommend that you unify the diagnostics by using [dummy_diag_publisher](../autoware_dummy_diag_publisher/README.md), etc.
+If you want to share the same settings with a configuration that is missing some diagnostics due to differences in variations, we recommend that you unify the diagnostics by using [dummy_diag_publisher](../../simulator/autoware_dummy_diag_publisher/README.md), etc.
 
 ## Debug tools
 

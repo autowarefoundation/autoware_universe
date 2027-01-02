@@ -19,10 +19,9 @@
 #include <Eigen/Core>
 #include <autoware_utils_geometry/geometry.hpp>
 #include <rclcpp/logging.hpp>
+#include <tf2/utils.hpp>
 
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
-
-#include <tf2/utils.h>
 
 #include <algorithm>
 #include <cmath>

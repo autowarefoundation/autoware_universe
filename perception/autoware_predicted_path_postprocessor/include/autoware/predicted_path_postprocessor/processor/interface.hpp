@@ -17,7 +17,6 @@
 
 #include "autoware/predicted_path_postprocessor/processor/result.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <rclcpp/parameter_client.hpp>
 #include <rclcpp/rclcpp.hpp>
 

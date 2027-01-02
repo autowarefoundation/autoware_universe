@@ -17,6 +17,7 @@
 #include <autoware/behavior_velocity_planner_common/planner_data.hpp>
 #include <autoware_test_utils/autoware_test_utils.hpp>
 #include <autoware_test_utils/mock_data_parser.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 
 #include <boost/geometry/algorithms/area.hpp>
 #include <boost/geometry/algorithms/within.hpp>
@@ -48,7 +49,8 @@ protected:
   void SetUp() override
   {
     const auto test_data_file =
-      ament_index_cpp::get_package_share_directory("autoware_behavior_velocity_blind_spot_module") +
+      autoware_utils_system::get_package_share_path("autoware_behavior_velocity_blind_spot_module")
+        .string() +
       "/test_data/object_on_adj_lane.yaml";
     const auto config = YAML::LoadFile(test_data_file);
     const auto route = parse<autoware_planning_msgs::msg::LaneletRoute>(config["route"]);
@@ -74,8 +76,9 @@ protected:
       std::vector<std::string>{
         "--ros-args",
         "--params-file",
-        ament_index_cpp::get_package_share_directory(
-          "autoware_behavior_velocity_blind_spot_module") +
+        autoware_utils_system::get_package_share_path(
+          "autoware_behavior_velocity_blind_spot_module")
+            .string() +
           "/config/blind_spot.param.yaml",
       });
 
@@ -139,7 +142,8 @@ TEST_F(TestWithAdjLaneData, getSiblingStraightLanelet)
   ax.legend(Args(), Kwargs{"loc"_a = "upper right"});
   fig.tight_layout();
   const std::string filename = std::string(
-    ament_index_cpp::get_package_share_directory("autoware_behavior_velocity_blind_spot_module") +
+    autoware_utils_system::get_package_share_path("autoware_behavior_velocity_blind_spot_module")
+      .string() +
     "/test_data/" + ::testing::UnitTest::GetInstance()->current_test_info()->name() + ".svg");
   plt.savefig(Args(filename));
 #endif
@@ -188,7 +192,8 @@ TEST_F(TestWithAdjLaneData, generateHalfLanelet)
   ax.legend(Args(), Kwargs{"loc"_a = "upper right"});
   fig.tight_layout();
   const std::string filename = std::string(
-    ament_index_cpp::get_package_share_directory("autoware_behavior_velocity_blind_spot_module") +
+    autoware_utils_system::get_package_share_path("autoware_behavior_velocity_blind_spot_module")
+      .string() +
     "/test_data/" + ::testing::UnitTest::GetInstance()->current_test_info()->name() + ".svg");
   plt.savefig(Args(filename));
 #endif
@@ -229,7 +234,8 @@ TEST_F(TestWithAdjLaneData, generateExtendedAdjacentLanelet)
   ax.legend(Args(), Kwargs{"loc"_a = "upper right"});
   fig.tight_layout();
   const std::string filename = std::string(
-    ament_index_cpp::get_package_share_directory("autoware_behavior_velocity_blind_spot_module") +
+    autoware_utils_system::get_package_share_path("autoware_behavior_velocity_blind_spot_module")
+      .string() +
     "/test_data/" + ::testing::UnitTest::GetInstance()->current_test_info()->name() + ".svg");
   plt.savefig(Args(filename));
 #endif
@@ -268,7 +274,8 @@ TEST_F(TestWithAdjLaneData, generateBlindSpotLanelets_left)
   ax.legend(Args(), Kwargs{"loc"_a = "upper right"});
   fig.tight_layout();
   const std::string filename = std::string(
-    ament_index_cpp::get_package_share_directory("autoware_behavior_velocity_blind_spot_module") +
+    autoware_utils_system::get_package_share_path("autoware_behavior_velocity_blind_spot_module")
+      .string() +
     "/test_data/" + ::testing::UnitTest::GetInstance()->current_test_info()->name() + ".svg");
   plt.savefig(Args(filename));
 #endif
@@ -305,7 +312,8 @@ TEST_F(TestWithAdjLaneData, generateBlindSpotLanelets_right)
   ax.legend(Args(), Kwargs{"loc"_a = "upper right"});
   fig.tight_layout();
   const std::string filename = std::string(
-    ament_index_cpp::get_package_share_directory("autoware_behavior_velocity_blind_spot_module") +
+    autoware_utils_system::get_package_share_path("autoware_behavior_velocity_blind_spot_module")
+      .string() +
     "/test_data/" + ::testing::UnitTest::GetInstance()->current_test_info()->name() + ".svg");
   plt.savefig(Args(filename));
 #endif
@@ -349,7 +357,8 @@ TEST_F(TestWithAdjLaneData, generateInterpolatedPathInfo)
   ax.legend(Args(), Kwargs{"loc"_a = "upper right"});
   fig.tight_layout();
   const std::string filename = std::string(
-    ament_index_cpp::get_package_share_directory("autoware_behavior_velocity_blind_spot_module") +
+    autoware_utils_system::get_package_share_path("autoware_behavior_velocity_blind_spot_module")
+      .string() +
     "/test_data/" + ::testing::UnitTest::GetInstance()->current_test_info()->name() + ".svg");
   plt.savefig(Args(filename));
 #endif
@@ -361,7 +370,8 @@ protected:
   void SetUp() override
   {
     const auto test_data_file =
-      ament_index_cpp::get_package_share_directory("autoware_behavior_velocity_blind_spot_module") +
+      autoware_utils_system::get_package_share_path("autoware_behavior_velocity_blind_spot_module")
+        .string() +
       "/test_data/object_on_shoulder.yaml";
     const auto config = YAML::LoadFile(test_data_file);
     const auto route = parse<autoware_planning_msgs::msg::LaneletRoute>(config["route"]);
@@ -387,8 +397,9 @@ protected:
       std::vector<std::string>{
         "--ros-args",
         "--params-file",
-        ament_index_cpp::get_package_share_directory(
-          "autoware_behavior_velocity_blind_spot_module") +
+        autoware_utils_system::get_package_share_path(
+          "autoware_behavior_velocity_blind_spot_module")
+            .string() +
           "/config/blind_spot.param.yaml",
       });
 
@@ -435,7 +446,8 @@ TEST_F(TestWithShoulderData, generateBlindSpotLaneletsShoulder_left)
   ax.legend(Args(), Kwargs{"loc"_a = "upper left"});
   fig.tight_layout();
   const std::string filename = std::string(
-    ament_index_cpp::get_package_share_directory("autoware_behavior_velocity_blind_spot_module") +
+    autoware_utils_system::get_package_share_path("autoware_behavior_velocity_blind_spot_module")
+      .string() +
     "/test_data/" + ::testing::UnitTest::GetInstance()->current_test_info()->name() + ".svg");
   plt.savefig(Args(filename));
 #endif

@@ -13,7 +13,9 @@
 // limitations under the License.
 #include "include/custom_icon_label.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
+
+#include <string>
 
 CustomIconLabel::CustomIconLabel(const QColor & bgColor, QWidget * parent)
 : QLabel(parent), backgroundColor(bgColor)
@@ -26,7 +28,8 @@ CustomIconLabel::CustomIconLabel(const QColor & bgColor, QWidget * parent)
 
 void CustomIconLabel::loadIcons()
 {
-  std::string packagePath = ament_index_cpp::get_package_share_directory("tier4_state_rviz_plugin");
+  std::string packagePath =
+    autoware_utils_system::get_package_share_path("tier4_state_rviz_plugin").string();
 
   iconMap[Active] = QPixmap(QString::fromStdString(packagePath + "/icons/assets/active.png"));
   iconMap[Pending] = QPixmap(QString::fromStdString(packagePath + "/icons/assets/pending.png"));

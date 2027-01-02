@@ -16,9 +16,9 @@
 
 #include "bag_time_manager_panel.hpp"
 
-#include <qt5/QtWidgets/QHBoxLayout>
-#include <qt5/QtWidgets/QLabel>
-#include <qt5/QtWidgets/QWidget>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QWidget>
 #include <rviz_common/display_context.hpp>
 
 #include <memory>

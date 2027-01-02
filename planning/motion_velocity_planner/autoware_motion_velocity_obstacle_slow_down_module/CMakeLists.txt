@@ -12,13 +12,17 @@ ament_auto_add_library(${PROJECT_NAME} SHARED
 if(BUILD_TESTING)
   # Add test executable
   ament_add_ros_isolated_gtest(test_${PROJECT_NAME}
+    test/test_pointcloud_characterization.cpp
     test/test_planning_factor.cpp
+    test/test_trajectory_lateral_offset_calculator.cpp
+    test/test_trajectory_polygon_box_filter.cpp
   )
 
   # Set test dependencies
   target_link_libraries(test_${PROJECT_NAME}
     gtest_main
     ${PROJECT_NAME}
+    ${autoware_utils_system_TARGETS}
   )
 
   # Set test include directories

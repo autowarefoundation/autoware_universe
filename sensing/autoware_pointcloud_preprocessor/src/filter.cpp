@@ -55,7 +55,7 @@
 
 #include <pcl_ros/transforms.hpp>
 
-#include <pcl/io/io.h>
+#include <pcl/common/io.h>
 
 #include <memory>
 #include <set>
@@ -63,6 +63,24 @@
 #include <type_traits>
 #include <utility>
 #include <vector>
+
+namespace
+{
+// message_filters::Subscriber::subscribe() takes only rmw_qos_profile_t on Humble and Jazzy, and
+// only rclcpp::QoS on Lyrical. The agnocast_wrapper subscriber takes rmw_qos_profile_t.
+template <typename SubscriberT, typename NodeT>
+void subscribe_with_qos(
+  SubscriberT & subscriber, NodeT * node, const std::string & topic, const rclcpp::QoS & qos)
+{
+  // Cppcheck 2.13 cannot parse a bare decltype as the return type, and it wants const for auto &.
+  auto accepts_qos = [](auto && s) -> std::void_t<decltype(s.subscribe(node, topic, qos))> {};
+  if constexpr (std::is_invocable_v<decltype(accepts_qos), SubscriberT &>) {
+    subscriber.subscribe(node, topic, qos);
+  } else {
+    subscriber.subscribe(node, topic, qos.get_rmw_qos_profile());
+  }
+}
+}  // namespace
 
 //////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 template <typename NodeT>
@@ -159,10 +177,10 @@ void autoware::pointcloud_preprocessor::FilterBase<NodeT>::subscribe(
 
   if (use_indices_) {
     // Subscribe to the input using a filter
-    sub_input_filter_.subscribe(
-      this, "input", rclcpp::SensorDataQoS().keep_last(max_queue_size_).get_rmw_qos_profile());
-    sub_indices_filter_.subscribe(
-      this, "indices", rclcpp::SensorDataQoS().keep_last(max_queue_size_).get_rmw_qos_profile());
+    subscribe_with_qos(
+      sub_input_filter_, this, "input", rclcpp::SensorDataQoS().keep_last(max_queue_size_));
+    subscribe_with_qos(
+      sub_indices_filter_, this, "indices", rclcpp::SensorDataQoS().keep_last(max_queue_size_));
 
     if (approximate_sync_) {
       sync_input_indices_a_ =

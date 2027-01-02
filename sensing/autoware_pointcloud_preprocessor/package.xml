@@ -16,6 +16,7 @@
   <maintainer email="max.schmeller@tier4.jp">Max Schmeller</maintainer>
   <maintainer email="kaan.colak.dev@gmail.com">Kaan Colak</maintainer>
   <maintainer email="junya.sasaki@tier4.jp">Junya Sasaki</maintainer>
+  <maintainer email="manato.hirabayashi@tier4.jp">Manato Hirabayashi</maintainer>
   <license>Apache License 2.0</license>
   <!-- For polygon_remover, vector_map_filter -->
   <license>LGPLv3</license>
@@ -28,6 +29,8 @@
   <buildtool_depend>ament_cmake_auto</buildtool_depend>
   <buildtool_depend>ament_cmake_python</buildtool_depend>
   <buildtool_depend>autoware_cmake</buildtool_depend>
+
+  <build_depend>autoware_utils_image_transport</build_depend>
 
   <depend>autoware_agnocast_wrapper</depend>
   <depend>autoware_internal_debug_msgs</depend>

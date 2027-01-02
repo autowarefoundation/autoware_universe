@@ -55,12 +55,13 @@
 #include "autoware/pointcloud_preprocessor/transform_info.hpp"
 #include "autoware/pointcloud_preprocessor/utility/memory.hpp"
 
+#include <message_filters/subscriber.hpp>
+#include <message_filters/sync_policies/approximate_time.hpp>
+#include <message_filters/sync_policies/exact_time.hpp>
+#include <message_filters/synchronizer.hpp>
+
 #include <boost/thread/mutex.hpp>
 
-#include <message_filters/subscriber.h>
-#include <message_filters/sync_policies/approximate_time.h>
-#include <message_filters/sync_policies/exact_time.h>
-#include <message_filters/synchronizer.h>
 #include <pcl/filters/filter.h>
 #include <pcl/pcl_base.h>
 #include <pcl/point_types.h>
@@ -140,10 +141,21 @@ public:
   static constexpr bool kIsAgnocastNode =
     !std::is_same_v<PublisherPtr, typename rclcpp::Publisher<PointCloud2>::SharedPtr>;
 
+  // message_filters::Subscriber takes the node type as a second template argument on Humble and
+  // Jazzy, and only the message type on Lyrical. Overload resolution prefers the first
+  // declaration, which exists only where the two-argument form is valid.
+  template <template <typename...> class SubscriberT, typename MessageT>
+  static auto rclcpp_subscriber(int) -> SubscriberT<MessageT, NodeT>;
+  template <template <typename...> class SubscriberT, typename MessageT>
+  static auto rclcpp_subscriber(...) -> SubscriberT<MessageT>;
+
+  template <typename MessageT>
+  using RclcppMessageFiltersSubscriber =
+    decltype(rclcpp_subscriber<message_filters::Subscriber, MessageT>(0));
+
   template <typename MessageT>
   using MessageFiltersSubscriber = std::conditional_t<
-    kIsAgnocastNode, agnocast_mf::Subscriber<MessageT>,
-    message_filters::Subscriber<MessageT, NodeT>>;
+    kIsAgnocastNode, agnocast_mf::Subscriber<MessageT>, RclcppMessageFiltersSubscriber<MessageT>>;
 
   template <template <typename...> class Policy, template <typename...> class AgnocastPolicy>
   using SyncPolicy = std::conditional_t<

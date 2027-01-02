@@ -14,10 +14,10 @@
 
 #include "autoware/trajectory_ranker/trajectory_ranker.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <autoware_test_utils/autoware_test_utils.hpp>
 #include <autoware_trajectory_ranker/autoware_trajectory_ranker_param.hpp>
 #include <autoware_trajectory_validator/msg/risk_level.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 #include <autoware_utils_uuid/uuid_helper.hpp>
 #include <autoware_vehicle_info_utils/vehicle_info_utils.hpp>
 #include <rclcpp/rclcpp.hpp>
@@ -104,7 +104,7 @@ protected:
 
     auto node_options = rclcpp::NodeOptions{};
     const auto autoware_test_utils_dir =
-      ament_index_cpp::get_package_share_directory("autoware_test_utils");
+      autoware_utils_system::get_package_share_path("autoware_test_utils").string();
     autoware::test_utils::updateNodeOptions(
       node_options, {autoware_test_utils_dir + "/config/test_vehicle_info.param.yaml"});
 

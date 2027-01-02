@@ -63,4 +63,4 @@ if(BUILD_EXAMPLES)
   endforeach()
 endif()
 
-ament_auto_package()
+autoware_ament_auto_package(EXPORT_LIBRARY_TARGETS)

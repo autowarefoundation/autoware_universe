@@ -76,7 +76,14 @@ public:
     config.mapSetValue("show_safety_factors", show_safety_factors_.getBool());
   }
 
+#ifdef RVIZ_COMMON_CHRONO_UPDATE
+  void update(std::chrono::nanoseconds wall_dt, std::chrono::nanoseconds ros_dt) override
+  {
+    marker_common_.update(wall_dt, ros_dt);
+  }
+#else
   void update(float wall_dt, float ros_dt) override { marker_common_.update(wall_dt, ros_dt); }
+#endif
 
   void reset() override
   {

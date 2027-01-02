@@ -17,6 +17,7 @@
 
 #include "autoware/fault_injection/diagnostic_storage.hpp"
 
+#include <autoware/agnocast_wrapper/node.hpp>
 #include <rclcpp/rclcpp.hpp>
 
 #include <diagnostic_msgs/msg/diagnostic_array.hpp>
@@ -33,22 +34,22 @@ namespace autoware::simulator::fault_injection
 using diagnostic_msgs::msg::DiagnosticArray;
 using tier4_simulation_msgs::msg::SimulationEvents;
 
-class FaultInjectionNode : public rclcpp::Node
+class FaultInjectionNode : public autoware::agnocast_wrapper::Node
 {
 public:
   explicit FaultInjectionNode(rclcpp::NodeOptions node_options);
 
 private:
   // Subscribers
-  void on_simulation_events(const SimulationEvents::ConstSharedPtr msg);
-  void on_diagnostics(const DiagnosticArray::ConstSharedPtr msg);
-  rclcpp::Subscription<SimulationEvents>::SharedPtr sub_simulation_events_;
-  rclcpp::Subscription<DiagnosticArray>::SharedPtr sub_diagnostics_;
+  void on_simulation_events(const SimulationEvents & msg);
+  void on_diagnostics(const DiagnosticArray & msg);
+  AUTOWARE_SUBSCRIPTION_PTR(SimulationEvents) sub_simulation_events_;
+  AUTOWARE_SUBSCRIPTION_PTR(DiagnosticArray) sub_diagnostics_;
 
   void publish_modified_diagnostics(const DiagnosticArray & msg);
   void apply_fault_injection(DiagnosticArray & msg);
 
-  rclcpp::Publisher<DiagnosticArray>::SharedPtr pub_diagnostics_;
+  AUTOWARE_PUBLISHER_PTR(DiagnosticArray) pub_diagnostics_;
 
   std::vector<DiagConfig> read_event_diag_list();
 

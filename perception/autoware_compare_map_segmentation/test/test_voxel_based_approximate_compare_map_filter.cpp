@@ -14,9 +14,9 @@
 
 #include "../src/voxel_based_approximate_compare_map_filter/node.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <autoware/point_types/types.hpp>
 #include <autoware_test_utils/autoware_test_utils.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 #include <point_cloud_msg_wrapper/point_cloud_msg_wrapper.hpp>
 
 #include <sensor_msgs/msg/point_cloud2.hpp>
@@ -43,7 +43,7 @@ std::shared_ptr<VoxelBasedApproximateCompareMapFilterComponent> generateNode(
 {
   auto node_options = rclcpp::NodeOptions{};
   const auto compare_map_segmentation_dir =
-    ament_index_cpp::get_package_share_directory("autoware_compare_map_segmentation");
+    autoware_utils_system::get_package_share_path("autoware_compare_map_segmentation").string();
   node_options.arguments(
     {"--ros-args", "--params-file",
      compare_map_segmentation_dir +

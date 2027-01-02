@@ -18,8 +18,8 @@
 
 #include "autoware/tensorrt_bevdet/marker_utils.hpp"
 #include "autoware/tensorrt_bevdet/ros_utils.hpp"
-#include "tf2_ros/buffer.h"
-#include "tf2_ros/transform_listener.h"
+#include "tf2_ros/buffer.hpp"
+#include "tf2_ros/transform_listener.hpp"
 
 #include <Eigen/Core>
 #include <Eigen/Geometry>
@@ -35,9 +35,10 @@
 #include <cv_bridge/cv_bridge.h>  // for ROS 2 Humble or older
 #endif
 
-#include <message_filters/subscriber.h>
-#include <message_filters/sync_policies/approximate_time.h>
-#include <message_filters/synchronizer.h>
+#include <message_filters/subscriber.hpp>
+#include <message_filters/sync_policies/approximate_time.hpp>
+#include <message_filters/synchronizer.hpp>
+
 #include <yaml-cpp/yaml.h>
 
 #include <cassert>

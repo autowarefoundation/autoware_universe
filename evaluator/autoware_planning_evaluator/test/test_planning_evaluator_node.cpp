@@ -12,304 +12,9 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include "ament_index_cpp/get_package_share_directory.hpp"
-#include "gtest/gtest.h"
-#include "rclcpp/rclcpp.hpp"
-#include "rclcpp/time.hpp"
-#include "tf2_ros/transform_broadcaster.h"
+#include "planning_evaluator_fixture.hpp"
 
-#include <autoware/planning_evaluator/planning_evaluator_node.hpp>
-#include <autoware/planning_factor_interface/planning_factor_interface.hpp>
-
-#include "autoware_perception_msgs/msg/predicted_objects.hpp"
-#include "autoware_planning_msgs/msg/trajectory.hpp"
-#include "geometry_msgs/msg/transform_stamped.hpp"
-#include <autoware_vehicle_msgs/msg/steering_report.hpp>
-#include <autoware_vehicle_msgs/msg/turn_indicators_report.hpp>
-#include <geometry_msgs/msg/accel_with_covariance_stamped.hpp>
-#include <tier4_metric_msgs/msg/metric_array.hpp>
-
-#include "boost/lexical_cast.hpp"
-
-#include <iostream>
-#include <memory>
-#include <string>
-#include <tuple>
-#include <utility>
 #include <vector>
-
-using EvalNode = planning_diagnostics::PlanningEvaluatorNode;
-using Trajectory = autoware_planning_msgs::msg::Trajectory;
-using TrajectoryPoint = autoware_planning_msgs::msg::TrajectoryPoint;
-using Objects = autoware_perception_msgs::msg::PredictedObjects;
-using autoware_planning_msgs::msg::PoseWithUuidStamped;
-using MetricArrayMsg = tier4_metric_msgs::msg::MetricArray;
-using autoware_internal_planning_msgs::msg::PlanningFactor;
-using autoware_internal_planning_msgs::msg::PlanningFactorArray;
-using autoware_internal_planning_msgs::msg::SafetyFactorArray;
-using autoware_vehicle_msgs::msg::SteeringReport;
-using autoware_vehicle_msgs::msg::TurnIndicatorsReport;
-using geometry_msgs::msg::Pose;
-using nav_msgs::msg::Odometry;
-
-constexpr double epsilon = 1e-6;
-
-class EvalTest : public ::testing::Test
-{
-protected:
-  void SetUp() override
-  {
-    rclcpp::init(0, nullptr);
-
-    rclcpp::NodeOptions options;
-    const auto share_dir =
-      ament_index_cpp::get_package_share_directory("autoware_planning_evaluator");
-    const auto autoware_test_utils_dir =
-      ament_index_cpp::get_package_share_directory("autoware_test_utils");
-    options.arguments(
-      {"--ros-args", "-p", "output_metrics:=true", "--params-file",
-       share_dir + "/config/planning_evaluator.param.yaml", "--params-file",
-       autoware_test_utils_dir + "/config/test_common.param.yaml", "--params-file",
-       autoware_test_utils_dir + "/config/test_vehicle_info.param.yaml"});
-
-    dummy_node = std::make_shared<rclcpp::Node>("planning_evaluator_test_node");
-    eval_node = std::make_shared<EvalNode>(options);
-    // Enable all logging in the node
-    auto ret = rcutils_logging_set_logger_level(
-      dummy_node->get_logger().get_name(), RCUTILS_LOG_SEVERITY_DEBUG);
-    if (ret != RCUTILS_RET_OK) {
-      std::cerr << "Failed to set logging severity to DEBUG\n";
-    }
-    ret = rcutils_logging_set_logger_level(
-      eval_node->get_logger().get_name(), RCUTILS_LOG_SEVERITY_DEBUG);
-    if (ret != RCUTILS_RET_OK) {
-      std::cerr << "Failed to set logging severity to DEBUG\n";
-    }
-
-    traj_pub_ =
-      rclcpp::create_publisher<Trajectory>(dummy_node, "/planning_evaluator/input/trajectory", 1);
-    ref_traj_pub_ = rclcpp::create_publisher<Trajectory>(
-      dummy_node, "/planning_evaluator/input/reference_trajectory", 1);
-    objects_pub_ =
-      rclcpp::create_publisher<Objects>(dummy_node, "/planning_evaluator/input/objects", 1);
-    odom_pub_ =
-      rclcpp::create_publisher<Odometry>(dummy_node, "/planning_evaluator/input/odometry", 1);
-    modified_goal_pub_ = rclcpp::create_publisher<PoseWithUuidStamped>(
-      dummy_node, "/planning_evaluator/input/modified_goal", 1);
-    blinker_pub_ = rclcpp::create_publisher<TurnIndicatorsReport>(
-      dummy_node, "/planning_evaluator/input/turn_indicators_status", 1);
-    steering_pub_ = rclcpp::create_publisher<SteeringReport>(
-      dummy_node, "/planning_evaluator/input/steering_status", 1);
-    planning_factor_interface_ =
-      std::make_unique<autoware::planning_factor_interface::PlanningFactorInterface>(
-        dummy_node.get(), stop_decision_module_name);
-
-    tf_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(dummy_node);
-    vehicle_info_ = autoware::vehicle_info_utils::VehicleInfoUtils(*eval_node).getVehicleInfo();
-    publishEgoPose(0.0, 0.0, 0.0, 0.0, 0.0);
-  }
-
-  ~EvalTest() override { rclcpp::shutdown(); }
-
-  void setTargetMetric(planning_diagnostics::Metric metric, const std::string & postfix = "/mean")
-  {
-    const auto metric_str = planning_diagnostics::metric_to_str.at(metric);
-    const auto is_target_metric = [metric_str, postfix](const auto & metric) {
-      return metric.name == metric_str + postfix;
-    };
-    metric_sub_ = rclcpp::create_subscription<MetricArrayMsg>(
-      dummy_node, "/planning_evaluator/metrics", 1, [=](const MetricArrayMsg::ConstSharedPtr msg) {
-        const auto it =
-          std::find_if(msg->metric_array.begin(), msg->metric_array.end(), is_target_metric);
-        if (it != msg->metric_array.end()) {
-          metric_value_ = boost::lexical_cast<double>(it->value);
-          metric_updated_ = true;
-        }
-      });
-  }
-  Trajectory makeTrajectory(const std::vector<std::pair<double, double>> & traj)
-  {
-    Trajectory t;
-    t.header.frame_id = "map";
-    TrajectoryPoint p;
-    for (const std::pair<double, double> & point : traj) {
-      p.pose.position.x = point.first;
-      p.pose.position.y = point.second;
-      t.points.push_back(p);
-    }
-    return t;
-  }
-
-  Trajectory makeTrajectory(const std::vector<std::tuple<double, double, double>> & traj)
-  {
-    Trajectory t;
-    t.header.frame_id = "map";
-    TrajectoryPoint p;
-    for (const std::tuple<double, double, double> & point : traj) {
-      p.pose.position.x = std::get<0>(point);
-      p.pose.position.y = std::get<1>(point);
-      tf2::Quaternion q;
-      q.setRPY(0.0, 0.0, std::get<2>(point));
-      p.pose.orientation.x = q.x();
-      p.pose.orientation.y = q.y();
-      p.pose.orientation.z = q.z();
-      p.pose.orientation.w = q.w();
-      t.points.push_back(p);
-    }
-    return t;
-  }
-
-  void publishTrajectory(const Trajectory & traj)
-  {
-    traj_pub_->publish(traj);
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
-    rclcpp::sleep_for(std::chrono::milliseconds(100));
-  }
-  void publishReferenceTrajectory(const Trajectory & traj)
-  {
-    ref_traj_pub_->publish(traj);
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
-    rclcpp::sleep_for(std::chrono::milliseconds(100));
-  }
-  void publishObjects(const Objects & obj)
-  {
-    objects_pub_->publish(obj);
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
-    rclcpp::sleep_for(std::chrono::milliseconds(100));
-  }
-  double publishTrajectoryAndGetMetric(const Trajectory & traj)
-  {
-    metric_updated_ = false;
-    traj_pub_->publish(traj);
-    while (!metric_updated_) {
-      rclcpp::spin_some(eval_node->get_node_base_interface());
-      rclcpp::spin_some(dummy_node);
-      rclcpp::sleep_for(std::chrono::milliseconds(100));
-    }
-    return metric_value_;
-  }
-
-  double publishModifiedGoalAndGetMetric(const double x, const double y, const double yaw)
-  {
-    metric_updated_ = false;
-
-    PoseWithUuidStamped goal;
-    goal.header.frame_id = "map";
-    goal.header.stamp = dummy_node->now();
-    goal.pose.position.x = x;
-    goal.pose.position.y = y;
-    goal.pose.position.z = 0.0;
-    tf2::Quaternion q;
-    q.setRPY(0.0, 0.0, yaw);
-    goal.pose.orientation.x = q.x();
-    goal.pose.orientation.y = q.y();
-    goal.pose.orientation.z = q.z();
-    goal.pose.orientation.w = q.w();
-    modified_goal_pub_->publish(goal);
-
-    while (!metric_updated_) {
-      rclcpp::spin_some(eval_node->get_node_base_interface());
-      rclcpp::spin_some(dummy_node);
-      rclcpp::sleep_for(std::chrono::milliseconds(100));
-    }
-    return metric_value_;
-  }
-
-  void publishEgoPose(
-    const double x, const double y, const double yaw, const double x_vel, const double y_vel)
-  {
-    Odometry odom;
-    odom.header.frame_id = "map";
-    odom.header.stamp = dummy_node->now();
-    odom.pose.pose.position.x = x;
-    odom.pose.pose.position.y = y;
-    odom.pose.pose.position.z = 0.0;
-    tf2::Quaternion q;
-    q.setRPY(0.0, 0.0, yaw);
-    odom.pose.pose.orientation.x = q.x();
-    odom.pose.pose.orientation.y = q.y();
-    odom.pose.pose.orientation.z = q.z();
-    odom.pose.pose.orientation.w = q.w();
-
-    odom.twist.twist.linear.x = x_vel;
-    odom.twist.twist.linear.y = y_vel;
-
-    odom_pub_->publish(odom);
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
-    rclcpp::sleep_for(std::chrono::milliseconds(100));
-  }
-
-  void publishStopPlanningFactor(
-    const double distance, const double stop_point_x, const double stop_point_y,
-    const size_t sleep_time = 100)
-  {
-    Pose stop_point = Pose();
-    stop_point.position.x = stop_point_x;
-    stop_point.position.y = stop_point_y;
-
-    planning_factor_interface_->add(
-      distance, stop_point, PlanningFactor::STOP, SafetyFactorArray({}));
-    planning_factor_interface_->publish();
-
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
-    rclcpp::sleep_for(std::chrono::milliseconds(sleep_time));
-  }
-
-  void publishTurnIndicatorsReport(bool enable, bool is_left, const size_t sleep_time = 100)
-  {
-    TurnIndicatorsReport msg;
-    msg.stamp = dummy_node->now();
-    msg.report =
-      enable ? (is_left ? TurnIndicatorsReport::ENABLE_LEFT : TurnIndicatorsReport::ENABLE_RIGHT)
-             : TurnIndicatorsReport::DISABLE;
-    blinker_pub_->publish(msg);
-
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
-    rclcpp::sleep_for(std::chrono::milliseconds(sleep_time));
-  }
-
-  void publishSteeringAngle(const float angle, const size_t sleep_time = 100)
-  {
-    SteeringReport msg;
-    msg.stamp = dummy_node->now();
-    msg.steering_tire_angle = angle;
-    steering_pub_->publish(msg);
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
-    rclcpp::sleep_for(std::chrono::milliseconds(sleep_time));
-  }
-
-  // Latest metric value
-  bool metric_updated_ = false;
-  double metric_value_;
-  // Node
-  rclcpp::Node::SharedPtr dummy_node;
-  EvalNode::SharedPtr eval_node;
-  // Trajectory publishers
-  rclcpp::Publisher<Trajectory>::SharedPtr traj_pub_;
-  rclcpp::Publisher<Trajectory>::SharedPtr ref_traj_pub_;
-  rclcpp::Publisher<Objects>::SharedPtr objects_pub_;
-  rclcpp::Publisher<PoseWithUuidStamped>::SharedPtr modified_goal_pub_;
-  rclcpp::Publisher<Odometry>::SharedPtr odom_pub_;
-  rclcpp::Subscription<MetricArrayMsg>::SharedPtr metric_sub_;
-  rclcpp::Publisher<SteeringReport>::SharedPtr steering_pub_;
-  rclcpp::Publisher<TurnIndicatorsReport>::SharedPtr blinker_pub_;
-  std::unique_ptr<autoware::planning_factor_interface::PlanningFactorInterface>
-    planning_factor_interface_;
-  std::string stop_decision_module_name = "out_of_lane";
-
-  // TF broadcaster
-  std::unique_ptr<tf2_ros::TransformBroadcaster> tf_broadcaster_;
-
-public:
-  autoware::vehicle_info_utils::VehicleInfo vehicle_info_;
-};
 
 TEST_F(EvalTest, TestCurvature)
 {
@@ -515,215 +220,74 @@ TEST_F(EvalTest, TestFrechet)
   EXPECT_DOUBLE_EQ(publishTrajectoryAndGetMetric(t2), std::sqrt(2 * (1.5 * 1.5)));
 }
 
-TEST_F(EvalTest, TestObstacleDistance)
+TEST_F(EvalTest, TestLateralDistanceToSinglePointTrajectory)
 {
-  setTargetMetric(planning_diagnostics::Metric::obstacle_distance, "/worst");
-  Objects objs;
-  autoware_perception_msgs::msg::PredictedObject obj;
-  obj.kinematics.initial_pose_with_covariance.pose.position.x = 4.0;
-  obj.kinematics.initial_pose_with_covariance.pose.position.y = 0.0;
-  objs.objects.push_back(obj);
-  publishObjects(objs);
+  const Trajectory single_point = makeTrajectory({{0.0, 0.0}});
+  const Trajectory target = makeTrajectory({{3.0, 4.0}});
 
-  publishEgoPose(0.0, 0.0, 0.0, 1.0, 0.0);
-  Trajectory t = makeTrajectory({{0.0, 0.0}, {1.0, 0.0}});
-  EXPECT_LE(publishTrajectoryAndGetMetric(t), 3.0);  // considering the vehicle and object shape, <
-                                                     // the distance is smaller than 4-1=3
-
-  Trajectory t2 = makeTrajectory({{0.0, 0.0}, {2.0, 0.0}, {4.0, 0.0}, {6.0, 0.0}});
-  EXPECT_DOUBLE_EQ(publishTrajectoryAndGetMetric(t2), 0.0);
+  // no segment exists, so the distance is the distance to the single point
+  const auto stat = planning_diagnostics::metrics::calcLateralDistance(single_point, target);
+  EXPECT_EQ(stat.count(), 1U);
+  EXPECT_DOUBLE_EQ(stat.mean(), 5.0);
 }
 
-TEST_F(EvalTest, TestObstacleTTC)
+TEST_F(EvalTest, TestLateralDistanceToOverlappingPoints)
 {
-  setTargetMetric(planning_diagnostics::Metric::obstacle_ttc, "/worst");
-  publishEgoPose(0.01, 0.0, 0.0, 1.0, 0.0);  // start nearly from the second traj point
-  Objects objs;
-  autoware_perception_msgs::msg::PredictedObject obj;
-  obj.kinematics.initial_pose_with_covariance.pose.position.x = 5.0;
-  obj.kinematics.initial_pose_with_covariance.pose.position.y = 0.0;
-  objs.objects.push_back(obj);
-  publishObjects(objs);
+  const Trajectory overlapping = makeTrajectory({{0.0, 0.0}, {0.0, 0.0}, {0.0, 0.0}});
+  const Trajectory target = makeTrajectory({{3.0, 4.0}});
 
-  Trajectory t = makeTrajectory({{-5.0, 0.0}, {0.0, 0.0}, {5.0, 0.0}, {10.0, 0.0}});
-  for (TrajectoryPoint & p : t.points) {
-    p.longitudinal_velocity_mps = 1.0;
-  }
-  EXPECT_NEAR(publishTrajectoryAndGetMetric(t), 4.99, epsilon);  // from 0.01 to 5.0 at 1 m/s
-
-  t.points[2].pose.position.x = 4.0;
-  EXPECT_NEAR(publishTrajectoryAndGetMetric(t), 3.99, epsilon);  // from 0.01 to 4.0 at 1 m/s
+  // all segments have zero length, so the distance is the distance to the point
+  const auto stat = planning_diagnostics::metrics::calcLateralDistance(overlapping, target);
+  EXPECT_EQ(stat.count(), 1U);
+  EXPECT_DOUBLE_EQ(stat.mean(), 5.0);
 }
 
-TEST_F(EvalTest, TestObstaclePET)
+TEST_F(EvalTest, TestLocalLateralDisplacementSkipsSinglePointTrajectory)
 {
-  // Create a scenario where ego vehicle approaches an intersection at (x,y)=(20,0)m from (0,0) at 5
-  // m/s An obstacle (0.5m width, 2.0m length) is crossing the intersection from (20,-10) to (20,0)
-  // at 10 m/s Ego vehicle dimensions
-  const double ego_width = vehicle_info_.vehicle_width_m;
-  const double ego_baselink_to_front = vehicle_info_.max_longitudinal_offset_m;
-  const double ego_velocity = 5.0;
-  const double ego_distance_to_intersection = 20.0;
-  // Obstacle dimensions
-  const double obj_width = 3.0;
-  const double obj_length = 3.0;
-  const double obj_velocity = 10.0;
-  const double obj_distance_to_intersection = 10.0;
+  const Trajectory single_point = makeTrajectory({{0.0, 0.0}});
+  const Trajectory valid = makeTrajectory({{0.0, 0.0}, {1.0, 0.0}, {2.0, 0.0}});
+  const Pose ego_pose;
 
-  // object to leave
-  const double object_leave_distance =
-    obj_distance_to_intersection + ego_width / 2.0 + obj_length / 2.0;
-  const double t_obstacle_leave = object_leave_distance / obj_velocity;
-
-  const double ego_arrive_distance =
-    ego_distance_to_intersection - ego_baselink_to_front - obj_width / 2.0;
-  const double t_ego_arrive = ego_arrive_distance / ego_velocity;
-
-  // Expected PET = t_ego_arrive - t_obstacle_leave
-  const double expected_pet = t_ego_arrive - t_obstacle_leave;
-
-  // Create an obstacle that crosses ego's path from left to right
-  Objects objs;
-  autoware_perception_msgs::msg::PredictedObject obj;
-  obj.kinematics.initial_pose_with_covariance.pose.position.x = ego_distance_to_intersection;
-  obj.kinematics.initial_pose_with_covariance.pose.position.y = -obj_distance_to_intersection;
-  tf2::Quaternion q;
-  q.setRPY(0.0, 0.0, M_PI_2);
-  obj.kinematics.initial_pose_with_covariance.pose.orientation.x = q.x();
-  obj.kinematics.initial_pose_with_covariance.pose.orientation.y = q.y();
-  obj.kinematics.initial_pose_with_covariance.pose.orientation.z = q.z();
-  obj.kinematics.initial_pose_with_covariance.pose.orientation.w = q.w();
-
-  // Set obstacle shape
-  obj.shape.type = autoware_perception_msgs::msg::Shape::BOUNDING_BOX;
-  obj.shape.dimensions.x = obj_length;
-  obj.shape.dimensions.y = obj_width;
-  obj.shape.dimensions.z = 1.0;
-
-  obj.kinematics.initial_twist_with_covariance.twist.linear.x = 0.0;
-  obj.kinematics.initial_twist_with_covariance.twist.linear.y = obj_velocity;
-
-  // Add predicted path for the obstacle
-  autoware_perception_msgs::msg::PredictedPath path;
-  for (double y = -obj_distance_to_intersection; y <= obj_distance_to_intersection; y += 0.5) {
-    geometry_msgs::msg::Pose pose;
-    pose.position.x = ego_distance_to_intersection;
-    pose.position.y = y;
-    pose.position.z = 0.0;
-    pose.orientation = obj.kinematics.initial_pose_with_covariance.pose.orientation;
-    path.path.push_back(pose);
-  }
-  path.confidence = 1.0;
-  obj.kinematics.predicted_paths.push_back(path);
-
-  objs.objects.push_back(obj);
-
-  // Create ego trajectory with dense sampling (0.1m spacing for better PET accuracy)
-  Trajectory t;
-  t.header.frame_id = "map";
-  tf2::Quaternion q_ego;
-  q_ego.setRPY(0.0, 0.0, 0.0);                                              // heading along x-axis
-  for (double x = 0.0; x <= ego_distance_to_intersection + 10; x += 0.1) {  // Dense 0.2m spacing
-    TrajectoryPoint p;
-    p.pose.position.x = x;
-    p.pose.position.y = 0.0;
-    p.pose.orientation.x = q_ego.x();
-    p.pose.orientation.y = q_ego.y();
-    p.pose.orientation.z = q_ego.z();
-    p.pose.orientation.w = q_ego.w();
-    p.longitudinal_velocity_mps = ego_velocity;
-    t.points.push_back(p);
-  }
-  setTargetMetric(planning_diagnostics::Metric::obstacle_pet, "/worst");
-  publishEgoPose(0.0, 0.0, 0.0, ego_velocity, 0.0);
-  publishObjects(objs);
-  EXPECT_NEAR(publishTrajectoryAndGetMetric(t), expected_pet, 0.05);
+  // a single point has no direction, so no lateral offset exists and no value is added
+  EXPECT_EQ(
+    planning_diagnostics::metrics::calcLocalLateralTrajectoryDisplacement(
+      single_point, valid, ego_pose)
+      .count(),
+    0U);
+  EXPECT_EQ(
+    planning_diagnostics::metrics::calcLocalLateralTrajectoryDisplacement(
+      valid, single_point, ego_pose)
+      .count(),
+    0U);
 }
 
-TEST_F(EvalTest, TestObstacleDRAC)
+TEST_F(EvalTest, TestLookaheadLateralDisplacementSkipsSinglePointTrajectory)
 {
-  // Scenario: Both ego and obstacle moving in same direction, ego needs to decelerate to avoid
-  // collision Initial setup
-  const double ego_velocity = 10.0;
-  const double obj_velocity = 5.0;
-  const double ego_initial_x = 0.0;
-  const double obj_initial_x = 20.0;
+  const Trajectory valid = makeTrajectory({{0.0, 0.0}, {1.0, 0.0}, {2.0, 0.0}});
+  const Trajectory single_point = makeTrajectory({{0.0, 0.0}});
+  const Odometry stopped_ego;
+  constexpr double evaluation_time_s = 5.0;
 
-  // ego/obj dimensions
-  const double ego_baselink_to_front = vehicle_info_.max_longitudinal_offset_m;
-  const double obj_length = 1.0;
-  const double obj_width = 1.0;
+  // ego is stopped, so the evaluation length is 0 and the function does not return early;
+  // the current trajectory is a single point, so no lateral offset exists and no value is added
+  EXPECT_EQ(
+    planning_diagnostics::metrics::calcLookaheadLateralTrajectoryDisplacement(
+      valid, single_point, stopped_ego, evaluation_time_s)
+      .count(),
+    0U);
+}
 
-  const double initial_gap =
-    obj_initial_x - obj_length / 2.0 - ego_initial_x - ego_baselink_to_front;
-  const double t_collision = initial_gap / (ego_velocity - obj_velocity);
+TEST_F(EvalTest, TestStabilityAfterSinglePointTrajectory)
+{
+  setTargetMetric(planning_diagnostics::Metric::stability);
+  const Trajectory valid = makeTrajectory({{0.0, 0.0}, {1.0, 0.0}, {2.0, 0.0}});
+  const Trajectory single_point = makeTrajectory({{0.0, 0.0}});
+  publishTrajectory(valid);
+  publishTrajectory(single_point);
+  publishTrajectory(single_point);
 
-  // At collision, ego baselink would be at:
-  const double ego_baselink_at_collision = ego_initial_x + ego_velocity * t_collision;
-  const double ego_travel_distance = ego_baselink_at_collision - ego_initial_x;
-
-  const double expected_drac =
-    std::abs(std::pow(obj_velocity - ego_velocity, 2) / (2.0 * ego_travel_distance));
-
-  // Create a moving obstacle (same direction as ego, but slower)
-  Objects objs;
-  autoware_perception_msgs::msg::PredictedObject obj;
-  obj.kinematics.initial_pose_with_covariance.pose.position.x = obj_initial_x;
-  obj.kinematics.initial_pose_with_covariance.pose.position.y = 0.0;
-  tf2::Quaternion q;
-  q.setRPY(0.0, 0.0, 0.0);  // Same direction as ego
-  obj.kinematics.initial_pose_with_covariance.pose.orientation.x = q.x();
-  obj.kinematics.initial_pose_with_covariance.pose.orientation.y = q.y();
-  obj.kinematics.initial_pose_with_covariance.pose.orientation.z = q.z();
-  obj.kinematics.initial_pose_with_covariance.pose.orientation.w = q.w();
-
-  obj.shape.type = autoware_perception_msgs::msg::Shape::BOUNDING_BOX;
-  obj.shape.dimensions.x = obj_length;
-  obj.shape.dimensions.y = obj_width;
-  obj.shape.dimensions.z = 1.0;
-
-  obj.kinematics.initial_twist_with_covariance.twist.linear.x = obj_velocity;
-  obj.kinematics.initial_twist_with_covariance.twist.linear.y = 0.0;
-
-  // Add predicted path for the moving obstacle
-  autoware_perception_msgs::msg::PredictedPath path;
-  const double path_duration = t_collision + 5.0;
-  const double path_distance = obj_velocity * path_duration;
-  for (double dist = 0.0; dist <= path_distance; dist += 0.5) {
-    geometry_msgs::msg::Pose pose;
-    pose.position.x = obj_initial_x + dist;
-    pose.position.y = 0.0;
-    pose.position.z = 0.0;
-    pose.orientation = obj.kinematics.initial_pose_with_covariance.pose.orientation;
-    path.path.push_back(pose);
-  }
-  path.confidence = 1.0;
-  obj.kinematics.predicted_paths.push_back(path);
-
-  objs.objects.push_back(obj);
-
-  // Create ego trajectory with dense sampling
-  Trajectory t;
-  t.header.frame_id = "map";
-  tf2::Quaternion q_ego;
-  q_ego.setRPY(0.0, 0.0, 0.0);  // heading along x-axis
-  const double trajectory_length = ego_baselink_at_collision + 10.0;
-  for (double x = ego_initial_x; x <= trajectory_length; x += 0.1) {
-    TrajectoryPoint p;
-    p.pose.position.x = x;
-    p.pose.position.y = 0.0;
-    p.pose.orientation.x = q_ego.x();
-    p.pose.orientation.y = q_ego.y();
-    p.pose.orientation.z = q_ego.z();
-    p.pose.orientation.w = q_ego.w();
-    p.longitudinal_velocity_mps = ego_velocity;
-    t.points.push_back(p);
-  }
-
-  setTargetMetric(planning_diagnostics::Metric::obstacle_drac, "/worst");
-  publishEgoPose(ego_initial_x, 0.0, 0.0, ego_velocity, 0.0);
-  publishObjects(objs);
-  EXPECT_NEAR(publishTrajectoryAndGetMetric(t), expected_drac, 0.1);
+  // previous = the 1-point trajectory: distances from (0,0), (1,0), (2,0) to (0,0)
+  EXPECT_DOUBLE_EQ(publishTrajectoryAndGetMetric(valid), (0.0 + 1.0 + 2.0) / 3.0);
 }
 
 TEST_F(EvalTest, TestModifiedGoalLongitudinalDeviation)
@@ -761,8 +325,7 @@ TEST_F(EvalTest, TestStopDecisionDistance)
   publishEgoPose(0.0, 0.0, 0.0, 2.0, 0.0);
   publishStopPlanningFactor(10.0, 10.0, 0.0);
   while (!metric_updated_) {
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
+    spinSome();
     rclcpp::sleep_for(std::chrono::milliseconds(100));
   }
   EXPECT_DOUBLE_EQ(metric_value_, 10.0);
@@ -777,18 +340,16 @@ TEST_F(EvalTest, TestStopDecisionDuration)
   publishEgoPose(0.0, 0.0, 0.0, 2.0, 0.0);
   publishStopPlanningFactor(10.0, 10.0, 0.0, 500);
   while (!metric_updated_) {
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
+    spinSome();
     rclcpp::sleep_for(std::chrono::milliseconds(100));
   }
-  EXPECT_NEAR(metric_value_, 0.0, 0.1);
+  EXPECT_NEAR(metric_value_, 0.1, 0.1);
 
   metric_updated_ = false;
   publishStopPlanningFactor(100.0, 100.0, 0.0, 500);
   publishStopPlanningFactor(100.0, 100.0, 0.0);
   while (!metric_updated_) {
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
+    spinSome();
     rclcpp::sleep_for(std::chrono::milliseconds(100));
   }
   EXPECT_NEAR(metric_value_, 0.5, 0.1);
@@ -806,8 +367,7 @@ TEST_F(EvalTest, TestStopDecisionChange)
   publishStopPlanningFactor(5.0, 5.0, 0.0, 1000);
   publishStopPlanningFactor(5.0, 5.0, 0.0);
   while (!metric_updated_) {
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
+    spinSome();
     rclcpp::sleep_for(std::chrono::milliseconds(100));
   }
   EXPECT_NEAR(metric_value_, 1.0, 0.1);
@@ -822,8 +382,7 @@ TEST_F(EvalTest, TestAbnormalStopDecisionDistance)
   publishEgoPose(0.0, 0.0, 0.0, 10.0, 0.0);
   publishStopPlanningFactor(5.0, 5.0, 0.0);
   while (!metric_updated_) {
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
+    spinSome();
     rclcpp::sleep_for(std::chrono::milliseconds(100));
   }
   EXPECT_DOUBLE_EQ(metric_value_, 5.0);
@@ -838,18 +397,16 @@ TEST_F(EvalTest, TestAbnormalStopDecisionDuration)
   publishEgoPose(0.0, 0.0, 0.0, 10.0, 0.0);
   publishStopPlanningFactor(15.0, 15.0, 0.0, 500);
   while (!metric_updated_) {
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
+    spinSome();
     rclcpp::sleep_for(std::chrono::milliseconds(100));
   }
-  EXPECT_NEAR(metric_value_, 0.0, 0.1);
+  EXPECT_NEAR(metric_value_, 0.1, 0.1);
 
   metric_updated_ = false;
   publishStopPlanningFactor(5.0, 5.0, 0.0, 1000);
   publishStopPlanningFactor(5.0, 5.0, 0.0);
   while (!metric_updated_) {
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
+    spinSome();
     rclcpp::sleep_for(std::chrono::milliseconds(100));
   }
   EXPECT_NEAR(metric_value_, 1.0, 0.1);
@@ -865,8 +422,7 @@ TEST_F(EvalTest, TestBlinkerChangeCount)
   publishTurnIndicatorsReport(true, true);    // keep left blinker
   publishTurnIndicatorsReport(false, false);  // no blinker
   while (!metric_updated_) {
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
+    spinSome();
     rclcpp::sleep_for(std::chrono::milliseconds(100));
   }
   EXPECT_DOUBLE_EQ(metric_value_, 1.0);
@@ -881,8 +437,7 @@ TEST_F(EvalTest, TestBlinkerChangeCount)
   publishTurnIndicatorsReport(true, false);   // right blinker
   publishTurnIndicatorsReport(false, false);  // no blinker
   while (!metric_updated_) {
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
+    spinSome();
     rclcpp::sleep_for(std::chrono::milliseconds(100));
   }
   EXPECT_DOUBLE_EQ(metric_value_, 5.0);
@@ -900,8 +455,7 @@ TEST_F(EvalTest, TestBlinkerChangeCountTimeOut)
   rclcpp::sleep_for(std::chrono::milliseconds(10000));  // wait for 10 seconds to time out
   publishTurnIndicatorsReport(false, false);            // no blinker
   while (!metric_updated_) {
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
+    spinSome();
     rclcpp::sleep_for(std::chrono::milliseconds(100));
   }
   EXPECT_DOUBLE_EQ(metric_value_, 0.0);
@@ -921,8 +475,7 @@ TEST_F(EvalTest, TestSteeringChangeCount)
   publishSteeringAngle(0.0, 100);   // steer_rate around 0
 
   while (!metric_updated_) {
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
+    spinSome();
     rclcpp::sleep_for(std::chrono::milliseconds(100));
   }
   EXPECT_DOUBLE_EQ(metric_value_, 2.0);
@@ -943,9 +496,130 @@ TEST_F(EvalTest, TestSteeringChangeCountTimeOut)
   publishSteeringAngle(0.05, 100);                      // steer_rate around 0
 
   while (!metric_updated_) {
-    rclcpp::spin_some(eval_node->get_node_base_interface());
-    rclcpp::spin_some(dummy_node);
+    spinSome();
     rclcpp::sleep_for(std::chrono::milliseconds(100));
   }
   EXPECT_DOUBLE_EQ(metric_value_, 1.0);
+}
+
+TEST_F(EvalTest, TestTrajectoryValidationNoReaggregationWithoutNewMessage)
+{
+  using autoware_trajectory_validator::msg::MetricReport;
+  using autoware_trajectory_validator::msg::RiskLevel;
+  using autoware_trajectory_validator::msg::ValidationReport;
+  using autoware_trajectory_validator::msg::ValidationReportArray;
+
+  auto validation_pub = rclcpp::create_publisher<ValidationReportArray>(
+    dummy_node, "/planning_evaluator/input/validation_reports", 1);
+
+  std::vector<MetricArrayMsg> received_msgs;
+  auto sub = rclcpp::create_subscription<MetricArrayMsg>(
+    dummy_node, "/planning_evaluator/metrics", 10,
+    [&received_msgs](const MetricArrayMsg::ConstSharedPtr msg) { received_msgs.push_back(*msg); });
+
+  ValidationReportArray msg;
+  ValidationReport report;
+  report.generator_name = "test_generator";
+  report.trajectory_stamp = rclcpp::Time(1, 0);
+  report.risk.level = RiskLevel::SAFE;
+
+  MetricReport metric_row;
+  metric_row.validator_name = "test_validator";
+  metric_row.metric_name = "test_metric";
+  metric_row.risk.level = RiskLevel::SAFE;
+  metric_row.metric_value = 1.5;
+  report.metrics.push_back(metric_row);
+  msg.reports.push_back(report);
+
+  validation_pub->publish(msg);
+
+  // Spin across multiple timer cycles (timer period is 100ms) without publishing new reports
+  for (int i = 0; i < 5; ++i) {
+    spinSome();
+    rclcpp::sleep_for(std::chrono::milliseconds(110));
+  }
+
+  size_t value_msg_count = 0;
+  for (const auto & metric_array : received_msgs) {
+    for (const auto & m : metric_array.metric_array) {
+      if (m.name == "trajectory_validation/test_generator/test_validator/test_metric/value") {
+        ++value_msg_count;
+        EXPECT_DOUBLE_EQ(std::stod(m.value), 1.5);
+      }
+    }
+  }
+  EXPECT_EQ(value_msg_count, 1u);
+}
+
+TEST_F(EvalTest, TestTrajectoryValidationSafeToErrorToSafe)
+{
+  using autoware_trajectory_validator::msg::MetricReport;
+  using autoware_trajectory_validator::msg::RiskLevel;
+  using autoware_trajectory_validator::msg::ValidationReport;
+  using autoware_trajectory_validator::msg::ValidationReportArray;
+
+  auto validation_pub = rclcpp::create_publisher<ValidationReportArray>(
+    dummy_node, "/planning_evaluator/input/validation_reports", 1);
+
+  std::vector<std::pair<double, uint64_t>> observed_states;
+  auto sub = rclcpp::create_subscription<MetricArrayMsg>(
+    dummy_node, "/planning_evaluator/metrics", 10,
+    [&observed_states](const MetricArrayMsg::ConstSharedPtr msg) {
+      double duration = -1.0;
+      uint64_t count = 0;
+      bool has_duration = false;
+      bool has_count = false;
+      for (const auto & m : msg->metric_array) {
+        if (m.name == "trajectory_validation/test_generator/error_duration") {
+          duration = std::stod(m.value);
+          has_duration = true;
+        } else if (m.name == "trajectory_validation/test_generator/error_count") {
+          count = std::stoull(m.value);
+          has_count = true;
+        }
+      }
+      if (has_duration && has_count) {
+        observed_states.emplace_back(duration, count);
+      }
+    });
+
+  auto publish_report = [&](int32_t sec, uint32_t nanosec, uint8_t level) {
+    ValidationReportArray msg;
+    ValidationReport report;
+    report.generator_name = "test_generator";
+    report.trajectory_stamp = rclcpp::Time(sec, nanosec);
+    report.risk.level = level;
+    msg.reports.push_back(report);
+    validation_pub->publish(msg);
+
+    const size_t prev_size = observed_states.size();
+    for (int i = 0; i < 10 && observed_states.size() == prev_size; ++i) {
+      spinSome();
+      rclcpp::sleep_for(std::chrono::milliseconds(50));
+    }
+  };
+
+  // 1. SAFE at t = 1.0s -> error_duration = 0.0, error_count = 0
+  publish_report(1, 0, RiskLevel::SAFE);
+  ASSERT_EQ(observed_states.size(), 1u);
+  EXPECT_DOUBLE_EQ(observed_states.back().first, 0.0);
+  EXPECT_EQ(observed_states.back().second, 0u);
+
+  // 2. HIGH_CAUTION at t = 1.2s -> initial_span_duration_s (0.1s), error_count = 1
+  publish_report(1, 200000000, RiskLevel::HIGH_CAUTION);
+  ASSERT_EQ(observed_states.size(), 2u);
+  EXPECT_NEAR(observed_states.back().first, 0.1, epsilon);
+  EXPECT_EQ(observed_states.back().second, 1u);
+
+  // 3. HIGH_CAUTION at t = 1.4s -> 0.1 + 0.2 = 0.3s, error_count = 1
+  publish_report(1, 400000000, RiskLevel::HIGH_CAUTION);
+  ASSERT_EQ(observed_states.size(), 3u);
+  EXPECT_NEAR(observed_states.back().first, 0.3, epsilon);
+  EXPECT_EQ(observed_states.back().second, 1u);
+
+  // 4. SAFE at t = 1.6s -> current_error_duration_s resets to 0.0, error_count remains 1
+  publish_report(1, 600000000, RiskLevel::SAFE);
+  ASSERT_EQ(observed_states.size(), 4u);
+  EXPECT_DOUBLE_EQ(observed_states.back().first, 0.0);
+  EXPECT_EQ(observed_states.back().second, 1u);
 }

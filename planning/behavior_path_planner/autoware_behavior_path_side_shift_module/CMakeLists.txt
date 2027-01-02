@@ -28,12 +28,9 @@ if(BUILD_TESTING)
 
   target_include_directories(test_${PROJECT_NAME}_utils PRIVATE src)
 
-  ament_target_dependencies(test_${PROJECT_NAME}_utils
-    tf2
-    tf2_geometry_msgs
-  )
-
   target_link_libraries(test_${PROJECT_NAME}_utils
+    ${tf2_TARGETS}
+    ${tf2_geometry_msgs_TARGETS}
     ${PROJECT_NAME}
   )
 endif()

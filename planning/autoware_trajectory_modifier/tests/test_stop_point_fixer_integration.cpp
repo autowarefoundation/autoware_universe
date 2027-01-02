@@ -16,14 +16,15 @@
 #include "autoware/trajectory_modifier/trajectory_modifier_utils/utils.hpp"
 #include "trajectory_modifier_test_utils.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <autoware_test_utils/autoware_test_utils.hpp>
 #include <autoware_trajectory_modifier/trajectory_modifier_param.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 #include <rclcpp/rclcpp.hpp>
 
 #include <gtest/gtest.h>
 
 #include <memory>
+#include <string>
 #include <vector>
 
 using autoware::trajectory_modifier::TrajectoryModifierContext;
@@ -92,7 +93,7 @@ protected:
 
     auto node_options = rclcpp::NodeOptions{};
     const auto autoware_test_utils_dir =
-      ament_index_cpp::get_package_share_directory("autoware_test_utils");
+      autoware_utils_system::get_package_share_path("autoware_test_utils").string();
     autoware::test_utils::updateNodeOptions(
       node_options, {autoware_test_utils_dir + "/config/test_vehicle_info.param.yaml"});
 

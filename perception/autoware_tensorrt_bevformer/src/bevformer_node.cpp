@@ -57,8 +57,27 @@
 #include <memory>
 #include <random>
 #include <string>
+#include <type_traits>
 #include <utility>
 #include <vector>
+
+namespace
+{
+// message_filters::Subscriber::subscribe() takes only rmw_qos_profile_t on Humble and Jazzy, and
+// only rclcpp::QoS on Lyrical.
+template <typename SubscriberT>
+void subscribe_with_qos(
+  SubscriberT & subscriber, rclcpp::Node * node, const std::string & topic, const rclcpp::QoS & qos)
+{
+  // Cppcheck 2.13 cannot parse a bare decltype as the return type, and it wants const for auto &.
+  auto accepts_qos = [](auto && s) -> std::void_t<decltype(s.subscribe(node, topic, qos))> {};
+  if constexpr (std::is_invocable_v<decltype(accepts_qos), SubscriberT &>) {
+    subscriber.subscribe(node, topic, qos);
+  } else {
+    subscriber.subscribe(node, topic, qos.get_rmw_qos_profile());
+  }
+}
+}  // namespace
 
 namespace autoware
 {
@@ -285,13 +304,13 @@ void TRTBEVFormerNode::startImageSubscription()
   using std::placeholders::_7;
 
   // Subscribe to topics
-  sub_fl_img_.subscribe(this, "~/input/topic_img_fl", rclcpp::QoS{1}.get_rmw_qos_profile());
-  sub_f_img_.subscribe(this, "~/input/topic_img_f", rclcpp::QoS{1}.get_rmw_qos_profile());
-  sub_fr_img_.subscribe(this, "~/input/topic_img_fr", rclcpp::QoS{1}.get_rmw_qos_profile());
-  sub_bl_img_.subscribe(this, "~/input/topic_img_bl", rclcpp::QoS{1}.get_rmw_qos_profile());
-  sub_b_img_.subscribe(this, "~/input/topic_img_b", rclcpp::QoS{1}.get_rmw_qos_profile());
-  sub_br_img_.subscribe(this, "~/input/topic_img_br", rclcpp::QoS{1}.get_rmw_qos_profile());
-  sub_kinematic_state.subscribe(this, "~/input/can_bus", rclcpp::QoS{1}.get_rmw_qos_profile());
+  subscribe_with_qos(sub_fl_img_, this, "~/input/topic_img_fl", rclcpp::QoS{1});
+  subscribe_with_qos(sub_f_img_, this, "~/input/topic_img_f", rclcpp::QoS{1});
+  subscribe_with_qos(sub_fr_img_, this, "~/input/topic_img_fr", rclcpp::QoS{1});
+  subscribe_with_qos(sub_bl_img_, this, "~/input/topic_img_bl", rclcpp::QoS{1});
+  subscribe_with_qos(sub_b_img_, this, "~/input/topic_img_b", rclcpp::QoS{1});
+  subscribe_with_qos(sub_br_img_, this, "~/input/topic_img_br", rclcpp::QoS{1});
+  subscribe_with_qos(sub_kinematic_state, this, "~/input/can_bus", rclcpp::QoS{1});
 
   // Synchronize
   sync_ = std::make_shared<Sync>(

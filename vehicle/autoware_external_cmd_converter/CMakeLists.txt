@@ -21,6 +21,7 @@ if(BUILD_TESTING AND NOT "$ENV{ENABLE_AGNOCAST}" STREQUAL "1")
   )
   target_link_libraries(test_${PROJECT_NAME}
     autoware_external_cmd_converter
+    ${autoware_utils_system_TARGETS}
   )
 endif()
 

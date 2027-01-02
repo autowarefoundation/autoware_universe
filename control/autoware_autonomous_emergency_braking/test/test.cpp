@@ -17,6 +17,7 @@
 #include "autoware/autonomous_emergency_braking/node.hpp"
 #include "autoware_utils/geometry/geometry.hpp"
 
+#include <autoware_utils_system/get_package_share_path.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <rclcpp/time.hpp>
 #include <tf2/LinearMath/Transform.hpp>
@@ -30,6 +31,7 @@
 
 #include <limits>
 #include <memory>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -82,9 +84,9 @@ std::shared_ptr<AEB> generateNode()
   auto node_options = rclcpp::NodeOptions{};
 
   const auto aeb_dir =
-    ament_index_cpp::get_package_share_directory("autoware_autonomous_emergency_braking");
+    autoware_utils_system::get_package_share_path("autoware_autonomous_emergency_braking").string();
   const auto vehicle_info_util_dir =
-    ament_index_cpp::get_package_share_directory("autoware_vehicle_info_utils");
+    autoware_utils_system::get_package_share_path("autoware_vehicle_info_utils").string();
 
   node_options.arguments(
     {"--ros-args", "--params-file", aeb_dir + "/config/autonomous_emergency_braking.param.yaml",

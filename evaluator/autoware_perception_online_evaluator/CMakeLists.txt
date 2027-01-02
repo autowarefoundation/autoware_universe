@@ -36,6 +36,7 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_perception_online_evaluator_node
     ${PROJECT_NAME}
+    ${autoware_utils_system_TARGETS}
   )
 endif()
 

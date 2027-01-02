@@ -187,7 +187,10 @@ void FasterVoxelGridDownsampleFilter::copy_centroids_to_output(
   for (const auto & pair : voxel_centroid_map) {
     Eigen::Vector4f centroid = pair.second.calc_centroid();
     if (transform_info.need_transform) {
-      centroid = transform_info.eigen_transform * centroid;
+      // The fourth element is the intensity, so transform the point as (x, y, z, 1).
+      centroid.head<3>() =
+        (transform_info.eigen_transform * Eigen::Vector4f(centroid[0], centroid[1], centroid[2], 1))
+          .head<3>();
     }
     *reinterpret_cast<float *>(&output.data[output_data_size + x_offset_]) = centroid[0];
     *reinterpret_cast<float *>(&output.data[output_data_size + y_offset_]) = centroid[1];

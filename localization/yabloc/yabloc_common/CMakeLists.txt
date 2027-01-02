@@ -79,4 +79,4 @@ rclcpp_components_register_node(${PROJECT_NAME}
 # ===================================================
 ament_export_dependencies(PCL Sophus)
 
-ament_auto_package(INSTALL_TO_SHARE config launch)
+autoware_ament_auto_package(EXPORT_LIBRARY_TARGETS INSTALL_TO_SHARE config launch)

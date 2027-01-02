@@ -18,15 +18,14 @@
 
 #include <autoware/vehicle_info_utils/vehicle_info_utils.hpp>
 #include <rclcpp/logging.hpp>
+#include <tf2/LinearMath/Quaternion.hpp>
+#include <tf2/utils.hpp>
 
 #include <autoware_planning_msgs/msg/trajectory.hpp>
 #include <std_msgs/msg/float64_multi_array.hpp>
 #include <std_msgs/msg/header.hpp>
 #include <std_msgs/msg/int32.hpp>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
-
-#include <tf2/LinearMath/Quaternion.h>
-#include <tf2/utils.h>
 
 #include <algorithm>
 #include <chrono>

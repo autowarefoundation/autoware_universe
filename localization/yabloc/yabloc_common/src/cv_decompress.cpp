@@ -26,6 +26,7 @@
 #endif
 
 #include <iostream>
+#include <vector>
 
 namespace yabloc::common
 {
@@ -41,9 +42,11 @@ cv::Mat decompress_image(const sensor_msgs::msg::CompressedImage & compressed_im
 
   bool encoding_is_bayer = encoding.find("bayer") != std::string::npos;
   if (!encoding_is_bayer) {
-    return cv::imdecode(cv::Mat(compressed_img.data), decode_rgb);
+    return cv::imdecode(
+      cv::Mat(static_cast<const std::vector<uint8_t> &>(compressed_img.data)), decode_rgb);
   }
-  raw_image = cv::imdecode(cv::Mat(compressed_img.data), decode_gray);
+  raw_image = cv::imdecode(
+    cv::Mat(static_cast<const std::vector<uint8_t> &>(compressed_img.data)), decode_gray);
 
   // TODO(KYabuuchi) integrate with implementation in the sensing/perception component
   if (encoding == "bayer_rggb8") {

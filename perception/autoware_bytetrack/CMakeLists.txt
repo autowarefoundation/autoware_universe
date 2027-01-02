@@ -4,7 +4,7 @@ project(autoware_bytetrack)
 find_package(autoware_cmake REQUIRED)
 autoware_package()
 
-find_package(OpenCV REQUIRED)
+find_package(OpenCV REQUIRED COMPONENTS core imgproc highgui)
 find_package(Eigen3 REQUIRED)
 find_package(OpenMP REQUIRED)
 if(OpenMP_FOUND)
@@ -41,9 +41,7 @@ ament_auto_add_library(${PROJECT_NAME} SHARED
   src/bytetrack.cpp
 )
 
-ament_target_dependencies(${PROJECT_NAME}
-  OpenCV
-)
+target_link_libraries(${PROJECT_NAME} opencv_core)
 
 target_include_directories(${PROJECT_NAME}
   PUBLIC
@@ -59,13 +57,7 @@ ament_auto_add_library(${PROJECT_NAME}_node SHARED
   src/bytetrack_node.cpp
 )
 
-ament_target_dependencies(${PROJECT_NAME}_node
-  OpenCV
-)
-
-target_link_libraries(${PROJECT_NAME}_node
-  ${PROJECT_NAME}
-)
+target_link_libraries(${PROJECT_NAME}_node opencv_core ${PROJECT_NAME})
 
 target_compile_definitions(${PROJECT_NAME}_node PRIVATE
   TENSORRT_VERSION_MAJOR=${TENSORRT_VERSION_MAJOR}
@@ -83,9 +75,7 @@ ament_auto_add_library(${PROJECT_NAME}_visualizer SHARED
   src/bytetrack_visualizer_node.cpp
 )
 
-ament_target_dependencies(${PROJECT_NAME}_visualizer
-  OpenCV
-)
+target_link_libraries(${PROJECT_NAME}_visualizer opencv_core opencv_imgproc opencv_highgui)
 
 rclcpp_components_register_node(${PROJECT_NAME}_visualizer
   PLUGIN "autoware::bytetrack::ByteTrackVisualizerNode"

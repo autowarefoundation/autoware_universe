@@ -22,6 +22,7 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_${PROJECT_NAME}
     freespace_planner_node
+    ${autoware_utils_system_TARGETS}
   )
 endif()
 

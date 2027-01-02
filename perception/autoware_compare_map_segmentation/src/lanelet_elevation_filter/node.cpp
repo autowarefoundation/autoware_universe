@@ -14,9 +14,9 @@
 
 #include "node.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <autoware/pointcloud_preprocessor/transform_info.hpp>
 #include <autoware_utils/ros/parameter.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 
 #include <autoware_internal_debug_msgs/msg/float64_stamped.hpp>
 
@@ -324,7 +324,8 @@ std::string LaneletElevationFilterComponent::resolvePackageSharePath(const std::
 
   try {
     // Get the package share directory
-    std::string package_share_dir = ament_index_cpp::get_package_share_directory(package_name);
+    std::string package_share_dir =
+      autoware_utils_system::get_package_share_path(package_name).string();
 
     // Replace the substitution with the actual path
     std::string resolved_path = path;

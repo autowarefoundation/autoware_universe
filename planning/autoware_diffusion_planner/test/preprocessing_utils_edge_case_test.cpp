@@ -17,11 +17,11 @@
 #include "autoware/diffusion_planner/utils/utils.hpp"
 
 #include <rclcpp/time.hpp>
+#include <tf2/LinearMath/Quaternion.hpp>
 
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
 
 #include <gtest/gtest.h>
-#include <tf2/LinearMath/Quaternion.h>
 
 #include <cmath>
 #include <deque>

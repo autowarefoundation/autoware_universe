@@ -15,7 +15,7 @@
 #include "autoware/bevfusion/bevfusion_node.hpp"
 #include "autoware/bevfusion/utils.hpp"
 
-#include <image_transport/image_transport.hpp>
+#include <autoware_utils_image_transport/image_transport.hpp>
 
 #include <cstddef>
 #include <memory>
@@ -72,12 +72,11 @@ void BEVFusionNode::initializeSensorFusionSubscribers(
     // Explicitly resolve the topic name using the node name and namespace, please check
     // https://github.com/ros-perception/image_transport_plugins/issues/155
     const std::string base_topic = resolve_topic_name("~/input/image" + std::to_string(camera_id));
-    image_subs_[camera_id] = image_transport::create_subscription(
-      this, base_topic,
-      std::bind(
-        &BEVFusionNode::imageCallback, this, std::placeholders::_1,
-        static_cast<std::size_t>(camera_id)),
-      transport, rmw_qos_profile_sensor_data);
+    const auto callback = std::bind(
+      &BEVFusionNode::imageCallback, this, std::placeholders::_1,
+      static_cast<std::size_t>(camera_id));
+    image_subs_[camera_id] = autoware_utils_image_transport::create_subscription(
+      *this, base_topic, callback, transport, rclcpp::SensorDataQoS{});
 
     camera_info_subs_[camera_id] = this->create_subscription<sensor_msgs::msg::CameraInfo>(
       "~/input/camera_info" + std::to_string(camera_id), rclcpp::SensorDataQoS{}.keep_last(1),

@@ -16,7 +16,8 @@ autoware_agnocast_wrapper_register_node(${PROJECT_NAME}
   ROS2_EXECUTOR SingleThreadedExecutor
 )
 
-ament_auto_package(
+autoware_ament_auto_package(
+  EXPORT_LIBRARY_TARGETS
   INSTALL_TO_SHARE
     launch
     config

@@ -41,8 +41,12 @@ std::optional<MetricsMap> MetricsCalculator::calculate(const Metric & metric) co
       return {};
     }
     // time delay is max element of parameters_->prediction_time_horizons
-    const double time_delay = getTimeDelay();
-    const auto target_stamp = current_stamp_ - rclcpp::Duration::from_seconds(time_delay);
+    const auto time_delay = rclcpp::Duration::from_seconds(getTimeDelay());
+    // rclcpp 29 (ROS 2 Kilted) and later throw on a negative time point. No object is that old.
+    if (current_stamp_.nanoseconds() < time_delay.nanoseconds()) {
+      return {};
+    }
+    const auto target_stamp = current_stamp_ - time_delay;
     if (!hasPassedTime(target_stamp)) {
       return {};
     }
@@ -512,7 +516,8 @@ void MetricsCalculator::deleteOldObjects(const rclcpp::Time stamp)
   const double time_delay = getTimeDelay();
   for (auto & [uuid, stamp_and_objects] : object_map_) {
     for (auto it = stamp_and_objects.begin(); it != stamp_and_objects.end();) {
-      if (it->first < stamp - rclcpp::Duration::from_seconds(time_delay * 2)) {
+      // Add instead of subtract: rclcpp 29 and later throw on a negative time point.
+      if (it->first + rclcpp::Duration::from_seconds(time_delay * 2) < stamp) {
         it = stamp_and_objects.erase(it);
       } else {
         break;

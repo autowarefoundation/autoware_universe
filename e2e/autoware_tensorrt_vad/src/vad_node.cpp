@@ -16,6 +16,7 @@
 
 #include "utils/transform_utils.hpp"
 
+#include <autoware_utils_image_transport/image_transport.hpp>
 #include <rclcpp_components/register_node_macro.hpp>
 
 #include <geometry_msgs/msg/accel_with_covariance_stamped.hpp>
@@ -595,8 +596,8 @@ void VadNode::create_camera_image_subscribers(const rclcpp::QoS & sensor_qos)
       RCLCPP_INFO(
         this->get_logger(), "Creating image subscriber %d for topic: %s, transport: %s", i,
         image_topic.c_str(), transport);
-      camera_image_subs_[i] = image_transport::create_subscription(
-        this, image_topic, callback, transport, sensor_qos.get_rmw_qos_profile());
+      camera_image_subs_[i] = autoware_utils_image_transport::create_subscription(
+        *this, image_topic, callback, transport, sensor_qos);
       RCLCPP_INFO(this->get_logger(), "Image subscriber %d created successfully", i);
     }
   } catch (const std::exception & e) {

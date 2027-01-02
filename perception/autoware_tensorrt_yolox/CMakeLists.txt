@@ -71,9 +71,7 @@ ament_auto_add_library(${PROJECT_NAME} SHARED
   src/tensorrt_yolox_detector.cpp
 )
 
-ament_target_dependencies(${PROJECT_NAME}
-  OpenCV
-)
+target_link_libraries(${PROJECT_NAME} opencv_core opencv_imgproc opencv_imgcodecs opencv_dnn)
 
 if(TRT_AVAIL AND CUDA_AVAIL)
   # Officially, add_library supports .cu file compilation.
@@ -105,7 +103,7 @@ if(TRT_AVAIL AND CUDA_AVAIL)
 
   target_include_directories(${PROJECT_NAME}_gpu_preprocess PUBLIC
     $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
-    $<INSTALL_INTERFACE:include/${PROJECT_NAME}>
+    $<INSTALL_INTERFACE:include>
   )
 
   target_link_libraries(${PROJECT_NAME}
@@ -113,10 +111,7 @@ if(TRT_AVAIL AND CUDA_AVAIL)
     ${PROJECT_NAME}_gpu_preprocess
   )
 
-  install(
-    TARGETS ${PROJECT_NAME}_gpu_preprocess
-    LIBRARY DESTINATION lib
-  )
+  list(APPEND ${PROJECT_NAME}_TARGETS ${PROJECT_NAME}_gpu_preprocess)
 else()
   target_link_libraries(${PROJECT_NAME}
     ${autoware_tensorrt_common_LIBRARIES}
@@ -131,11 +126,11 @@ ament_auto_add_library(yolox_single_image_inference_node SHARED
   src/yolox_single_image_inference_node.cpp
 )
 
-ament_target_dependencies(yolox_single_image_inference_node
-  OpenCV
-)
-
 target_link_libraries(yolox_single_image_inference_node
+  opencv_core
+  opencv_imgproc
+  opencv_imgcodecs
+  opencv_highgui
   ${PROJECT_NAME}
   stdc++fs
 )
@@ -153,13 +148,7 @@ ament_auto_add_library(${PROJECT_NAME}_node SHARED
   src/tensorrt_yolox_node.cpp
 )
 
-ament_target_dependencies(${PROJECT_NAME}_node
-  OpenCV
-)
-
-target_link_libraries(${PROJECT_NAME}_node
-  ${PROJECT_NAME}
-)
+target_link_libraries(${PROJECT_NAME}_node opencv_core ${PROJECT_NAME})
 
 target_compile_definitions(${PROJECT_NAME}_node PRIVATE
   TENSORRT_VERSION_MAJOR=${TENSORRT_VERSION_MAJOR}
@@ -177,11 +166,28 @@ if(BUILD_TESTING)
     test/test_label.cpp
   )
 
+  # Test of the arithmetic of the image resizing on the CPU; it runs in a CI without a GPU.
+  find_package(ament_cmake_gtest REQUIRED)
+  ament_add_gtest(test_bilinear
+    test/test_bilinear.cpp
+  )
+  target_include_directories(test_bilinear PRIVATE src)
+
   # Characterization test that drives the node end-to-end through ROS topics. It needs an NVIDIA
   # GPU, TensorRT and the ONNX model, so it is gated here and additionally self-skips at runtime
   # (GTEST_SKIP) when the GPU or model is unavailable. The TIMEOUT covers the first-time TensorRT
   # engine build (a few minutes) on machines without a cached engine.
   if(TRT_AVAIL AND CUDA_AVAIL)
+    # Test of the image resizing on the GPU, without a model; self-skips without a GPU.
+    ament_auto_add_gtest(test_preprocess
+      test/test_preprocess.cpp
+    )
+    target_include_directories(test_preprocess PRIVATE ${CUDA_INCLUDE_DIRS})
+    target_link_libraries(test_preprocess
+      ${PROJECT_NAME}_gpu_preprocess
+      ${CUDA_LIBRARIES}
+    )
+
     ament_auto_add_gtest(test_tensorrt_yolox_node
       test/test_tensorrt_yolox_node.cpp
       TIMEOUT 600
@@ -207,7 +213,7 @@ if(BUILD_TESTING)
   endif()
 endif()
 
-autoware_ament_auto_package(INSTALL_TO_SHARE
+autoware_ament_auto_package(EXPORT_LIBRARY_TARGETS INSTALL_TO_SHARE
   launch
   config
 )

@@ -13,6 +13,7 @@
 // limitations under the License.
 
 #include <autoware/universe_utils/ros/published_time_publisher.hpp>
+#include <rclcpp/executors/single_threaded_executor.hpp>
 #include <rclcpp/rclcpp.hpp>
 
 #include <autoware_internal_msgs/msg/published_time.hpp>
@@ -28,6 +29,7 @@ class PublishedTimePublisherWithSubscriptionTest : public ::testing::Test
 {
 protected:
   std::shared_ptr<rclcpp::Node> node_{nullptr};
+  rclcpp::executors::SingleThreadedExecutor executor_;
   std::shared_ptr<autoware::universe_utils::PublishedTimePublisher> published_time_publisher_ptr_{
     nullptr};
 
@@ -92,7 +94,7 @@ protected:
           this->second_published_time_ptr_ = std::move(msg);
         });
 
-    rclcpp::spin_some(node_);
+    executor_.spin_node_some(node_);
   }
 
   void TearDown() override {}
@@ -102,6 +104,7 @@ class PublishedTimePublisherWithoutSubscriptionTest : public ::testing::Test
 {
 protected:
   std::shared_ptr<rclcpp::Node> node_{nullptr};
+  rclcpp::executors::SingleThreadedExecutor executor_;
   std::shared_ptr<autoware::universe_utils::PublishedTimePublisher> published_time_publisher_ptr_{
     nullptr};
 
@@ -141,7 +144,7 @@ protected:
     published_time_publisher_ptr_ =
       std::make_shared<autoware::universe_utils::PublishedTimePublisher>(node_.get());
 
-    rclcpp::spin_some(node_);
+    executor_.spin_node_some(node_);
   }
 
   void TearDown() override {}
@@ -154,7 +157,7 @@ TEST_F(PublishedTimePublisherWithSubscriptionTest, PublishMsgWithHeader)
 
   // Use Published Time Publisher .publish_if_subscribed() with a header
   published_time_publisher_ptr_->publish_if_subscribed(first_test_publisher_ptr_, first_header_);
-  rclcpp::spin_some(node_);
+  executor_.spin_node_some(node_);
 
   // Check if the published_time_ is created
   ASSERT_TRUE(first_published_time_ptr_ != nullptr);
@@ -172,7 +175,7 @@ TEST_F(PublishedTimePublisherWithSubscriptionTest, PublishMsgWithTimestamp)
   // Use Published Time Publisher .publish_if_subscribed() with a timestamp
   published_time_publisher_ptr_->publish_if_subscribed(
     first_test_publisher_ptr_, first_header_.stamp);
-  rclcpp::spin_some(node_);
+  executor_.spin_node_some(node_);
 
   // Check if the published_time_ is created
   ASSERT_TRUE(first_published_time_ptr_ != nullptr);
@@ -190,7 +193,7 @@ TEST_F(PublishedTimePublisherWithSubscriptionTest, MultiplePublishMsgWithHeader)
   // Use Published Time Publisher .publish_if_subscribed() with a header for multiple publishers
   published_time_publisher_ptr_->publish_if_subscribed(first_test_publisher_ptr_, first_header_);
   published_time_publisher_ptr_->publish_if_subscribed(second_test_publisher_ptr_, second_header_);
-  rclcpp::spin_some(node_);
+  executor_.spin_node_some(node_);
 
   // Check if the published_time_ is created
   ASSERT_TRUE(first_published_time_ptr_ != nullptr);
@@ -213,7 +216,7 @@ TEST_F(PublishedTimePublisherWithSubscriptionTest, MultiplePublishMsgWithTimesta
     first_test_publisher_ptr_, first_header_.stamp);
   published_time_publisher_ptr_->publish_if_subscribed(
     second_test_publisher_ptr_, second_header_.stamp);
-  rclcpp::spin_some(node_);
+  executor_.spin_node_some(node_);
 
   // Check if the published_time_ is created
   ASSERT_TRUE(first_published_time_ptr_ != nullptr);
@@ -233,7 +236,7 @@ TEST_F(PublishedTimePublisherWithoutSubscriptionTest, PublishMsgWithHeader)
 
   // Use Published Time Publisher .publish_if_subscribed() with a header
   published_time_publisher_ptr_->publish_if_subscribed(first_test_publisher_ptr_, first_header_);
-  rclcpp::spin_some(node_);
+  executor_.spin_node_some(node_);
   ASSERT_TRUE(rclcpp::ok());
 }
 
@@ -245,7 +248,7 @@ TEST_F(PublishedTimePublisherWithoutSubscriptionTest, PublishMsgWithTimestamp)
   // Use Published Time Publisher .publish_if_subscribed() with a timestamp
   published_time_publisher_ptr_->publish_if_subscribed(
     first_test_publisher_ptr_, first_header_.stamp);
-  rclcpp::spin_some(node_);
+  executor_.spin_node_some(node_);
   ASSERT_TRUE(rclcpp::ok());
 }
 
@@ -257,7 +260,7 @@ TEST_F(PublishedTimePublisherWithoutSubscriptionTest, MultiplePublishMsgWithHead
   // Use Published Time Publisher .publish_if_subscribed() with a header for multiple publishers
   published_time_publisher_ptr_->publish_if_subscribed(first_test_publisher_ptr_, first_header_);
   published_time_publisher_ptr_->publish_if_subscribed(second_test_publisher_ptr_, second_header_);
-  rclcpp::spin_some(node_);
+  executor_.spin_node_some(node_);
   ASSERT_TRUE(rclcpp::ok());
 }
 
@@ -271,6 +274,6 @@ TEST_F(PublishedTimePublisherWithoutSubscriptionTest, MultiplePublishMsgWithTime
     first_test_publisher_ptr_, first_header_.stamp);
   published_time_publisher_ptr_->publish_if_subscribed(
     second_test_publisher_ptr_, second_header_.stamp);
-  rclcpp::spin_some(node_);
+  executor_.spin_node_some(node_);
   ASSERT_TRUE(rclcpp::ok());
 }

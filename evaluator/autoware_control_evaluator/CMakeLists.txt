@@ -23,6 +23,7 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_control_evaluator
     control_evaluator_node
+    ${autoware_utils_system_TARGETS}
   )
 endif()
 

@@ -18,7 +18,10 @@ namespace planning_diagnostics
 {
 void MetricsAccumulator::accumulate(const OutputMetric output_metric, const double value)
 {
-  common_accumulators.emplace(output_metric, CommonAccumulator());
+  if (output_metric == OutputMetric::obstacle_drac) {
+    common_accumulators[output_metric].updateDrac(value);
+    return;
+  }
   common_accumulators[output_metric].update(value);
 }
 
@@ -26,15 +29,17 @@ void MetricsAccumulator::accumulate(
   const OutputMetric output_metric, const Accumulator<double> & accumulator,
   const unsigned int count)
 {
-  common_accumulators.emplace(output_metric, CommonAccumulator());
+  if (output_metric == OutputMetric::obstacle_drac) {
+    common_accumulators[output_metric].updateDrac(accumulator.max(), count);
+    return;
+  }
   common_accumulators[output_metric].update(accumulator, count);
 }
 
 void MetricsAccumulator::accumulate(
   const OutputMetric output_metric, const Accumulator<double> & accumulator)
 {
-  common_accumulators.emplace(output_metric, CommonAccumulator());
-  common_accumulators[output_metric].update(accumulator);
+  accumulate(output_metric, accumulator, 1);
 }
 
 void MetricsAccumulator::setEgoPose(const nav_msgs::msg::Odometry & ego_odometry)
@@ -58,7 +63,7 @@ void MetricsAccumulator::setPlanningFactors(
   planning_factor_accumulator.update(module_name, planning_factors, ego_odometry_);
 }
 
-void MetricsAccumulator::addMetricMsg(const Metric & metric, MetricArrayMsg & metrics_msg) const
+void MetricsAccumulator::addMetricMsg(const Metric & metric, MetricArrayMsg & metrics_msg)
 {
   switch (metric) {
     case Metric::blinker_change_count:
@@ -66,6 +71,9 @@ void MetricsAccumulator::addMetricMsg(const Metric & metric, MetricArrayMsg & me
       return;
     case Metric::steer_change_count:
       steer_accumulator.addMetricMsg(metric, metrics_msg);
+      return;
+    case Metric::trajectory_validation:
+      trajectory_validation_accumulator.addMetricMsg(metric, metrics_msg);
       return;
     default:
       return;
@@ -96,6 +104,9 @@ json MetricsAccumulator::getOutputJson(const OutputMetric & output_metric)
     case OutputMetric::stop_decision:
     case OutputMetric::abnormal_stop_decision:
       return planning_factor_accumulator.getOutputJson(output_metric);
+
+    case OutputMetric::trajectory_validation:
+      return trajectory_validation_accumulator.getOutputJson(output_metric);
 
     default:
       if (common_accumulators.find(output_metric) == common_accumulators.end()) {

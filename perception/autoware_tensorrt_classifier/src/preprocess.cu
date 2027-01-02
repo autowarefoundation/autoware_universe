@@ -11,6 +11,8 @@
 // WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 // See the License for the specific language governing permissions and
 // limitations under the License.
+#include "bilinear.hpp"
+
 #include <autoware/tensorrt_classifier/preprocess.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -20,6 +22,10 @@
 #define BLOCK 512
 
 #define MIN(x, y) x < y ? x : y
+
+using autoware::tensorrt_classifier::lerp2d;
+using autoware::tensorrt_classifier::linear_sample;
+using autoware::tensorrt_classifier::LinearSample;
 
 dim3 cuda_gridsize(size_t n)
 {
@@ -35,24 +41,6 @@ dim3 cuda_gridsize(size_t n)
   d.y = y;
   d.z = 1;
   return d;
-}
-
-__device__ double lerp1d(int a, int b, float w)
-{
-  return fma(w, (float)b, fma(-w, (float)a, (float)a));
-}
-
-__device__ float lerp2d(int f00, int f01, int f10, int f11, float centroid_h, float centroid_w)
-{
-  centroid_w = (1 + lroundf(centroid_w) - centroid_w) / 2;
-  centroid_h = (1 + lroundf(centroid_h) - centroid_h) / 2;
-
-  float r0, r1, r;
-  r0 = lerp1d(f00, f01, centroid_w);
-  r1 = lerp1d(f10, f11, centroid_w);
-
-  r = lerp1d(r0, r1, centroid_h);  //+ 0.00001
-  return r;
 }
 
 __global__ void resize_bilinear_kernel(
@@ -78,26 +66,19 @@ __global__ void resize_bilinear_kernel(
 
   int f00, f01, f10, f11;
 
-  int src_h_idx = lroundf(centroid_h) - 1;
-  int src_w_idx = lroundf(centroid_w) - 1;
-  if (src_h_idx < 0) {
-    src_h_idx = 0;
-  }
-  if (src_w_idx < 0) {
-    src_w_idx = 0;
-  }
+  const LinearSample sample_h = linear_sample(centroid_h, src_h);
+  const LinearSample sample_w = linear_sample(centroid_w, src_w);
 
   index = C * w + C * W * h;
   // Unroll
   for (c = 0; c < C; c++) {
-    f00 = n * src_h * src_w * C + src_h_idx * src_w * C + src_w_idx * C + c;
-    f01 = n * src_h * src_w * C + src_h_idx * src_w * C + (src_w_idx + 1) * C + c;
-    f10 = n * src_h * src_w * C + (src_h_idx + 1) * src_w * C + src_w_idx * C + c;
-    f11 = n * src_h * src_w * C + (src_h_idx + 1) * src_w * C + (src_w_idx + 1) * C + c;
+    f00 = n * src_h * src_w * C + sample_h.first * src_w * C + sample_w.first * C + c;
+    f01 = n * src_h * src_w * C + sample_h.first * src_w * C + sample_w.second * C + c;
+    f10 = n * src_h * src_w * C + sample_h.second * src_w * C + sample_w.first * C + c;
+    f11 = n * src_h * src_w * C + sample_h.second * src_w * C + sample_w.second * C + c;
 
     float rs = lroundf(lerp2d(
-      (int)src_img[f00], (int)src_img[f01], (int)src_img[f10], (int)src_img[f11], centroid_h,
-      centroid_w));
+      src_img[f00], src_img[f01], src_img[f10], src_img[f11], sample_h.weight, sample_w.weight));
     dst_img[index + c] = (unsigned char)rs;
   }
 }
@@ -255,32 +236,19 @@ __global__ void resize_bilinear_letterbox_kernel(
 
   int f00, f01, f10, f11;
 
-  int src_h_idx = (int)lroundf(centroid_h) - 1;
-  int src_w_idx = (int)lroundf(centroid_w) - 1;
-  if (src_h_idx < 0) {
-    src_h_idx = 0;
-  }
-  if (src_w_idx < 0) {
-    src_w_idx = 0;
-  }
-  if (src_h_idx >= src_h) {
-    src_h_idx = src_h - 1;
-  }
-  if (src_w_idx >= src_w) {
-    src_w_idx = src_w - 1;
-  }
+  const LinearSample sample_h = linear_sample(centroid_h, src_h);
+  const LinearSample sample_w = linear_sample(centroid_w, src_w);
 
   index = (C * w) + (C * W * h);
   // Unroll
   for (c = 0; c < C; c++) {
-    f00 = n * src_h * src_w * C + src_h_idx * src_w * C + src_w_idx * C + c;
-    f01 = n * src_h * src_w * C + src_h_idx * src_w * C + (src_w_idx + 1) * C + c;
-    f10 = n * src_h * src_w * C + (src_h_idx + 1) * src_w * C + src_w_idx * C + c;
-    f11 = n * src_h * src_w * C + (src_h_idx + 1) * src_w * C + (src_w_idx + 1) * C + c;
+    f00 = n * src_h * src_w * C + sample_h.first * src_w * C + sample_w.first * C + c;
+    f01 = n * src_h * src_w * C + sample_h.first * src_w * C + sample_w.second * C + c;
+    f10 = n * src_h * src_w * C + sample_h.second * src_w * C + sample_w.first * C + c;
+    f11 = n * src_h * src_w * C + sample_h.second * src_w * C + sample_w.second * C + c;
 
     float rs = lroundf(lerp2d(
-      (int)src_img[f00], (int)src_img[f01], (int)src_img[f10], (int)src_img[f11], centroid_h,
-      centroid_w));
+      src_img[f00], src_img[f01], src_img[f10], src_img[f11], sample_h.weight, sample_w.weight));
     dst_img[index + c] = (unsigned char)rs;
     dst_img[index + c] = (h >= letter_bot) ? (unsigned int)114 : dst_img[index + c];
     dst_img[index + c] = (w >= letter_right) ? (unsigned int)114 : dst_img[index + c];
@@ -323,23 +291,18 @@ __global__ void resize_bilinear_letterbox_nhwc_to_nchw32_kernel(
 
   int f00, f01, f10, f11;
 
-  int src_h_idx = lroundf(centroid_h) - 1;
-  int src_w_idx = lroundf(centroid_w) - 1;
-  src_h_idx = (src_h_idx < 0) ? 0 : src_h_idx;
-  src_h_idx = (src_h_idx >= (src_h - 1)) ? src_h - 2 : src_h_idx;
-  src_w_idx = (src_w_idx < 0) ? 0 : src_w_idx;
-  src_w_idx = (src_w_idx >= (src_w - 1)) ? src_w - 2 : src_w_idx;
+  const LinearSample sample_h = linear_sample(centroid_h, src_h);
+  const LinearSample sample_w = linear_sample(centroid_w, src_w);
   // Unroll
   int stride = src_w * C;
   for (c = 0; c < C; c++) {
-    f00 = src_h_idx * stride + src_w_idx * C + c;
-    f01 = src_h_idx * stride + (src_w_idx + 1) * C + c;
-    f10 = (src_h_idx + 1) * stride + src_w_idx * C + c;
-    f11 = (src_h_idx + 1) * stride + (src_w_idx + 1) * C + c;
+    f00 = sample_h.first * stride + sample_w.first * C + c;
+    f01 = sample_h.first * stride + sample_w.second * C + c;
+    f10 = sample_h.second * stride + sample_w.first * C + c;
+    f11 = sample_h.second * stride + sample_w.second * C + c;
 
     float rs = lroundf(lerp2d(
-      (int)src_img[f00], (int)src_img[f01], (int)src_img[f10], (int)src_img[f11], centroid_h,
-      centroid_w));
+      src_img[f00], src_img[f01], src_img[f10], src_img[f11], sample_h.weight, sample_w.weight));
 
     // NHCW
     int dst_index = w + (W * h) + (W * H * c);
@@ -388,12 +351,8 @@ __global__ void resize_bilinear_letterbox_nhwc_to_nchw32_batch_kernel(
 
   int f00, f01, f10, f11;
 
-  int src_h_idx = lroundf(centroid_h) - 1;
-  int src_w_idx = lroundf(centroid_w) - 1;
-  src_h_idx = (src_h_idx < 0) ? 0 : src_h_idx;
-  src_h_idx = (src_h_idx >= (src_h - 1)) ? src_h - 2 : src_h_idx;
-  src_w_idx = (src_w_idx < 0) ? 0 : src_w_idx;
-  src_w_idx = (src_w_idx >= (src_w - 1)) ? src_w - 2 : src_w_idx;
+  const LinearSample sample_h = linear_sample(centroid_h, src_h);
+  const LinearSample sample_w = linear_sample(centroid_w, src_w);
   // Unroll
   int stride = src_w * C;
   int b_stride = src_h * src_w * C;
@@ -404,16 +363,15 @@ __global__ void resize_bilinear_letterbox_nhwc_to_nchw32_batch_kernel(
     for (c = 0; c < C; c++) {
       // NHWC
       // bgr2rgb
-      f00 = src_h_idx * stride + src_w_idx * C + (C - c - 1) + b * b_stride;
+      f00 = sample_h.first * stride + sample_w.first * C + (C - c - 1) + b * b_stride;
 
-      f01 = src_h_idx * stride + (src_w_idx + 1) * C + (C - c - 1) + b * b_stride;
+      f01 = sample_h.first * stride + sample_w.second * C + (C - c - 1) + b * b_stride;
 
-      f10 = (src_h_idx + 1) * stride + src_w_idx * C + (C - c - 1) + b * b_stride;
-      f11 = (src_h_idx + 1) * stride + (src_w_idx + 1) * C + (C - c - 1) + b * b_stride;
+      f10 = sample_h.second * stride + sample_w.first * C + (C - c - 1) + b * b_stride;
+      f11 = sample_h.second * stride + sample_w.second * C + (C - c - 1) + b * b_stride;
 
       float rs = lroundf(lerp2d(
-        (int)src_img[f00], (int)src_img[f01], (int)src_img[f10], (int)src_img[f11], centroid_h,
-        centroid_w));
+        src_img[f00], src_img[f01], src_img[f10], src_img[f11], sample_h.weight, sample_w.weight));
 
       // NCHW
       int dst_index = b * (W * H * C) + (W * H * c) + (W * h) + w;
@@ -484,28 +442,25 @@ __global__ void crop_resize_bilinear_letterbox_nhwc_to_nchw32_batch_kernel(
     scale = 1.0 / scale;
     centroid_h = scale * (float)(h + 0.5);
     centroid_w = scale * (float)(w + 0.5);
-    int src_h_idx = lroundf(centroid_h) - 1;
-    int src_w_idx = lroundf(centroid_w) - 1;
-    src_h_idx = (src_h_idx < 0) ? 0 : src_h_idx;
-    src_h_idx = (src_h_idx >= (crop_h - 1)) ? crop_h - 2 : src_h_idx;
-    src_w_idx = (src_w_idx < 0) ? 0 : src_w_idx;
-    src_w_idx = (src_w_idx >= (crop_w - 1)) ? crop_w - 2 : src_w_idx;
+    const LinearSample sample_h = linear_sample(centroid_h, crop_h);
+    const LinearSample sample_w = linear_sample(centroid_w, crop_w);
     // Unroll
     int stride = src_w * C;
     int b_stride = src_h * src_w * C;
-    src_w_idx += crop_x;
-    src_h_idx += crop_y;
+    const int top = (crop_y + sample_h.first) * stride;
+    const int bottom = (crop_y + sample_h.second) * stride;
+    const int left = (crop_x + sample_w.first) * C;
+    const int right = (crop_x + sample_w.second) * C;
 
     for (c = 0; c < C; c++) {
       // NHWC
-      f00 = src_h_idx * stride + src_w_idx * C + c + b * b_stride;
-      f01 = src_h_idx * stride + (src_w_idx + 1) * C + c + b * b_stride;
-      f10 = (src_h_idx + 1) * stride + src_w_idx * C + c + b * b_stride;
-      f11 = (src_h_idx + 1) * stride + (src_w_idx + 1) * C + c + b * b_stride;
+      f00 = top + left + c + b * b_stride;
+      f01 = top + right + c + b * b_stride;
+      f10 = bottom + left + c + b * b_stride;
+      f11 = bottom + right + c + b * b_stride;
 
       float rs = lroundf(lerp2d(
-        (int)src_img[f00], (int)src_img[f01], (int)src_img[f10], (int)src_img[f11], centroid_h,
-        centroid_w));
+        src_img[f00], src_img[f01], src_img[f10], src_img[f11], sample_h.weight, sample_w.weight));
 
       // NCHW
       int dst_index = w + (W * h) + (W * H * c) + b * (W * H * C);
@@ -551,31 +506,27 @@ __global__ void multi_scale_resize_bilinear_letterbox_nhwc_to_nchw32_batch_kerne
     float scale = (MIN(W / (float)crop_w, H / (float)crop_h));
     int letter_bot = (int)(scale * crop_h);
     int letter_right = (int)(scale * crop_w);
-    int src_h_idx, src_w_idx, stride;
     scale = 1.0 / scale;
     centroid_h = scale * (float)(h + 0.5);
     centroid_w = scale * (float)(w + 0.5);
-    src_h_idx = lroundf(centroid_h) - 1;
-    src_w_idx = lroundf(centroid_w) - 1;
-    src_h_idx = (src_h_idx < 0) ? 0 : src_h_idx;
-    src_h_idx = (src_h_idx >= (crop_h - 1)) ? crop_h - 2 : src_h_idx;
-    src_w_idx = (src_w_idx < 0) ? 0 : src_w_idx;
-    src_w_idx = (src_w_idx >= (crop_w - 1)) ? crop_w - 2 : src_w_idx;
+    const LinearSample sample_h = linear_sample(centroid_h, crop_h);
+    const LinearSample sample_w = linear_sample(centroid_w, crop_w);
     // Unroll
-    stride = src_w * C;
-    src_w_idx += crop_x;
-    src_h_idx += crop_y;
+    const int stride = src_w * C;
+    const int top = (crop_y + sample_h.first) * stride;
+    const int bottom = (crop_y + sample_h.second) * stride;
+    const int left = (crop_x + sample_w.first) * C;
+    const int right = (crop_x + sample_w.second) * C;
     for (c = 0; c < C; c++) {
       float rs;
       int dst_index;
       // NHWC
-      f00 = src_h_idx * stride + src_w_idx * C + c;
-      f01 = src_h_idx * stride + (src_w_idx + 1) * C + c;
-      f10 = (src_h_idx + 1) * stride + src_w_idx * C + c;
-      f11 = (src_h_idx + 1) * stride + (src_w_idx + 1) * C + c;
+      f00 = top + left + c;
+      f01 = top + right + c;
+      f10 = bottom + left + c;
+      f11 = bottom + right + c;
       rs = lroundf(lerp2d(
-        (int)src_img[f00], (int)src_img[f01], (int)src_img[f10], (int)src_img[f11], centroid_h,
-        centroid_w));
+        src_img[f00], src_img[f01], src_img[f10], src_img[f11], sample_h.weight, sample_w.weight));
       // NCHW
       dst_index = w + (W * h) + (W * H * c) + b * (W * H * C);
       dst_img[dst_index] = (float)rs;

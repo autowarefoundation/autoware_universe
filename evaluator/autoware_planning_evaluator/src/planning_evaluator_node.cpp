@@ -26,6 +26,8 @@
 
 #include "boost/lexical_cast.hpp"
 
+#include <rclcpp/version.h>
+
 #include <chrono>
 #include <cstdlib>
 #include <filesystem>
@@ -33,6 +35,7 @@
 #include <iostream>
 #include <limits>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <unordered_set>
 #include <utility>
@@ -80,6 +83,11 @@ PlanningEvaluatorNode::PlanningEvaluatorNode(const rclcpp::NodeOptions & node_op
     declare_parameter<double>("obstacle.min_time_interval_s");
   obstacle_metrics_calculator_.parameters.min_spatial_interval_m =
     declare_parameter<double>("obstacle.min_spatial_interval_m");
+  auto & max_step = obstacle_metrics_calculator_.parameters.max_relative_displacement_m;
+  max_step = declare_parameter<double>("obstacle.max_relative_displacement_m", max_step);
+  if (!std::isfinite(max_step) || max_step <= 0.0) {
+    throw std::invalid_argument("obstacle.max_relative_displacement_m must be finite and positive");
+  }
 
   obstacle_metrics_calculator_.parameters.limit_min_accel =
     declare_parameter<double>("limit.min_acc");  // get from common.param.yaml
@@ -92,6 +100,12 @@ PlanningEvaluatorNode::PlanningEvaluatorNode(const rclcpp::NodeOptions & node_op
   metrics_accumulator_.planning_factor_accumulator.parameters.abnormal_deceleration_threshold_mps2 =
     declare_parameter<double>("stop_decision.abnormal_deceleration_threshold_mps2");
 
+  const auto initial_span_duration_s = declare_parameter<double>("initial_span_duration_s");
+  metrics_accumulator_.planning_factor_accumulator.parameters.initial_span_duration_s =
+    initial_span_duration_s;
+  metrics_accumulator_.trajectory_validation_accumulator.parameters.initial_span_duration_s =
+    initial_span_duration_s;
+
   metrics_accumulator_.steer_accumulator.parameters.window_duration_s =
     declare_parameter<double>("steer_change_count.window_duration_s");
   metrics_accumulator_.steer_accumulator.parameters.steer_rate_margin =
@@ -99,6 +113,9 @@ PlanningEvaluatorNode::PlanningEvaluatorNode(const rclcpp::NodeOptions & node_op
 
   metrics_accumulator_.blinker_accumulator.parameters.window_duration_s =
     declare_parameter<double>("blinker_change_count.window_duration_s");
+
+  metrics_accumulator_.trajectory_validation_accumulator.parameters.count_other_than_safe_as_error =
+    declare_parameter<bool>("trajectory_validation.count_other_than_safe_as_error", false);
 
   // Parameters for node
   output_metrics_ = declare_parameter<bool>("output_metrics");
@@ -162,8 +179,15 @@ PlanningEvaluatorNode::~PlanningEvaluatorNode()
     }
 
     // get output folder
+    // Humble and Jazzy have only get_logging_directory(). Lyrical has only get_log_directory().
+    // Remove the #else branch when Autoware drops Jazzy support.
+#if RCLCPP_VERSION_GTE(29, 0, 0)
+    const std::string output_folder_str =
+      rclcpp::get_log_directory().string() + "/autoware_metrics";
+#else
     const std::string output_folder_str =
       rclcpp::get_logging_directory().string() + "/autoware_metrics";
+#endif
     if (!std::filesystem::exists(output_folder_str)) {
       if (!std::filesystem::create_directories(output_folder_str)) {
         RCLCPP_ERROR(
@@ -305,12 +329,18 @@ void PlanningEvaluatorNode::AddKinematicStateMetricMsg(
 void PlanningEvaluatorNode::AddObstacleMsg(
   const Metric & metric, const Accumulator<double> & metric_stat, const std::string & object_name)
 {
-  const std::string base_name = metric_to_str.at(metric) + "/";
+  // Accumulator::min() starts at the largest finite double and cannot represent +inf.
+  const double value = metric == Metric::obstacle_drac ? metric_stat.max() : metric_stat.min();
+  const auto & name = metric_to_str.at(metric);
   MetricMsg metric_msg;
-  {
-    metric_msg.name = base_name + object_name;
-    metric_msg.value = boost::lexical_cast<decltype(metric_msg.value)>(metric_stat.min());
-    metrics_msg_.metric_array.push_back(metric_msg);
+  metric_msg.name = name + "/" + object_name;
+  metric_msg.value = value == std::numeric_limits<double>::infinity()
+                       ? "inf"
+                       : boost::lexical_cast<decltype(metric_msg.value)>(value);
+  metrics_msg_.metric_array.push_back(metric_msg);
+
+  if (output_metrics_ && object_name == "worst") {
+    metrics_accumulator_.accumulate(str_to_output_metric.at(name), value);
   }
 }
 
@@ -378,6 +408,10 @@ void PlanningEvaluatorNode::onTimer()
       onPlanningFactors(planning_factors, module_name);
     }
   }
+  {
+    const auto reports = validation_reports_sub_->take_data();
+    onValidationReports(reports);
+  }
   // Publish metrics
   auto metrics_out = ALLOCATE_OUTPUT_MESSAGE_UNIQUE(metrics_pub_);
   *metrics_out = metrics_msg_;
@@ -435,10 +469,6 @@ void PlanningEvaluatorNode::onTrajectory(
 
     for (const auto & [obj_id, metric_stat] : metrics_pre_object) {
       AddObstacleMsg(metric, metric_stat, obj_id);
-      if (output_metrics_ && obj_id == "worst") {
-        const OutputMetric output_metric = str_to_output_metric.at(metric_to_str.at(metric));
-        metrics_accumulator_.accumulate(output_metric, metric_stat);
-      }
     }
   }
 
@@ -553,6 +583,20 @@ void PlanningEvaluatorNode::onPlanningFactors(
   }
   if (metrics_for_publish_.count(Metric::abnormal_stop_decision) != 0) {
     metrics_accumulator_.addMetricMsg(Metric::abnormal_stop_decision, metrics_msg_, module_name);
+  }
+}
+
+void PlanningEvaluatorNode::onValidationReports(
+  const ValidationReportArray::ConstSharedPtr reports_msg)
+{
+  if (!reports_msg) {
+    return;
+  }
+  metrics_accumulator_.trajectory_validation_accumulator.update(*reports_msg);
+  if (metrics_for_publish_.count(Metric::trajectory_validation) != 0) {
+    metrics_accumulator_.trajectory_validation_accumulator.addInstantMetricMsgs(
+      *reports_msg, metrics_msg_);
+    metrics_accumulator_.addMetricMsg(Metric::trajectory_validation, metrics_msg_);
   }
 }
 

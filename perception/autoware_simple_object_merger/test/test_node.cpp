@@ -15,10 +15,11 @@
 #include "autoware/simple_object_merger/simple_detected_object_merger_node.hpp"
 #include "autoware/simple_object_merger/simple_tracked_object_merger_node.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <autoware_test_utils/autoware_test_utils.hpp>
 #include <autoware_utils/geometry/geometry.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 #include <rclcpp/rclcpp.hpp>
+#include <tf2_ros/static_transform_broadcaster.hpp>
 
 #include <autoware_perception_msgs/msg/detected_objects.hpp>
 #include <autoware_perception_msgs/msg/tracked_objects.hpp>
@@ -27,7 +28,6 @@
 #include <unique_identifier_msgs/msg/uuid.hpp>
 
 #include <gtest/gtest.h>
-#include <tf2_ros/static_transform_broadcaster.h>
 
 #include <memory>
 #include <string>
@@ -54,7 +54,7 @@ std::shared_ptr<SimpleDetectedObjectMergerNode> generateSimpleDetectedObjectMerg
 {
   auto node_options = rclcpp::NodeOptions{};
   const auto simple_object_merger_dir =
-    ament_index_cpp::get_package_share_directory("autoware_simple_object_merger");
+    autoware_utils_system::get_package_share_path("autoware_simple_object_merger").string();
   node_options.arguments(
     {"--ros-args", "--params-file",
      simple_object_merger_dir + "/config/simple_object_merger.param.yaml"});
@@ -71,7 +71,7 @@ std::shared_ptr<SimpleTrackedObjectMergerNode> generateSimpleTrackedObjectMerger
 {
   auto node_options = rclcpp::NodeOptions{};
   const auto simple_object_merger_dir =
-    ament_index_cpp::get_package_share_directory("autoware_simple_object_merger");
+    autoware_utils_system::get_package_share_path("autoware_simple_object_merger").string();
   node_options.arguments(
     {"--ros-args", "--params-file",
      simple_object_merger_dir + "/config/simple_tracked_object_merger.param.yaml"});

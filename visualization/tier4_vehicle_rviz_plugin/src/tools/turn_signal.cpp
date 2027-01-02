@@ -15,7 +15,6 @@
 #include "turn_signal.hpp"
 
 #include <QPainter>
-#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <rviz_common/uniform_string_stream.hpp>
 
 #include <X11/Xlib.h>
@@ -98,7 +97,11 @@ void TurnSignalDisplay::processMessage(
   queueRender();
 }
 
+#ifdef RVIZ_COMMON_CHRONO_UPDATE
+void TurnSignalDisplay::update(std::chrono::nanoseconds wall_dt, std::chrono::nanoseconds ros_dt)
+#else
 void TurnSignalDisplay::update(float wall_dt, float ros_dt)
+#endif
 {
   (void)wall_dt;
   (void)ros_dt;

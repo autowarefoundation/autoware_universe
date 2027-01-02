@@ -15,11 +15,11 @@
 #include "autoware/object_merger/object_fusion_merger_node.hpp"
 
 #include <autoware_test_utils/autoware_test_utils.hpp>
+#include <tf2_ros/static_transform_broadcaster.hpp>
 
 #include <geometry_msgs/msg/point32.hpp>
 
 #include <gtest/gtest.h>
-#include <tf2_ros/static_transform_broadcaster.h>
 
 #include <algorithm>
 #include <filesystem>

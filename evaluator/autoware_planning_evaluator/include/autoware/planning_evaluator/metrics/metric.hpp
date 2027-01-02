@@ -48,6 +48,7 @@ enum class Metric {
   obstacle_ttc,
   obstacle_pet,
   obstacle_drac,
+  obstacle_overlap_count,
   modified_goal_longitudinal_deviation,
   modified_goal_lateral_deviation,
   modified_goal_yaw_deviation,
@@ -55,13 +56,14 @@ enum class Metric {
   abnormal_stop_decision,
   blinker_change_count,
   steer_change_count,
+  trajectory_validation,
   SIZE,
 };
 
 /** TODO(Maxime CLEMENT):
  * make the addition of metrics simpler, e.g. with some macro ADD_METRIC(metric, metric_description)
  */
-static const std::unordered_map<std::string, Metric> str_to_metric = {
+inline const std::unordered_map<std::string, Metric> str_to_metric = {
   {"curvature", Metric::curvature},
   {"point_interval", Metric::point_interval},
   {"relative_angle", Metric::relative_angle},
@@ -82,15 +84,17 @@ static const std::unordered_map<std::string, Metric> str_to_metric = {
   {"obstacle_ttc", Metric::obstacle_ttc},
   {"obstacle_pet", Metric::obstacle_pet},
   {"obstacle_drac", Metric::obstacle_drac},
+  {"obstacle_overlap_count", Metric::obstacle_overlap_count},
   {"modified_goal_longitudinal_deviation", Metric::modified_goal_longitudinal_deviation},
   {"modified_goal_lateral_deviation", Metric::modified_goal_lateral_deviation},
   {"modified_goal_yaw_deviation", Metric::modified_goal_yaw_deviation},
   {"stop_decision", Metric::stop_decision},
   {"abnormal_stop_decision", Metric::abnormal_stop_decision},
   {"blinker_change_count", Metric::blinker_change_count},
-  {"steer_change_count", Metric::steer_change_count}};
+  {"steer_change_count", Metric::steer_change_count},
+  {"trajectory_validation", Metric::trajectory_validation}};
 
-static const std::unordered_map<Metric, std::string> metric_to_str = {
+inline const std::unordered_map<Metric, std::string> metric_to_str = {
   {Metric::curvature, "curvature"},
   {Metric::point_interval, "point_interval"},
   {Metric::relative_angle, "relative_angle"},
@@ -111,16 +115,18 @@ static const std::unordered_map<Metric, std::string> metric_to_str = {
   {Metric::obstacle_ttc, "obstacle_ttc"},
   {Metric::obstacle_pet, "obstacle_pet"},
   {Metric::obstacle_drac, "obstacle_drac"},
+  {Metric::obstacle_overlap_count, "obstacle_overlap_count"},
   {Metric::modified_goal_longitudinal_deviation, "modified_goal_longitudinal_deviation"},
   {Metric::modified_goal_lateral_deviation, "modified_goal_lateral_deviation"},
   {Metric::modified_goal_yaw_deviation, "modified_goal_yaw_deviation"},
   {Metric::stop_decision, "stop_decision"},
   {Metric::abnormal_stop_decision, "abnormal_stop_decision"},
   {Metric::blinker_change_count, "blinker_change_count"},
-  {Metric::steer_change_count, "steer_change_count"}};
+  {Metric::steer_change_count, "steer_change_count"},
+  {Metric::trajectory_validation, "trajectory_validation"}};
 
 // Metrics descriptions
-static const std::unordered_map<Metric, std::string> metric_descriptions = {
+inline const std::unordered_map<Metric, std::string> metric_descriptions = {
   {Metric::curvature, "Curvature[1/rad]"},
   {Metric::point_interval, "Interval_between_points[m]"},
   {Metric::relative_angle, "Relative_angle[rad]"},
@@ -141,6 +147,7 @@ static const std::unordered_map<Metric, std::string> metric_descriptions = {
   {Metric::obstacle_ttc, "Obstacle Time To Collision[s]"},
   {Metric::obstacle_pet, "Obstacle Post Encroaching Time[s]"},
   {Metric::obstacle_drac, "Deceleration Rate to Avoid Collision[m/s²]"},
+  {Metric::obstacle_overlap_count, "Number of obstacles overlapping ego in the current frame"},
   {Metric::modified_goal_longitudinal_deviation, "Modified_goal_longitudinal_deviation[m]"},
   {Metric::modified_goal_lateral_deviation, "Modified_goal_lateral_deviation[m]"},
   {Metric::modified_goal_yaw_deviation, "Modified_goal_yaw_deviation[rad]"},
@@ -151,11 +158,14 @@ static const std::unordered_map<Metric, std::string> metric_descriptions = {
    "module"},
   {Metric::blinker_change_count, "Count of blinker changes in recent `window_duration_s` seconds"},
   {Metric::steer_change_count,
-   "Count of steer_rate positive/negative changes in recent `window_duration_s` seconds"}};
+   "Count of steer_rate positive/negative changes in recent `window_duration_s` seconds"},
+  {Metric::trajectory_validation,
+   "Trajectory validation error_duration[s] and error_count per trajectory (generator) and per "
+   "MetricReport row"}};
 
 namespace details
 {
-static struct CheckCorrectMetricMaps
+inline struct CheckCorrectMetricMaps
 {
   CheckCorrectMetricMaps()
   {

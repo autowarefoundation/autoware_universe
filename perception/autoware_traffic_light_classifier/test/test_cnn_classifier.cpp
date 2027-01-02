@@ -33,8 +33,8 @@
 
 #include "autoware/traffic_light_classifier/classifier/cnn_classifier.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <autoware/cuda_utils/cuda_gtest_utils.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 #include <opencv2/core.hpp>
 #include <opencv2/imgcodecs.hpp>
 #include <opencv2/imgproc.hpp>
@@ -245,7 +245,7 @@ std::vector<std::string> read_label_lines(const std::string & path)
 cv::Mat load_test_data()
 {
   const std::string path =
-    ament_index_cpp::get_package_share_directory("autoware_traffic_light_classifier") +
+    autoware_utils_system::get_package_share_path("autoware_traffic_light_classifier").string() +
     "/test_data/traffic_light_normal.png";
   const cv::Mat bgr = cv::imread(path, cv::IMREAD_COLOR);
   if (bgr.empty()) {

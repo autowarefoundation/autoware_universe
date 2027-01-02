@@ -10,6 +10,7 @@ set(PID_LON_CON_LIB ${PROJECT_NAME}_lib)
 ament_auto_add_library(${PID_LON_CON_LIB} SHARED
   DIRECTORY src
 )
+target_link_libraries(${PID_LON_CON_LIB} fmt::fmt)
 
 if(BUILD_TESTING)
   set(TEST_LON_SOURCES
@@ -23,7 +24,8 @@ if(BUILD_TESTING)
   target_link_libraries(${TEST_LONGITUDINAL_CONTROLLER_EXE} ${PID_LON_CON_LIB})
 endif()
 
-ament_auto_package(
+autoware_ament_auto_package(
+  EXPORT_LIBRARY_TARGETS
   INSTALL_TO_SHARE
   config
 )

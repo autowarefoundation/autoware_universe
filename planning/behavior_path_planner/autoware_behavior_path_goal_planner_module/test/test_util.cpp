@@ -12,12 +12,12 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <autoware/behavior_path_goal_planner_module/util.hpp>
 #include <autoware/route_handler/route_handler.hpp>
 #include <autoware_lanelet2_extension/utility/query.hpp>
 #include <autoware_test_utils/autoware_test_utils.hpp>
 #include <autoware_test_utils/mock_data_parser.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 
 #include <autoware_internal_planning_msgs/msg/path_with_lane_id.hpp>
 
@@ -39,7 +39,7 @@ protected:
     node_options.arguments(
       std::vector<std::string>{
         "--ros-args", "--params-file",
-        ament_index_cpp::get_package_share_directory("autoware_test_utils") +
+        autoware_utils_system::get_package_share_path("autoware_test_utils").string() +
           "/config/test_vehicle_info.param.yaml"});
     auto node = rclcpp::Node::make_shared("test", node_options);
     vehicle_info = autoware::vehicle_info_utils::VehicleInfoUtils(*node).getVehicleInfo();
@@ -93,7 +93,7 @@ protected:
     node_options.arguments(
       std::vector<std::string>{
         "--ros-args", "--params-file",
-        ament_index_cpp::get_package_share_directory("autoware_test_utils") +
+        autoware_utils_system::get_package_share_path("autoware_test_utils").string() +
           "/config/test_vehicle_info.param.yaml"});
     auto node = rclcpp::Node::make_shared("test", node_options);
     vehicle_info = autoware::vehicle_info_utils::VehicleInfoUtils(*node).getVehicleInfo();
@@ -336,7 +336,8 @@ TEST_F(TestUtilWithMap, isLateralAccelerationAcceptableNearStart_SharpCurvature)
 {
   // Load test data from YAML file
   const auto yaml_path =
-    ament_index_cpp::get_package_share_directory("autoware_behavior_path_goal_planner_module") +
+    autoware_utils_system::get_package_share_path("autoware_behavior_path_goal_planner_module")
+      .string() +
     "/test_data/sharp_start_path_data.yaml";
   YAML::Node yaml_node = YAML::LoadFile(yaml_path);
 

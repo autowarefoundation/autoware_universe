@@ -17,6 +17,8 @@
 #include <nlohmann/json.hpp>
 #include <rclcpp/rclcpp.hpp>
 
+#include <rclcpp/version.h>
+
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -125,8 +127,15 @@ ProcessingTimeChecker::~ProcessingTimeChecker()
     }
 
     // get output folder
+    // Humble and Jazzy have only get_logging_directory(). Lyrical has only get_log_directory().
+    // Remove the #else branch when Autoware drops Jazzy support.
+#if RCLCPP_VERSION_GTE(29, 0, 0)
+    const std::string output_folder_str =
+      rclcpp::get_log_directory().string() + "/autoware_metrics";
+#else
     const std::string output_folder_str =
       rclcpp::get_logging_directory().string() + "/autoware_metrics";
+#endif
     if (!std::filesystem::exists(output_folder_str)) {
       if (!std::filesystem::create_directories(output_folder_str)) {
         RCLCPP_ERROR(

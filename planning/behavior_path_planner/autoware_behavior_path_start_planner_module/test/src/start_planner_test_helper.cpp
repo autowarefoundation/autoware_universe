@@ -14,12 +14,12 @@
 // pull_out_test_utils.cpp
 #include "start_planner_test_helper.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <autoware/behavior_path_start_planner_module/util.hpp>
 #include <autoware/planning_test_manager/autoware_planning_test_manager_utils.hpp>
 #include <autoware/pyplot/pyplot.hpp>
 #include <autoware_test_utils/autoware_test_utils.hpp>
 #include <autoware_test_utils/mock_data_parser.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 
 #include <autoware_internal_planning_msgs/msg/path_with_lane_id.hpp>
 
@@ -27,7 +27,6 @@
 #include <pybind11/stl.h>
 
 #include <cstdlib>
-#include <filesystem>
 #include <iostream>
 #include <memory>
 #include <set>
@@ -43,7 +42,7 @@ namespace start_planner_utils = autoware::behavior_path_planner::start_planner_u
 std::string get_absolute_path_to_test_data(
   const std::string & package_name, const std::string & route_filename)
 {
-  const auto dir = ament_index_cpp::get_package_share_directory(package_name);
+  const auto dir = autoware_utils_system::get_package_share_path(package_name).string();
   return dir + "/test_data/" + route_filename;
 }
 

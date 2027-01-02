@@ -131,17 +131,10 @@ if(TRT_AVAIL AND CUDA_AVAIL)
     src/preprocessing/augmentation_transforms.cpp
   )
 
+  find_package(Eigen3 REQUIRED)
   ament_auto_add_library(${PROJECT_NAME} SHARED ${SOURCES})
-  ament_target_dependencies(${PROJECT_NAME}
-    rclcpp
-    std_msgs
-    visualization_msgs
-    tf2_geometry_msgs
-    ament_index_cpp
-    Eigen3
-  )
-
   target_link_libraries(${PROJECT_NAME}
+    Eigen3::Eigen
     ${CUDA_LIBRARIES}
     ${OpenCV_LIBRARIES}
     ${NVINFER}
@@ -159,6 +152,11 @@ if(TRT_AVAIL AND CUDA_AVAIL)
     -Wall -Wextra -Wpedantic -Wno-deprecated-declarations -Wno-unused-parameter
     -Wno-unused-function -Wno-unused-variable -Wno-unused-but-set-variable
   )
+  # GCC 15 reports a false -Wfree-nonheap-object in the std::variant copy assignment of
+  # preprocessing_pipeline.cpp at -O3.
+  if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU" AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL 15)
+    target_compile_options(${PROJECT_NAME} PRIVATE -Wno-error=free-nonheap-object)
+  endif()
 
   target_compile_features(${PROJECT_NAME} PUBLIC cxx_std_17)
 

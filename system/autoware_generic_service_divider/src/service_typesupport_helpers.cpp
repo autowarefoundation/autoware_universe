@@ -14,7 +14,7 @@
 
 #include "generic_service_divider/service_typesupport_helpers.hpp"
 
-#include "ament_index_cpp/get_package_prefix.hpp"
+#include "rclcpp/typesupport_helpers.hpp"
 #include "rcpputils/shared_library.hpp"
 #include "rosidl_runtime_cpp/message_initialization.hpp"
 #include "rosidl_typesupport_introspection_cpp/service_introspection.hpp"
@@ -55,26 +55,6 @@ TypeParts extract_type_parts(const std::string & type)
   return parts;
 }
 
-std::string get_typesupport_library_path(
-  const std::string & package_name, const std::string & typesupport_identifier)
-{
-#ifdef _WIN32
-  const char * dynamic_library_folder = "/bin/";
-#else
-  const char * dynamic_library_folder = "/lib/";
-#endif
-
-  std::string package_prefix;
-  try {
-    package_prefix = ament_index_cpp::get_package_prefix(package_name);
-  } catch (const ament_index_cpp::PackageNotFoundError & e) {
-    throw std::runtime_error(e.what());
-  }
-
-  return package_prefix + dynamic_library_folder +
-         rcpputils::get_platform_library_name(package_name + "__" + typesupport_identifier);
-}
-
 }  // namespace
 
 namespace generic_service_divider
@@ -83,11 +63,11 @@ namespace generic_service_divider
 std::shared_ptr<rcpputils::SharedLibrary> get_service_typesupport_library(
   const std::string & type, const std::string & typesupport_identifier)
 {
-  auto parts = extract_type_parts(type);
-  auto library_path = get_typesupport_library_path(parts.package, typesupport_identifier);
+  // The divider requires package/subfolder/TypeName. rclcpp also accepts package/TypeName.
+  extract_type_parts(type);
 
   try {
-    return std::make_shared<rcpputils::SharedLibrary>(library_path);
+    return rclcpp::get_typesupport_library(type, typesupport_identifier);
   } catch (const std::runtime_error & e) {
     throw std::runtime_error(
       "Failed to load typesupport library for service type '" + type + "': " + e.what());

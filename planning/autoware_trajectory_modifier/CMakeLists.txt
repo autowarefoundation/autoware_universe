@@ -39,7 +39,7 @@ target_link_libraries(autoware_trajectory_modifier_component
 )
 
 target_compile_options(autoware_trajectory_modifier_component PUBLIC
-  -Wno-error=deprecated-declarations
+  $<BUILD_INTERFACE:-Wno-error=deprecated-declarations>
 )
 
 autoware_agnocast_wrapper_register_node(autoware_trajectory_modifier_component
@@ -126,11 +126,10 @@ if(BUILD_TESTING)
       autoware_trajectory_optimizer_plugins
       autoware_trajectory_modifier_plugins
       autoware_trajectory_modifier_utils
+      ${autoware_utils_system_TARGETS}
     )
   endif()
 endif()
-
-install(TARGETS acados_interface_temporal LIBRARY DESTINATION lib)
 
 set(TEMPORAL_MODEL "kinematic_bicycle_temporal")
 set(TEMPORAL_GEN_DIR "${CMAKE_CURRENT_BINARY_DIR}/src/acados_mpt/c_generated_code")
@@ -141,7 +140,9 @@ install(FILES
   DESTINATION include/autoware/trajectory_modifier/c_generated_code
 )
 
-ament_auto_package(
+list(APPEND ${PROJECT_NAME}_TARGETS trajectory_modifier_param acados_interface_temporal)
+autoware_ament_auto_package(
+  EXPORT_LIBRARY_TARGETS
   INSTALL_TO_SHARE
   config
   launch

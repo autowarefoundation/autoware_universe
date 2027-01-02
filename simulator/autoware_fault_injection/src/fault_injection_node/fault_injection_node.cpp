@@ -18,6 +18,7 @@
 
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace autoware::simulator::fault_injection
@@ -34,7 +35,8 @@ std::vector<std::string> split(const std::string & str, const char delim)
 }
 
 FaultInjectionNode::FaultInjectionNode(rclcpp::NodeOptions node_options)
-: Node("fault_injection", node_options.automatically_declare_parameters_from_overrides(true))
+: autoware::agnocast_wrapper::Node(
+    "fault_injection", node_options.automatically_declare_parameters_from_overrides(true))
 {
   using std::placeholders::_1;
 
@@ -43,7 +45,7 @@ FaultInjectionNode::FaultInjectionNode(rclcpp::NodeOptions node_options)
     "~/input/simulation_events", rclcpp::QoS{rclcpp::KeepLast(10)},
     std::bind(&FaultInjectionNode::on_simulation_events, this, _1));
 
-  rclcpp::SubscriptionOptions sub_options;
+  AUTOWARE_SUBSCRIPTION_OPTIONS sub_options;
   sub_options.ignore_local_publications = true;
   sub_diagnostics_ = this->create_subscription<DiagnosticArray>(
     "~/input/diagnostics", rclcpp::SystemDefaultsQoS().keep_last(1000),
@@ -58,15 +60,15 @@ FaultInjectionNode::FaultInjectionNode(rclcpp::NodeOptions node_options)
   }
 }
 
-void FaultInjectionNode::on_simulation_events(const SimulationEvents::ConstSharedPtr msg)
+void FaultInjectionNode::on_simulation_events(const SimulationEvents & msg)
 {
-  RCLCPP_DEBUG(this->get_logger(), "Received data: %s", to_yaml(*msg).c_str());
+  RCLCPP_DEBUG(this->get_logger(), "Received data: %s", to_yaml(msg).c_str());
   DiagnosticArray updated;
   bool should_publish = false;
 
   {
     std::lock_guard<std::mutex> lock(diagnostics_state_mutex_);
-    for (const auto & event : msg->fault_injection_events) {
+    for (const auto & event : msg.fault_injection_events) {
       const auto mapped = event_to_diag_map_.find(event.name);
       if (mapped == event_to_diag_map_.end()) {
         continue;
@@ -85,14 +87,14 @@ void FaultInjectionNode::on_simulation_events(const SimulationEvents::ConstShare
   }
 }
 
-void FaultInjectionNode::on_diagnostics(const DiagnosticArray::ConstSharedPtr msg)
+void FaultInjectionNode::on_diagnostics(const DiagnosticArray & msg)
 {
   DiagnosticArray updated;
   {
     std::lock_guard<std::mutex> lock(diagnostics_state_mutex_);
-    last_diagnostics_ = *msg;
+    last_diagnostics_ = msg;
     has_last_diagnostics_ = true;
-    updated = *msg;
+    updated = msg;
     apply_fault_injection(updated);
   }
 
@@ -101,9 +103,10 @@ void FaultInjectionNode::on_diagnostics(const DiagnosticArray::ConstSharedPtr ms
 
 void FaultInjectionNode::publish_modified_diagnostics(const DiagnosticArray & msg)
 {
-  DiagnosticArray output = msg;
-  output.header.stamp = this->now();
-  pub_diagnostics_->publish(output);
+  auto output = ALLOCATE_OUTPUT_MESSAGE_UNIQUE(pub_diagnostics_);
+  *output = msg;
+  output->header.stamp = this->now();
+  pub_diagnostics_->publish(std::move(output));
 }
 
 void FaultInjectionNode::apply_fault_injection(DiagnosticArray & msg)

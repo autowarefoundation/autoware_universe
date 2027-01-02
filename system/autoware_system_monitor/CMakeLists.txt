@@ -262,10 +262,10 @@ if(BUILD_TESTING)
     test/src/hdd_monitor/test_hdd_monitor_mount_point_characterization.cpp
   )
 
-  ament_target_dependencies(test_hdd_monitor_mount_point_characterization
-    "rclcpp"
-    "rclcpp_components"
-    "diagnostic_msgs"
+  target_link_libraries(test_hdd_monitor_mount_point_characterization
+    ${rclcpp_TARGETS}
+    ${rclcpp_components_TARGETS}
+    ${diagnostic_msgs_TARGETS}
   )
 
 endif()

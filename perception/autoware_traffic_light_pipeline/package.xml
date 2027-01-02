@@ -32,11 +32,11 @@
 
   <test_depend>ament_cmake_gtest</test_depend>
   <test_depend>ament_cmake_ros</test_depend>
-  <test_depend>ament_index_cpp</test_depend>
   <test_depend>ament_lint_auto</test_depend>
   <test_depend>autoware_cuda_utils</test_depend>
   <test_depend>autoware_lanelet2_utils</test_depend>
   <test_depend>autoware_lint_common</test_depend>
+  <test_depend>autoware_utils_system</test_depend>
   <test_depend>geometry_msgs</test_depend>
   <test_depend>lanelet2_core</test_depend>
 

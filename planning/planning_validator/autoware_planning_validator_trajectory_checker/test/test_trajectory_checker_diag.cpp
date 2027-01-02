@@ -17,6 +17,7 @@
 #include <autoware/planning_validator_test_utils/test_parameters.hpp>
 #include <autoware_test_utils/autoware_test_utils.hpp>
 #include <autoware_utils/geometry/geometry.hpp>
+#include <rclcpp/executors/single_threaded_executor.hpp>
 #include <rclcpp/rclcpp.hpp>
 
 #include <autoware_adapi_v1_msgs/msg/operation_mode_state.hpp>
@@ -101,8 +102,11 @@ public:
 template <class NodeT>
 void spinSome(std::shared_ptr<NodeT> node_ptr)
 {
+  rclcpp::ExecutorOptions options;
+  options.context = node_ptr->get_node_base_interface()->get_context();
+  rclcpp::executors::SingleThreadedExecutor executor(options);
   for (int i = 0; i < 20; ++i) {
-    rclcpp::spin_some(node_ptr->get_node_base_interface());
+    executor.spin_node_some(node_ptr->get_node_base_interface());
     rclcpp::WallRate(100).sleep();
   }
 }

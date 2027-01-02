@@ -149,7 +149,7 @@ if(TRT_AVAIL AND CUDA_AVAIL)
     find_package(ament_cmake_ros REQUIRED)
     ament_auto_find_test_dependencies()
 
-    find_package(OpenCV REQUIRED)
+    find_package(OpenCV REQUIRED COMPONENTS core imgproc imgcodecs)
     find_package(ZLIB REQUIRED)
 
     add_executable(test_preprocessing
@@ -162,11 +162,11 @@ if(TRT_AVAIL AND CUDA_AVAIL)
       ${PROJECT_NAME}_lib
       gtest
       gtest_main
-      ament_index_cpp::ament_index_cpp
-    )
-    ament_target_dependencies(test_preprocessing
-      OpenCV
-      ZLIB
+      ${autoware_utils_system_TARGETS}
+      opencv_core
+      opencv_imgproc
+      opencv_imgcodecs
+      ZLIB::ZLIB
     )
     ament_add_test(test_preprocessing
       GENERATE_RESULT_FOR_RETURN_CODE_ZERO
@@ -183,11 +183,11 @@ if(TRT_AVAIL AND CUDA_AVAIL)
       ${PROJECT_NAME}_lib
       gtest
       gtest_main
-      ament_index_cpp::ament_index_cpp
-    )
-    ament_target_dependencies(test_model_inference
-      OpenCV
-      ZLIB
+      ${autoware_utils_system_TARGETS}
+      opencv_core
+      opencv_imgproc
+      opencv_imgcodecs
+      ZLIB::ZLIB
     )
     ament_add_test(test_model_inference
       GENERATE_RESULT_FOR_RETURN_CODE_ZERO
@@ -204,11 +204,11 @@ if(TRT_AVAIL AND CUDA_AVAIL)
       ${PROJECT_NAME}_lib
       gtest
       gtest_main
-      ament_index_cpp::ament_index_cpp
-    )
-    ament_target_dependencies(test_calibration_status_classifier
-      OpenCV
-      ZLIB
+      ${autoware_utils_system_TARGETS}
+      opencv_core
+      opencv_imgproc
+      opencv_imgcodecs
+      ZLIB::ZLIB
     )
     ament_add_test(test_calibration_status_classifier
       GENERATE_RESULT_FOR_RETURN_CODE_ZERO

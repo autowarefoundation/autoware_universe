@@ -41,23 +41,48 @@ DetectionResult detect_landmarks(
     return result;
   }
 
-  // Use parameters for initial lower/upper ring id
-  uint16_t lower_ring_id = static_cast<uint16_t>(param.lower_ring_id_init);
-  uint16_t upper_ring_id = static_cast<uint16_t>(param.upper_ring_id_init);
-  for (const auto & point : points.points) {
-    lower_ring_id = std::min(get_ring_id(point), lower_ring_id);
-    upper_ring_id = std::max(get_ring_id(point), upper_ring_id);
-  }
-  uint16_t ring_num = upper_ring_id - lower_ring_id + 1;
+  // Use only the rings in [ring_id_min, ring_id_max]. The default [0, 65535] uses all the rings.
+  const auto is_in_ring_range = [&param](const uint16_t ring_id) {
+    return param.ring_id_min <= ring_id && ring_id <= param.ring_id_max;
+  };
 
-  std::vector<pcl::PointCloud<PointT>> ring_points(ring_num);
-
+  // Find the range of the ring IDs and x of the points to be used
+  uint16_t lower_ring_id = std::numeric_limits<uint16_t>::max();
+  uint16_t upper_ring_id = 0;
   float min_x = std::numeric_limits<float>::max();
   float max_x = std::numeric_limits<float>::lowest();
+  bool has_points_in_ring_range = false;
   for (const auto & point : points.points) {
-    ring_points[get_ring_id(point) - lower_ring_id].push_back(point);
+    const uint16_t ring_id = get_ring_id(point);
+    if (!is_in_ring_range(ring_id)) {
+      continue;
+    }
+    has_points_in_ring_range = true;
+    lower_ring_id = std::min(ring_id, lower_ring_id);
+    upper_ring_id = std::max(ring_id, upper_ring_id);
     min_x = std::min(min_x, point.x);
     max_x = std::max(max_x, point.x);
+  }
+  if (!has_points_in_ring_range) {
+    result.status = DetectionStatus::no_points_in_ring_range;
+    return result;
+  }
+
+  // size_t so as not to overflow when the ring IDs span 0 to 65535
+  const size_t ring_num = static_cast<size_t>(upper_ring_id) - lower_ring_id + 1;
+
+  std::vector<pcl::PointCloud<PointT>> ring_points(ring_num);
+  for (const auto & point : points.points) {
+    const uint16_t ring_id = get_ring_id(point);
+    if (!is_in_ring_range(ring_id)) {
+      continue;
+    }
+    ring_points[ring_id - lower_ring_id].push_back(point);
+  }
+  for (const auto & one_ring : ring_points) {
+    if (!one_ring.empty()) {
+      result.ring_num_with_points++;
+    }
   }
 
   // Check that the leaf size is not too small, given the size of the data
@@ -116,16 +141,17 @@ DetectionResult detect_landmarks(
   matched_grid_msg = center_intensity_grid_msg;
 
   // for each ring
+  // ring_array_index for grid positioning (0-based index in ring_points)
+  size_t ring_array_index = 0;
   for (const auto & one_ring : ring_points) {
     if (one_ring.empty()) {
+      ring_array_index++;
       continue;
     }
 
     std::vector<double> intensity_sum(bin_num, 0.0);
     std::vector<int> intensity_num(bin_num, 0);
     std::vector<double> average_intensity(bin_num, 0.0);
-    const size_t ring_id =
-      get_ring_id(one_ring.front()) - get_ring_id(ring_points.front().points.front());
 
     for (const auto & point : one_ring.points) {
       const int bin_index = static_cast<int>((point.x - min_x) / param.resolution);
@@ -133,7 +159,7 @@ DetectionResult detect_landmarks(
       intensity_num[bin_index]++;
       if (
         (get_ring_id(point) == param.reference_ring_number) ||
-        (param.reference_ring_number == std::numeric_limits<uint8_t>::max())) {
+        (param.reference_ring_number == all_rings_as_reference)) {
         reference_ring_y[bin_index] = std::min(reference_ring_y[bin_index], point.y);
       }
     }
@@ -154,7 +180,9 @@ DetectionResult detect_landmarks(
       double min_intensity = std::numeric_limits<double>::max();
       double max_intensity = std::numeric_limits<double>::lowest();
 
-      // find max_min
+      // find max_min and the average intensity of the bins with points in the window
+      double window_intensity_sum = 0.0;
+      size_t window_bin_num_with_points = 0;
       for (size_t j = 0; j < param.intensity_pattern.size(); j++) {
         if (intensity_num[i + j] == 0) {
           continue;
@@ -162,10 +190,24 @@ DetectionResult detect_landmarks(
 
         min_intensity = std::min(min_intensity, average_intensity[i + j]);
         max_intensity = std::max(max_intensity, average_intensity[i + j]);
+        window_intensity_sum += average_intensity[i + j];
+        window_bin_num_with_points++;
       }
 
       if (max_intensity <= min_intensity) {
         continue;
+      }
+
+      // Reject a window with a high average intensity, e.g. a surface directly facing the LiDAR,
+      // which can match the pattern by the intensity change around it.
+      // window_bin_num_with_points > 0 because max_intensity > min_intensity.
+      if (param.max_average_intensity_threshold > 0.0) {
+        const double window_average_intensity =
+          window_intensity_sum / static_cast<double>(window_bin_num_with_points);
+        if (window_average_intensity >= param.max_average_intensity_threshold) {
+          result.skipped_window_num_by_high_average_intensity++;
+          continue;
+        }
       }
 
       const double center_intensity = (max_intensity - min_intensity) / 2.0 + min_intensity;
@@ -193,7 +235,8 @@ DetectionResult detect_landmarks(
           // ignore param.intensity_pattern[j] == 0
         }
       }
-      const size_t bin_position = i + param.intensity_pattern.size() / 2 + ring_id * bin_num;
+      const size_t bin_position =
+        i + param.intensity_pattern.size() / 2 + ring_array_index * bin_num;
       center_intensity_grid_msg.data[bin_position] =
         std::min(static_cast<int>(center_intensity), max_vote_percentage);
       positive_grid_msg.data[bin_position] = std::min(
@@ -208,12 +251,19 @@ DetectionResult detect_landmarks(
         vote[i]++;
       }
     }
+    ring_array_index++;
   }
 
   std::vector<landmark_manager::Landmark> detected_landmarks;
 
   for (size_t i = 0; i < bin_num - param.intensity_pattern.size(); i++) {
     if (vote[i] > param.vote_threshold_for_detect_marker) {
+      // The y of the marker on a vertical surface is unknown if the reference ring has no point in
+      // the bin, e.g. the reference ring is not in the point cloud
+      if (!param.road_surface_mode && reference_ring_y[i] == std::numeric_limits<float>::max()) {
+        result.skipped_marker_num_without_reference_ring++;
+        continue;
+      }
       const double bin_position =
         static_cast<double>(i) + static_cast<double>(param.intensity_pattern.size()) / 2.0;
       geometry_msgs::msg::Pose marker_pose_on_base_link;

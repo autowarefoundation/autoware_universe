@@ -60,11 +60,8 @@ if(BUILD_TESTING)
     target_link_libraries(test_trajectory_selector_node
       ${PROJECT_NAME}
       dummy_validator_plugin
-    )
-
-    ament_target_dependencies(test_trajectory_selector_node
-      autoware_test_utils
-      rosgraph_msgs
+      ${autoware_test_utils_TARGETS}
+      ${rosgraph_msgs_TARGETS}
     )
   endif()
 endif()

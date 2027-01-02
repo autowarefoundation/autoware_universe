@@ -14,6 +14,8 @@
 
 #include "autoware/planning_evaluator/metric_accumulators/common_accumulator.hpp"
 
+#include <limits>
+
 namespace planning_diagnostics
 {
 
@@ -25,12 +27,23 @@ void CommonAccumulator::update(const Accumulator<double> & accumulator, const un
   count_ += count;
 }
 
-void CommonAccumulator::update(const double value)
+void CommonAccumulator::update(const double value, const unsigned int count)
 {
   min_accumulator_.add(value);
   max_accumulator_.add(value);
   mean_accumulator_.add(value);
-  count_ += 1;
+  count_ += count;
+}
+
+void CommonAccumulator::updateDrac(const double value, const unsigned int count)
+{
+  // Keep +inf out of the running mean, where a later sample would produce NaN.
+  if (value == std::numeric_limits<double>::infinity()) {
+    has_infinite_drac_ = true;
+    count_ += count;
+    return;
+  }
+  update(value, count);
 }
 
 json CommonAccumulator::getOutputJson(const OutputMetric & output_metric) const
@@ -39,6 +52,13 @@ json CommonAccumulator::getOutputJson(const OutputMetric & output_metric) const
   j["min"] = min_accumulator_.min();
   j["max"] = max_accumulator_.max();
   j["mean"] = mean_accumulator_.mean();
+  if (has_infinite_drac_) {
+    if (min_accumulator_.count() == 0) {
+      j["min"] = "inf";
+    }
+    j["max"] = "inf";
+    j["mean"] = "inf";
+  }
   j["count"] = count_;
   j["description"] = output_metric_descriptions.at(output_metric);
   return j;

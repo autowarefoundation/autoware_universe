@@ -20,7 +20,7 @@
 #include "autoware_test_utils/autoware_test_utils.hpp"
 #include "autoware_utils/math/unit_conversion.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 
 #include <autoware_perception_msgs/msg/object_classification.hpp>
 #include <autoware_perception_msgs/msg/shape.hpp>
@@ -32,6 +32,7 @@
 #include <limits>
 #include <memory>
 #include <set>
+#include <string>
 
 namespace autoware::behavior_path_planner::utils::static_obstacle_avoidance
 {
@@ -1615,8 +1616,9 @@ TEST(TestUtils, getExtendLanesTerminatesOnLoopingMap)
     }
   });
 
-  const auto map_path = ament_index_cpp::get_package_share_directory(
-                          "autoware_behavior_path_static_obstacle_avoidance_module") +
+  const auto map_path = autoware_utils_system::get_package_share_path(
+                          "autoware_behavior_path_static_obstacle_avoidance_module")
+                          .string() +
                         "/test_data/loop_map.osm";
   const auto map_bin = autoware::test_utils::make_map_bin_msg(map_path);
 

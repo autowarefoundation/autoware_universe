@@ -42,6 +42,11 @@
 
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
 
+#ifdef _OPENMP
+// PCL 1.15 registration and radius_outlier_removal headers call omp_get_num_procs() without
+// including omp.h.
+#include <omp.h>
+#endif
 #include <pcl/PCLPointCloud2.h>
 #include <pcl/filters/crop_hull.h>
 #include <pcl/filters/extract_indices.h>

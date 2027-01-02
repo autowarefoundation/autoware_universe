@@ -17,7 +17,7 @@
 #include "config/entity.hpp"
 #include "config/errors.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 
 #include <filesystem>
 #include <regex>
@@ -40,7 +40,7 @@ std::string resolve(const std::string & substitution, const FileContext & contex
   }
 
   if (words.size() == 2 && words[0] == "find-pkg-share") {
-    return ament_index_cpp::get_package_share_directory(words[1]);
+    return autoware_utils_system::get_package_share_path(words[1]).string();
   }
   if (words.size() == 1 && words[0] == "dirname") {
     return std::filesystem::path(context.file).parent_path();

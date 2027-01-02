@@ -25,6 +25,11 @@ ament_auto_add_library(${PROJECT_NAME} SHARED
   src/lane_change.cpp
 )
 
+# std::execution::par in goal_planner_module.cpp runs on TBB in libstdc++. CONFIG: the
+# FindTBB.cmake in mrt_cmake_modules predates oneTBB and cannot find it
+find_package(TBB CONFIG REQUIRED)
+target_link_libraries(${PROJECT_NAME} $<BUILD_INTERFACE:TBB::tbb>)
+
 if(BUILD_EXAMPLES)
   message(STATUS "Building examples")
   include(FetchContent)
@@ -56,4 +61,4 @@ if(BUILD_TESTING)
   target_link_libraries(test_${PROJECT_NAME} ${PROJECT_NAME})
 endif()
 
-ament_auto_package(INSTALL_TO_SHARE config test_data)
+autoware_ament_auto_package(EXPORT_LIBRARY_TARGETS INSTALL_TO_SHARE config test_data)

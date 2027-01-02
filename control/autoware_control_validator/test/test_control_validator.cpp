@@ -14,7 +14,7 @@
 
 #include "autoware/control_validator/control_validator.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 #include <rclcpp/node_options.hpp>
 #include <tf2/LinearMath/Quaternion.hpp>
 
@@ -26,6 +26,7 @@
 
 #include <cmath>
 #include <memory>
+#include <string>
 #include <tuple>
 
 using autoware_planning_msgs::msg::Trajectory;
@@ -102,10 +103,10 @@ protected:
     rclcpp::NodeOptions options;
     options.arguments(
       {"--ros-args", "--params-file",
-       ament_index_cpp::get_package_share_directory("autoware_control_validator") +
+       autoware_utils_system::get_package_share_path("autoware_control_validator").string() +
          "/config/control_validator.param.yaml",
        "--params-file",
-       ament_index_cpp::get_package_share_directory("autoware_test_utils") +
+       autoware_utils_system::get_package_share_path("autoware_test_utils").string() +
          "/config/test_vehicle_info.param.yaml"});
 
     node_ = std::make_shared<ControlValidator>(options);
@@ -206,10 +207,10 @@ protected:
     rclcpp::NodeOptions options;
     options.arguments(
       {"--ros-args", "--params-file",
-       ament_index_cpp::get_package_share_directory("autoware_control_validator") +
+       autoware_utils_system::get_package_share_path("autoware_control_validator").string() +
          "/config/control_validator.param.yaml",
        "--params-file",
-       ament_index_cpp::get_package_share_directory("autoware_test_utils") +
+       autoware_utils_system::get_package_share_path("autoware_test_utils").string() +
          "/config/test_vehicle_info.param.yaml"});
 
     node_ = std::make_shared<ControlValidator>(options);
@@ -258,10 +259,10 @@ protected:
     rclcpp::NodeOptions options;
     options.arguments(
       {"--ros-args", "--params-file",
-       ament_index_cpp::get_package_share_directory("autoware_control_validator") +
+       autoware_utils_system::get_package_share_path("autoware_control_validator").string() +
          "/config/control_validator.param.yaml",
        "--params-file",
-       ament_index_cpp::get_package_share_directory("autoware_test_utils") +
+       autoware_utils_system::get_package_share_path("autoware_test_utils").string() +
          "/config/test_vehicle_info.param.yaml"});
 
     node_ = std::make_shared<ControlValidator>(options);

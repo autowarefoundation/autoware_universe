@@ -23,7 +23,7 @@ target_link_libraries(${trajectory_validator_lib_target}
 )
 
 target_compile_options(${trajectory_validator_lib_target} PUBLIC
-  -Wno-error=deprecated-declarations
+  $<BUILD_INTERFACE:-Wno-error=deprecated-declarations>
 )
 
 ament_auto_add_library(autoware_trajectory_validator_plugins SHARED
@@ -99,7 +99,9 @@ if(BUILD_TESTING)
 
 endif()
 
+list(APPEND ${PROJECT_NAME}_TARGETS ${PROJECT_NAME}_param)
 autoware_ament_auto_package(
+  EXPORT_LIBRARY_TARGETS
   INSTALL_TO_SHARE
   config
 )

@@ -15,7 +15,6 @@
 #ifndef TEST_HPP_
 #define TEST_HPP_
 
-#include "ament_index_cpp/get_package_share_directory.hpp"
 #include "autoware_test_utils/autoware_test_utils.hpp"
 #include "autoware_test_utils/mock_data_parser.hpp"
 #include "gtest/gtest.h"

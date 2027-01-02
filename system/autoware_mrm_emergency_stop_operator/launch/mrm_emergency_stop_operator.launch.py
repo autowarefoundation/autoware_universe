@@ -54,9 +54,7 @@ def generate_launch_description():
             LaunchConfiguration("config_file"),
         ],
         remappings=[
-            ("~/input/mrm/emergency_stop/operate", "/system/mrm/emergency_stop/operate"),
             ("~/input/control/control_cmd", "/control/command/control_cmd"),
-            ("~/output/mrm/emergency_stop/status", "/system/mrm/emergency_stop/status"),
             ("~/output/mrm/emergency_stop/control_cmd", "/system/emergency/control_cmd"),
             ("~/input/driving_mode_request", "/system/driving_mode/request"),
             ("~/input/driving_mode_info", "/system/driving_mode/info"),

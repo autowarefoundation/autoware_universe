@@ -12,8 +12,8 @@
 // See the License for the specific language governing permissions and
 // limitations under the License.
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <autoware/diagnostic_graph_aggregator/tests/tests.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 
 #include <gtest/gtest.h>
 
@@ -62,7 +62,7 @@ TEST(TestDiagGraph, TestLocalGraph)
 TEST(TestDiagGraph, TestSharedGraph)
 {
   const auto package_name = "autoware_diagnostic_graph_test_examples";
-  const auto package_path = ament_index_cpp::get_package_share_directory(package_name);
+  const auto package_path = autoware_utils_system::get_package_share_path(package_name).string();
   const auto test_data_path = package_path + "/data/";
   TestGraph graph(test_data_path + "graph.yaml");
 

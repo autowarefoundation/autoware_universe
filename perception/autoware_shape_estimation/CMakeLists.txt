@@ -10,18 +10,12 @@ add_compile_options(-Wno-deprecated-declarations)
 find_package(PCL REQUIRED COMPONENTS common)
 find_package(pcl_conversions REQUIRED)
 
-find_package(OpenCV REQUIRED)
+find_package(OpenCV REQUIRED COMPONENTS core imgproc)
 find_package(Eigen3 REQUIRED)
 find_package(autoware_agnocast_wrapper REQUIRED)
 
 find_package(CUDA)
 find_package(TENSORRT)
-
-set(SHAPE_ESTIMATION_DEPENDENCIES
-  PCL
-  OpenCV
-  Eigen3
-)
 
 set(${PROJECT_NAME}_SOURCES
   lib/shape_estimator.cpp
@@ -54,7 +48,12 @@ ament_auto_add_library(${PROJECT_NAME}_lib
   ${${PROJECT_NAME}_SOURCES}
 )
 
-ament_target_dependencies(${PROJECT_NAME}_lib ${SHAPE_ESTIMATION_DEPENDENCIES})
+target_link_libraries(${PROJECT_NAME}_lib
+  ${PCL_LIBRARIES}
+  opencv_core
+  opencv_imgproc
+  Eigen3::Eigen
+)
 
 target_include_directories(${PROJECT_NAME}_lib
   SYSTEM PUBLIC
@@ -82,11 +81,6 @@ target_include_directories(${PROJECT_NAME}
   ${autoware_agnocast_wrapper_INCLUDE_DIRS}
 )
 
-ament_target_dependencies(${PROJECT_NAME}
-  ${SHAPE_ESTIMATION_DEPENDENCIES}
-  autoware_agnocast_wrapper
-)
-
 target_link_libraries(${PROJECT_NAME}
   ${PROJECT_NAME}_lib
 )
@@ -110,7 +104,7 @@ autoware_agnocast_wrapper_register_node(${PROJECT_NAME}
   AGNOCAST_EXECUTOR AgnocastOnlyCallbackIsolatedExecutor
 )
 
-autoware_ament_auto_package(INSTALL_TO_SHARE
+autoware_ament_auto_package(EXPORT_LIBRARY_TARGETS INSTALL_TO_SHARE
   launch
   config
 )
@@ -124,9 +118,8 @@ if(BUILD_TESTING AND (NOT "$ENV{ENABLE_AGNOCAST}" STREQUAL "1"))
   ament_add_ros_isolated_gtest(test_${PROJECT_NAME} ${test_files})
 
   target_include_directories(test_${PROJECT_NAME} PRIVATE src)
-  target_link_libraries(test_${PROJECT_NAME} ${${PROJECT_NAME}_LIBRARIES})
-  ament_target_dependencies(test_${PROJECT_NAME}
-    ${${PROJECT_NAME}_FOUND_BUILD_DEPENDS}
-    ${${PROJECT_NAME}_FOUND_TEST_DEPENDS}
+  target_link_libraries(test_${PROJECT_NAME}
+    ${${PROJECT_NAME}_LIBRARIES}
+    ${autoware_test_utils_TARGETS}
   )
 endif()

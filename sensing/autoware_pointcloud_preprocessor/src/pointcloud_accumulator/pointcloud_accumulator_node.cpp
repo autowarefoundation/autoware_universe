@@ -42,17 +42,24 @@ void PointcloudAccumulatorComponent::filter(
   }
   pointcloud_buffer_.push_front(input);
   rclcpp::Time last_time = input->header.stamp;
-  pcl::PointCloud<pcl::PointXYZ> pcl_input;
-  pcl::PointCloud<pcl::PointXYZ> pcl_output;
-  for (size_t i = 0; i < pointcloud_buffer_.size(); i++) {
-    if (accumulation_time_sec_ < (last_time - pointcloud_buffer_.at(i)->header.stamp).seconds()) {
+  // Join the clouds as bytes, so that the output keeps all the fields of the input.
+  output = *input;
+  output.height = 1;
+  output.width = input->width * input->height;
+  for (size_t i = 1; i < pointcloud_buffer_.size(); i++) {
+    const auto & cloud = *pointcloud_buffer_.at(i);
+    if (accumulation_time_sec_ < (last_time - cloud.header.stamp).seconds()) {
       break;
     }
-    pcl::fromROSMsg(*pointcloud_buffer_.at(i), pcl_input);
-    pcl_output += pcl_input;
+    if (cloud.fields != input->fields || cloud.point_step != input->point_step) {
+      RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 5000, "Skipping a cloud with other fields.");
+      continue;
+    }
+    output.data.insert(output.data.end(), cloud.data.begin(), cloud.data.end());
+    output.width += cloud.width * cloud.height;
+    output.is_dense = output.is_dense && cloud.is_dense;
   }
-  pcl::toROSMsg(pcl_output, output);
-  output.header = input->header;
+  output.row_step = output.width * output.point_step;
 }
 
 rcl_interfaces::msg::SetParametersResult PointcloudAccumulatorComponent::param_callback(

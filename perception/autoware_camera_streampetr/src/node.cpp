@@ -17,6 +17,7 @@
 #include "autoware/camera_streampetr/network/camera_ego_mask.hpp"
 
 #include <Eigen/Dense>
+#include <autoware_utils_image_transport/image_transport.hpp>
 #include <tf2/LinearMath/Transform.hpp>
 #include <tf2/convert.hpp>
 
@@ -37,7 +38,6 @@ namespace autoware::camera_streampetr
 
 namespace
 {
-
 // DiagnosticStatusWrapper's double overload prints large values in scientific notation,
 // so format them as fixed-point strings instead.
 std::string format_timestamp(const double seconds)
@@ -254,12 +254,11 @@ StreamPetrNode::StreamPetrNode(const rclcpp::NodeOptions & node_options)
     const std::string base_topic = this->get_node_topics_interface()->resolve_topic_name(
       "~/input/camera" + std::to_string(roi_i) + "/image");
     camera_image_topics_.push_back(base_topic);
-    camera_image_subs_.at(roi_i) = image_transport::create_subscription(
-      this, base_topic,
-      [this, roi_i](const Image::ConstSharedPtr & msg) {
-        this->camera_image_callback(msg, static_cast<int>(roi_i));
-      },
-      image_transport_type, rmw_qos_profile_sensor_data, sub_options);
+    const auto callback = [this, roi_i](const Image::ConstSharedPtr & msg) {
+      this->camera_image_callback(msg, static_cast<int>(roi_i));
+    };
+    camera_image_subs_.at(roi_i) = autoware_utils_image_transport::create_subscription(
+      *this, base_topic, callback, image_transport_type, rclcpp::SensorDataQoS{}, sub_options);
   }
 
   // Publishers
@@ -499,21 +498,21 @@ void StreamPetrNode::publish_debug_metrics(
   }
 
   debug_publisher_ptr_->publish<autoware_internal_debug_msgs::msg::Float64Stamped>(
-    "latency/total", processing_time_ms);
+    "debug/processing_time/total_ms", processing_time_ms);
   debug_publisher_ptr_->publish<autoware_internal_debug_msgs::msg::Float64Stamped>(
-    "latency/preprocess", data_store_->get_preprocess_time_ms());
+    "debug/processing_time/preprocess_ms", data_store_->get_preprocess_time_ms());
   debug_publisher_ptr_->publish<autoware_internal_debug_msgs::msg::Float64Stamped>(
-    "latency/inference", inference_time_ms);
+    "debug/processing_time/inference_ms", inference_time_ms);
   debug_publisher_ptr_->publish<autoware_internal_debug_msgs::msg::Float64Stamped>(
-    "latency/inference/backbone", subnetwork_timings.backbone_ms);
+    "debug/processing_time/inference/backbone_ms", subnetwork_timings.backbone_ms);
   debug_publisher_ptr_->publish<autoware_internal_debug_msgs::msg::Float64Stamped>(
-    "latency/inference/ptshead", subnetwork_timings.ptshead_ms);
+    "debug/processing_time/inference/ptshead_ms", subnetwork_timings.ptshead_ms);
   debug_publisher_ptr_->publish<autoware_internal_debug_msgs::msg::Float64Stamped>(
-    "latency/inference/pos_embed", subnetwork_timings.pos_embed_ms);
+    "debug/processing_time/inference/pos_embed_ms", subnetwork_timings.pos_embed_ms);
   debug_publisher_ptr_->publish<autoware_internal_debug_msgs::msg::Float64Stamped>(
-    "latency/postprocess", postprocess_time_ms);
+    "debug/processing_time/postprocess_ms", postprocess_time_ms);
   debug_publisher_ptr_->publish<autoware_internal_debug_msgs::msg::Float64Stamped>(
-    "latency/cycle_time_ms", stop_watch_.toc("latency/cycle_time_ms", true));
+    "debug/cyclic_time_ms", stop_watch_.toc("latency/cycle_time_ms", true));
   stop_watch_.tic("latency/cycle_time_ms");
 }
 

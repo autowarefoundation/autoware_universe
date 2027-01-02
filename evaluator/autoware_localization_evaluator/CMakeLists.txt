@@ -37,7 +37,7 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_localization_evaluator
     ${PROJECT_NAME}
-    ament_index_cpp::ament_index_cpp
+    ${autoware_utils_system_TARGETS}
   )
 endif()
 

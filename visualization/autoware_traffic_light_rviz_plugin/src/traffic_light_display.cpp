@@ -374,7 +374,11 @@ void TrafficLightDisplay::updateTrafficLightBulbs(
   }
 }
 
+#ifdef RVIZ_COMMON_CHRONO_UPDATE
+void TrafficLightDisplay::update(std::chrono::nanoseconds wall_dt, std::chrono::nanoseconds ros_dt)
+#else
 void TrafficLightDisplay::update(float wall_dt, float ros_dt)
+#endif
 {
   (void)wall_dt;
   (void)ros_dt;

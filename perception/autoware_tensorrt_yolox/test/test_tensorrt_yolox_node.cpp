@@ -14,7 +14,7 @@
 
 #include "autoware/tensorrt_yolox/tensorrt_yolox_node.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 #include <rclcpp/rclcpp.hpp>
 
 #include <sensor_msgs/image_encodings.hpp>
@@ -87,8 +87,8 @@ std::string resolve_autoware_data_file(const std::string & filename)
 
 std::string config_file(const std::string & filename)
 {
-  return ament_index_cpp::get_package_share_directory("autoware_tensorrt_yolox") + "/config/" +
-         filename;
+  return autoware_utils_system::get_package_share_path("autoware_tensorrt_yolox").string() +
+         "/config/" + filename;
 }
 
 // Build the parameters for the multitask model (general detection + semantic segmentation), with

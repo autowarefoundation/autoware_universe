@@ -7,7 +7,7 @@ ament_auto_add_library(example_rule
   src/rule_helper/pose_estimator_area.cpp
 )
 target_include_directories(example_rule PUBLIC src example_rule/src)
-target_link_libraries(example_rule autoware_pose_estimator_arbiter)
+target_link_libraries(example_rule autoware_pose_estimator_arbiter pcl_kdtree)
 
 # ==============================
 # define test definition macro
@@ -18,7 +18,6 @@ function(add_testcase filepath)
   ament_add_gtest(${test_name} ${filepath})
   target_link_libraries("${test_name}" autoware_pose_estimator_arbiter example_rule)
   target_include_directories(${test_name} PUBLIC src)
-  ament_target_dependencies(${test_name} ${${PROJECT_NAME}_FOUND_BUILD_DEPENDS})
 endfunction()
 
 # ==============================

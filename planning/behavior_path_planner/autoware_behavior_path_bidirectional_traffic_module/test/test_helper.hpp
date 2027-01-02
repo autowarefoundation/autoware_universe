@@ -20,6 +20,8 @@
 #include "autoware_test_utils/autoware_test_utils.hpp"
 #include "autoware_test_utils/mock_data_parser.hpp"
 
+#include <autoware_utils_system/get_package_share_path.hpp>
+
 #include <autoware_internal_planning_msgs/msg/path_point_with_lane_id.hpp>
 
 #include <memory>
@@ -53,8 +55,9 @@ inline auto load_bidirectional_lanelets_from_map(
 inline auto load_path(std::string_view package_name, std::string_view path_path)
 {
   // Load YAML file
-  const auto path_dir = ament_index_cpp::get_package_share_directory(package_name.data()) + "/" +
-                        std::string(path_path);
+  const auto path_dir =
+    autoware_utils_system::get_package_share_path(package_name.data()).string() + "/" +
+    std::string(path_path);
   YAML::Node node = YAML::LoadFile(path_dir);
 
   // Convert to PathWithLaneId

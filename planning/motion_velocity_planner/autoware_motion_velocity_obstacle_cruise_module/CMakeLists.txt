@@ -19,6 +19,7 @@ if(BUILD_TESTING)
   target_link_libraries(test_${PROJECT_NAME}
     gtest_main
     ${PROJECT_NAME}
+    ${autoware_utils_system_TARGETS}
   )
 
   # Set test include directories

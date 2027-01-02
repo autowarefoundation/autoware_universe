@@ -22,6 +22,7 @@
 #include "system_monitor/system_monitor_utility.hpp"
 
 #include <boost/filesystem.hpp>
+#include <boost/range/iterator_range.hpp>
 
 #include <fmt/format.h>
 
@@ -183,8 +184,8 @@ void GPUMonitor::getLoadNames()
       continue;
     }
 
-    std::cmatch match;
-    const char * str_path = path.generic_string().c_str();
+    std::smatch match;
+    const std::string str_path = path.generic_string();
 
     // /sys/devices/gpu.[0-9] ?
     if (!std::regex_match(str_path, match, std::regex(".*gpu\\.(\\d+)"))) {

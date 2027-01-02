@@ -14,7 +14,6 @@
 
 #include "start_planner_test_helper.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
 #include <autoware/behavior_path_start_planner_module/freespace_pull_out.hpp>
 #include <autoware/behavior_path_start_planner_module/start_planner_module.hpp>
 #include <autoware/behavior_path_start_planner_module/util.hpp>

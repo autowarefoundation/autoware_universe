@@ -14,7 +14,7 @@
 
 #include "autoware/mpc_lateral_controller/mpc_lateral_controller_node.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 #include <rclcpp/rclcpp.hpp>
 
 #include <gtest/gtest.h>
@@ -170,7 +170,7 @@ protected:
   rclcpp::Node & make_node(const std::vector<rclcpp::Parameter> & parameters = {})
   {
     const auto share_dir =
-      ament_index_cpp::get_package_share_directory("autoware_mpc_lateral_controller");
+      autoware_utils_system::get_package_share_path("autoware_mpc_lateral_controller").string();
 
     rclcpp::NodeOptions options;
     options.arguments(
@@ -223,6 +223,22 @@ TEST_F(MpcLateralControllerNodeTest, EachParameterIsCopiedIntoItsOwnField)
   for (const auto & mapping : mappings) {
     EXPECT_DOUBLE_EQ(mapping.field(config), mapping.expected) << mapping.parameter.get_name();
   }
+}
+
+TEST_F(MpcLateralControllerNodeTest, RejectsInvalidDelayAndAcceptsTheNextValidUpdate)
+{
+  auto & node = make_node();
+  MpcLateralControllerNode controller(node, std::make_shared<diagnostic_updater::Updater>(node_));
+  const double original = node.get_parameter("input_delay").as_double();
+
+  const auto rejected = node.set_parameter(rclcpp::Parameter("input_delay", -0.03));
+  EXPECT_FALSE(rejected.successful);
+  EXPECT_FALSE(rejected.reason.empty());
+  EXPECT_DOUBLE_EQ(node.get_parameter("input_delay").as_double(), original);
+
+  const auto accepted = node.set_parameter(rclcpp::Parameter("input_delay", 0.09));
+  ASSERT_TRUE(accepted.successful) << accepted.reason;
+  EXPECT_DOUBLE_EQ(node.get_parameter("input_delay").as_double(), 0.09);
 }
 
 /// Each limit is paired with the curvature at the same position in the other list, and is

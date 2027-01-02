@@ -24,6 +24,7 @@
 #include "system_monitor/system_monitor_utility.hpp"
 
 #include <boost/filesystem.hpp>
+#include <boost/range/iterator_range.hpp>
 #include <boost/thread.hpp>
 
 #include <fmt/format.h>
@@ -573,8 +574,8 @@ void CPUMonitorBase::getFrequencyFileNames()
       continue;
     }
 
-    std::cmatch match;
-    const char * cpu_dir = path.generic_string().c_str();
+    std::smatch match;
+    const std::string cpu_dir = path.generic_string();
 
     // /sys/devices/system/cpu[0-9] ?
     if (!std::regex_match(cpu_dir, match, std::regex(".*cpu(\\d+)"))) {

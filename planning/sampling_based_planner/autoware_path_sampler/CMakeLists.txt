@@ -14,7 +14,8 @@ rclcpp_components_register_node(autoware_path_sampler
   EXECUTABLE path_sampler_exe
 )
 
-ament_auto_package(
+autoware_ament_auto_package(
+  EXPORT_LIBRARY_TARGETS
   INSTALL_TO_SHARE
   config
 )

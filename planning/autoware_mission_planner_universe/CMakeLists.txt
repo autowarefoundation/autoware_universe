@@ -49,27 +49,30 @@ if(BUILD_TESTING)
   )
   target_link_libraries(test_${PROJECT_NAME}
     ${PROJECT_NAME}_lanelet2_plugins
-  )
-  ament_target_dependencies(test_${PROJECT_NAME}
-    autoware_test_utils
+    ${autoware_test_utils_TARGETS}
   )
 
   ament_add_ros_isolated_gtest(test_${PROJECT_NAME}_arrival_checker
     test/test_arrival_checker.cpp
     src/mission_planner/arrival_checker.cpp
   )
-  ament_target_dependencies(test_${PROJECT_NAME}_arrival_checker
-    autoware_utils
-    autoware_planning_msgs
-    geometry_msgs
-    nav_msgs
-    rclcpp
-    tf2
-    tf2_geometry_msgs
+  ament_libraries_deduplicate(utils_libraries ${autoware_utils_LIBRARIES})
+  target_include_directories(test_${PROJECT_NAME}_arrival_checker PUBLIC
+    ${autoware_utils_INCLUDE_DIRS}
+  )
+  target_link_libraries(test_${PROJECT_NAME}_arrival_checker
+    ${autoware_planning_msgs_TARGETS}
+    ${geometry_msgs_TARGETS}
+    ${nav_msgs_TARGETS}
+    ${rclcpp_TARGETS}
+    ${tf2_TARGETS}
+    ${tf2_geometry_msgs_TARGETS}
+    ${utils_libraries}
   )
 endif()
 
-ament_auto_package(
+autoware_ament_auto_package(
+  EXPORT_LIBRARY_TARGETS
   INSTALL_TO_SHARE
   config
   launch

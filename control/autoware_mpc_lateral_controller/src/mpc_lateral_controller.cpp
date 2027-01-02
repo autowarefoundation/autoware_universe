@@ -26,7 +26,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <deque>
 #include <limits>
 #include <memory>
 #include <stdexcept>
@@ -47,7 +46,9 @@ MpcLateralController::MpcLateralController(
   m_trajectory_filtering_param = config.trajectory_filtering;
 
   m_mpc->m_use_steer_prediction = config.use_steer_prediction;
-  m_mpc->m_param = config.mpc_param;
+  auto param = config.mpc_param;
+  param.input_delay = config.input_delay;
+  setMpcParam(param);
 
   m_stop_state_entry_ego_speed = config.stop_state_entry_ego_speed;
   m_stop_state_entry_target_speed = config.stop_state_entry_target_speed;
@@ -74,13 +75,6 @@ MpcLateralController::MpcLateralController(
   }
   m_mpc->setQPSolver(qpsolver_ptr);
 
-  /* delay compensation */
-  {
-    const double delay_step = std::round(config.input_delay / m_mpc->m_ctrl_period);
-    m_mpc->m_param.input_delay = delay_step * m_mpc->m_ctrl_period;
-    m_mpc->m_input_buffer = std::deque<double>(static_cast<size_t>(delay_step), 0.0);
-  }
-
   /* steering offset compensation */
   enable_auto_steering_offset_removal_ = config.enable_auto_steering_offset_removal;
   m_steer_offset_max_update_th_ = config.steer_offset_max_update_th;
@@ -99,22 +93,11 @@ MpcLateralController::MpcLateralController(
   m_mpc->m_use_delayed_initial_state = config.use_delayed_initial_state;
   m_mpc->m_use_temporal_trajectory = config.use_temporal_trajectory;
   m_mpc->m_publish_debug_trajectories = config.publish_debug_trajectories;
-
-  m_mpc->initializeSteeringPredictor();
 }
 
 void MpcLateralController::setMpcParam(const MPCParam & param)
 {
-  m_mpc->m_param = param;
-
-  // The buffer holds one command per control period of the delay, so it is built again only
-  // when the given delay is not a whole number of control periods and has to be rounded.
-  const double delay_step = std::round(param.input_delay / m_mpc->m_ctrl_period);
-  const double delay = delay_step * m_mpc->m_ctrl_period;
-  if (param.input_delay != delay) {
-    m_mpc->m_param.input_delay = delay;
-    m_mpc->m_input_buffer = std::deque<double>(static_cast<size_t>(delay_step), 0.0);
-  }
+  m_mpc->setParameters(param);
 }
 
 MpcLateralController::~MpcLateralController()
@@ -316,7 +299,15 @@ void MpcLateralController::setTrajectory(
   m_mpc->setReferenceTrajectory(msg, m_trajectory_filtering_param, current_kinematics);
 
   // update trajectory buffer to check the trajectory shape change.
-  m_trajectory_buffer.push_back(m_current_trajectory);
+  // setTrajectory() is called every control cycle with the latest received trajectory, so skip
+  // trajectories that are already buffered. Otherwise, the buffer grows without bound while the
+  // trajectory is not updated, because the time-based trimming below never removes entries that
+  // share the same stamp.
+  if (
+    m_trajectory_buffer.empty() || rclcpp::Time(m_trajectory_buffer.back().header.stamp) !=
+                                     rclcpp::Time(m_current_trajectory.header.stamp)) {
+    m_trajectory_buffer.push_back(m_current_trajectory);
+  }
   while (true) {
     const auto time_diff = rclcpp::Time(m_trajectory_buffer.back().header.stamp) -
                            rclcpp::Time(m_trajectory_buffer.front().header.stamp);

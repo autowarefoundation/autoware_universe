@@ -1,0 +1,168 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 300" role="img" aria-labelledby="virtual-scan-flow-title">
+  <title id="virtual-scan-flow-title">The virtual scan node reads the obstacle point cloud in one pass and publishes the laserscan that the occupancy grid map node reads.</title>
+  <style data-aw-standalone="">
+    svg { --aw-c-cyan: #0098c7; --aw-c-indigo: var(--aw-indigo); --aw-d-accent: var(--aw-c-cyan); --aw-d-bg: color-mix(in
+    srgb, var(--aw-c-indigo) 2%, var(--md-default-bg-color)); --aw-d-fg: var(--md-default-fg-color); --aw-d-line: #8d90a3; --aw-d-muted: var(--md-default-fg-color--light); --aw-d-node: var(--md-default-bg-color); --aw-d-node-stroke: color-mix(in
+    srgb, var(--aw-c-indigo) 45%, transparent); --aw-flow-tone: 22%; --aw-halo-opacity: 0.22; --aw-heading-font-family: Outfit, -apple-system, BlinkMacSystemFont, Helvetica, Arial, sans-serif; --aw-indigo: #3f2ee3; --md-code-font-family: Roboto
+    Mono, ui-monospace, monospace; --md-default-bg-color: #fff; --md-default-fg-color: #000000de; --md-default-fg-color--light: #0000008c; font-family: var(--aw-heading-font-family); background-color: var(--aw-d-bg, #fff); } .aw-d-arrow {
+  fill: var(--aw-d-line);
+} .aw-d-arrow--accent {
+  fill: var(--aw-d-accent);
+} .box {
+  fill: var(--aw-d-node);
+  stroke: var(--aw-d-node-stroke);
+  stroke-width: 1.5;
+} .box.primary {
+  fill: url("#aw-grad-primary");
+  stroke: none;
+} text {
+  font-size: 14px;
+  fill: var(--aw-d-fg);
+} .lbl {
+  font-weight: 600;
+} .sub {
+  font-size: 12px;
+  fill: var(--aw-d-muted);
+} .code {
+  font-family: var(--md-code-font-family);
+  font-size: 12px;
+} .on-primary {
+  fill: #fff;
+} .on-primary.sub {
+  fill: #ffffffc7;
+} .edge {
+  fill: none;
+  stroke: var(--aw-d-line);
+  stroke-width: 1.6;
+  marker-end: url("#aw-arrow");
+} .edge.accent {
+  stroke: var(--aw-d-accent);
+  stroke-width: 2;
+  marker-end: url("#aw-arrow-accent");
+} .aw-dot {
+  fill: var(--aw-d-fg);
+  opacity: 0.12;
+} .dots {
+  fill: url("#aw-dots");
+} .halo {
+  fill: url("#aw-grad-halo");
+  opacity: var(--aw-halo-opacity);
+} .halo.cyan {
+  fill: url("#aw-grad-halo-cyan");
+} .card {
+  fill: var(--aw-d-node);
+  stroke: var(--aw-d-node-stroke);
+  stroke-width: 1.2;
+  filter: url("#aw-shadow");
+} .icon-bg {
+  fill: url("#aw-grad-primary");
+} .icon-bg.on {
+  fill: #ffffff2e;
+} .pill {
+  fill: #ffffff24;
+  stroke: #ffffff59;
+} .pill-text {
+  font-size: 12px;
+  font-weight: 600;
+  fill: #fff;
+} .flow {
+  fill: none;
+  stroke: color-mix(in srgb, var(--aw-d-line) var(--aw-flow-tone), #fff);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 6 44;
+  animation: aw-flow 2.4s linear infinite;
+} .flow.flow-accent {
+  stroke: color-mix(in srgb, var(--aw-d-accent) var(--aw-flow-tone), #fff);
+} .edge.head, .edge.accent.head, .traj.head, .route.head {
+  stroke: none;
+} @keyframes aw-flow {
+  from {
+    stroke-dashoffset: 6;
+  }
+
+  to {
+    stroke-dashoffset: -94;
+  }
+} @media (prefers-reduced-motion: reduce) {.flow {
+    display: none;
+    animation: none;
+  }}
+  </style>
+  <defs data-aw-standalone="">
+    <marker id="aw-arrow" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path class="aw-d-arrow" d="M0,0.5 L10,5 L0,9.5 z"/>
+    </marker>
+    <marker id="aw-arrow-accent" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path class="aw-d-arrow aw-d-arrow--accent" d="M0,0.5 L10,5 L0,9.5 z"/>
+    </marker>
+    <pattern id="aw-dots" width="18" height="18" patternUnits="userSpaceOnUse">
+      <circle class="aw-dot" cx="2" cy="2" r="1.1"/>
+    </pattern>
+    <radialGradient id="aw-grad-halo">
+      <stop offset="0" stop-color="#3f2ee3" stop-opacity="1"/>
+      <stop offset="1" stop-color="#3f2ee3" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="aw-grad-halo-cyan">
+      <stop offset="0" stop-color="#00c8ff" stop-opacity="1"/>
+      <stop offset="1" stop-color="#00c8ff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="aw-grad-primary" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3f2ee3"/>
+      <stop offset="1" stop-color="#2a6df2"/>
+    </linearGradient>
+    <filter id="aw-shadow" filterUnits="userSpaceOnUse" x="-2000" y="-2000" width="6000" height="6000">
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#00002a" flood-opacity="0.12"/>
+    </filter>
+  </defs>
+  <rect class="box" x="1" y="1" width="958" height="298" rx="16"/>
+  <rect class="dots" x="1" y="1" width="958" height="298" rx="16"/>
+  <circle class="halo" cx="470" cy="150" r="140"/>
+  <circle class="halo cyan" cx="830" cy="150" r="100"/>
+
+  <!-- Input -->
+  <rect class="card" x="24" y="90" width="196" height="120" rx="12"/>
+  <text class="lbl" x="40" y="116" dominant-baseline="central">Obstacle point cloud</text>
+  <text class="sub" x="40" y="138" dominant-baseline="central">PointCloud2 of any point type</text>
+  <text class="code" x="40" y="162" dominant-baseline="central">x, y, z: FLOAT32</text>
+  <text class="code" x="40" y="186" dominant-baseline="central">~/input/pointcloud</text>
+  <text class="sub" x="24" y="236" dominant-baseline="central">The node subscribes to the cloud</text>
+  <text class="sub" x="24" y="254" dominant-baseline="central">only while the scan has a subscriber.</text>
+  <path class="edge accent" d="M220 150 H252"/>
+  <path class="flow flow-accent" pathLength="100" d="M220 150 H248"/>
+  <path class="edge accent head" d="M220 150 H252"/>
+  <path class="edge accent" d="M696 150 H728"/>
+  <path class="flow flow-accent" pathLength="100" d="M696 150 H724"/>
+  <path class="edge accent head" d="M696 150 H728"/>
+
+  <!-- The node -->
+  <rect class="box primary" x="256" y="30" width="436" height="240" rx="18"/>
+  <text class="lbl on-primary" x="280" y="58" dominant-baseline="central">VirtualScanNode</text>
+  <text class="sub on-primary" x="280" y="80" dominant-baseline="central">One pass over the points. No copy of the cloud, no PCL.</text>
+  <rect class="pill" x="280" y="104" width="388" height="30" rx="15"/>
+  <circle class="icon-bg on" cx="297" cy="119" r="11"/>
+  <text class="pill-text" x="297" y="119" text-anchor="middle" dominant-baseline="central">1</text>
+  <text class="pill-text" x="318" y="119" dominant-baseline="central">Read x, y and z at their field offsets</text>
+  <rect class="pill" x="280" y="144" width="388" height="30" rx="15"/>
+  <circle class="icon-bg on" cx="297" cy="159" r="11"/>
+  <text class="pill-text" x="297" y="159" text-anchor="middle" dominant-baseline="central">2</text>
+  <text class="pill-text" x="318" y="159" dominant-baseline="central">Transform the point into target_frame</text>
+  <rect class="pill" x="280" y="184" width="388" height="30" rx="15"/>
+  <circle class="icon-bg on" cx="297" cy="199" r="11"/>
+  <text class="pill-text" x="297" y="199" text-anchor="middle" dominant-baseline="central">3</text>
+  <text class="pill-text" x="318" y="199" dominant-baseline="central">Drop it if it is outside the height or range limits</text>
+  <rect class="pill" x="280" y="224" width="388" height="30" rx="15"/>
+  <circle class="icon-bg on" cx="297" cy="239" r="11"/>
+  <text class="pill-text" x="297" y="239" text-anchor="middle" dominant-baseline="central">4</text>
+  <text class="pill-text" x="318" y="239" dominant-baseline="central">Keep the nearest range in each angle bin</text>
+
+  <!-- Output -->
+  <rect class="card" x="732" y="90" width="204" height="120" rx="12"/>
+  <text class="lbl" x="748" y="116" dominant-baseline="central">LaserScan</text>
+  <text class="sub" x="748" y="138" dominant-baseline="central">1800 bins of 0.2°</text>
+  <text class="sub" x="748" y="160" dominant-baseline="central">An empty bin holds +inf.</text>
+  <text class="code" x="748" y="186" dominant-baseline="central">~/output/laserscan</text>
+  <path class="edge" d="M834 210 V232"/>
+  <rect class="box" x="732" y="236" width="204" height="40" rx="12"/>
+  <text class="lbl" x="834" y="256" text-anchor="middle" dominant-baseline="central">Occupancy grid map</text>
+</svg>

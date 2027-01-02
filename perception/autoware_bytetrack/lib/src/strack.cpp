@@ -38,7 +38,7 @@
 
 #include "strack.h"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 
 #include <boost/uuid/uuid_generators.hpp>
 
@@ -75,7 +75,7 @@ STrack::STrack(std::vector<float> input_tlwh, float score, int label)
 
   // load static kf parameters: initialized once in program
   const std::string package_share_directory =
-    ament_index_cpp::get_package_share_directory("autoware_bytetrack");
+    autoware_utils_system::get_package_share_path("autoware_bytetrack").string();
   const std::string default_config_path =
     package_share_directory + "/config/kalman_filter.param.yaml";
   if (!_parameters_loaded) {

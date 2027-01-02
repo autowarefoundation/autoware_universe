@@ -32,6 +32,9 @@ public:
   SteeringPredictor(const double steer_tau, const double steer_delay);
   ~SteeringPredictor() = default;
 
+  /// Apply the new delay to stored commands, keeping the last estimate and its time.
+  void updateModel(double steer_tau, double input_delay);
+
   /**
    * @brief Calculate the predicted steering based on the given vehicle model.
    * @param now The time of this computation.
@@ -45,6 +48,12 @@ public:
    * @param now The time the command is sent.
    */
   void storeSteerCmd(const double steer, const rclcpp::Time & now);
+
+  /// Last command issued, or zero before the first command.
+  double lastSteerCmd() const
+  {
+    return m_ctrl_cmd_vec.empty() ? 0.0 : m_ctrl_cmd_vec.back().steering_tire_angle;
+  }
 
 private:
   // The previously predicted steering value.

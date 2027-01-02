@@ -64,6 +64,7 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace autoware::image_preprocessor::image_transport_decompressor
 {
@@ -82,7 +83,8 @@ sensor_msgs::msg::Image decompress(
   // Decode the image. cv::IMREAD_COLOR makes it 8-bit with three channels in BGR order, whatever
   // the depth and the channel count of the compressed stream are.
   try {
-    cv_image.image = cv::imdecode(cv::Mat(compressed_image.data), cv::IMREAD_COLOR);
+    cv_image.image = cv::imdecode(
+      cv::Mat(static_cast<const std::vector<uint8_t> &>(compressed_image.data)), cv::IMREAD_COLOR);
   } catch (const cv::Exception & e) {
     // Reported the same way as the empty image below, keeping the decoder's own message.
     throw std::runtime_error(e.what());

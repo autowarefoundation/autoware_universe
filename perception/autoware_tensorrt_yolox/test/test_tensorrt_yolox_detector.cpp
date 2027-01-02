@@ -15,7 +15,7 @@
 #include "autoware/tensorrt_yolox/label.hpp"
 #include "autoware/tensorrt_yolox/tensorrt_yolox_detector.hpp"
 
-#include <ament_index_cpp/get_package_share_directory.hpp>
+#include <autoware_utils_system/get_package_share_path.hpp>
 
 #include <sensor_msgs/image_encodings.hpp>
 #include <sensor_msgs/msg/image.hpp>
@@ -85,8 +85,8 @@ std::string resolve_autoware_data_file(const std::string & filename)
 
 std::string config_file(const std::string & filename)
 {
-  return ament_index_cpp::get_package_share_directory("autoware_tensorrt_yolox") + "/config/" +
-         filename;
+  return autoware_utils_system::get_package_share_path("autoware_tensorrt_yolox").string() +
+         "/config/" + filename;
 }
 
 // Builder settings shared by every configuration (TensorRT builder knobs and GPU selection).
@@ -156,8 +156,9 @@ cv::Mat make_black_image(int width, int height)
 
 cv::Mat load_test_image()
 {
-  const std::string path = ament_index_cpp::get_package_share_directory("autoware_tensorrt_yolox") +
-                           "/test/test_image.jpg";
+  const std::string path =
+    autoware_utils_system::get_package_share_path("autoware_tensorrt_yolox").string() +
+    "/test/test_image.jpg";
   const cv::Mat image = cv::imread(path, cv::IMREAD_COLOR);
   if (image.empty()) {
     throw std::runtime_error("failed to load test image: " + path);

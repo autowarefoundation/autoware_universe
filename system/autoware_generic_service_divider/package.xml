@@ -13,7 +13,6 @@
   <build_depend>autoware_cmake</build_depend>
 
   <!-- depend -->
-  <depend>ament_index_cpp</depend>
   <depend>autoware_agnocast_wrapper</depend>
   <depend>autoware_common_msgs</depend>
   <depend>autoware_system_msgs</depend>

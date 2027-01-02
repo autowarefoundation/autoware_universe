@@ -4,7 +4,7 @@ project(autoware_pcl_extensions)
 find_package(autoware_cmake REQUIRED)
 autoware_package()
 
-find_package(PCL REQUIRED COMPONENTS common)
+find_package(PCL REQUIRED COMPONENTS common kdtree)
 find_package(eigen3_cmake_module REQUIRED)
 find_package(Eigen3 REQUIRED)
 
@@ -20,6 +20,6 @@ ament_auto_add_library(autoware_pcl_extensions SHARED
   src/voxel_grid_nearest_centroid.cpp
 )
 
-target_link_libraries(autoware_pcl_extensions ${PCL_LIBRARIES})
+target_link_libraries(autoware_pcl_extensions pcl_common pcl_kdtree)
 
-ament_auto_package()
+autoware_ament_auto_package(EXPORT_LIBRARY_TARGETS CONFIG_EXTRAS cmake/find_pcl.cmake)

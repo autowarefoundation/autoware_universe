@@ -15,14 +15,6 @@ target_include_directories(${PROJECT_NAME} PUBLIC
   include
 )
 
-ament_target_dependencies(${PROJECT_NAME}
-  rclcpp
-  autoware_planning_msgs
-  autoware_map_msgs
-  autoware_route_handler
-  autoware_mission_planner_universe
-)
-
 rclcpp_components_register_node(${PROJECT_NAME}
   PLUGIN "autoware::manual_lane_change_handler::ManualLaneChangeHandler"
   EXECUTABLE ${PROJECT_NAME}_node

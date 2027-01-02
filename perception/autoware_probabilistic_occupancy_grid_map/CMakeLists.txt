@@ -10,7 +10,7 @@ find_package(Eigen3 REQUIRED)
 find_package(PCL REQUIRED)
 
 if(NOT ${CUDA_FOUND})
-  message(WARNING "cuda was not found, so only autoware::occupancy_grid_map::LaserscanBasedOccupancyGridMapNode will be built.")
+  message(WARNING "cuda was not found, so only LaserscanBasedOccupancyGridMapNode and VirtualScanNode will be built.")
 else()
   add_definitions(-DUSE_CUDA)
 endif()
@@ -139,11 +139,39 @@ rclcpp_components_register_node(laserscan_based_occupancy_grid_map
   EXECUTABLE laserscan_based_occupancy_grid_map_node
 )
 
+# VirtualScan
+ament_auto_add_library(virtual_scan SHARED
+  src/virtual_scan/virtual_scan_node.cpp
+  src/virtual_scan/virtual_scan.cpp
+)
+
+rclcpp_components_register_node(virtual_scan
+  PLUGIN "autoware::occupancy_grid_map::VirtualScanNode"
+  EXECUTABLE virtual_scan_node
+)
+
 
 if(${CUDA_FOUND})
   install(
     TARGETS ${PROJECT_NAME}_cuda
     DESTINATION lib
+  )
+endif()
+
+if(BUILD_TESTING)
+  find_package(ament_cmake_gtest REQUIRED)
+  find_package(autoware_point_types REQUIRED)
+
+  ament_add_gtest(test_virtual_scan
+    test/test_virtual_scan.cpp
+  )
+  target_include_directories(test_virtual_scan PRIVATE src)
+  target_include_directories(test_virtual_scan SYSTEM PRIVATE
+    ${autoware_point_types_INCLUDE_DIRS}
+  )
+  target_link_libraries(test_virtual_scan
+    ${PCL_LIBRARIES}
+    virtual_scan
   )
 endif()
 

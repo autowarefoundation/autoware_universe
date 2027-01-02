@@ -46,6 +46,7 @@ enum class OutputMetric {
   obstacle_ttc,
   obstacle_pet,
   obstacle_drac,
+  obstacle_overlap_count,
   modified_goal_longitudinal_deviation,
   modified_goal_lateral_deviation,
   modified_goal_yaw_deviation,
@@ -53,13 +54,14 @@ enum class OutputMetric {
   abnormal_stop_decision,
   blinker_change_count,
   steer_change_count,
+  trajectory_validation,
   SIZE,
 };
 
 /** TODO(Maxime CLEMENT):
  * make the addition of metrics simpler, e.g. with some macro ADD_METRIC(metric, metric_description)
  */
-static const std::unordered_map<std::string, OutputMetric> str_to_output_metric = {
+inline const std::unordered_map<std::string, OutputMetric> str_to_output_metric = {
   {"curvature", OutputMetric::curvature},
   {"point_interval", OutputMetric::point_interval},
   {"relative_angle", OutputMetric::relative_angle},
@@ -81,15 +83,17 @@ static const std::unordered_map<std::string, OutputMetric> str_to_output_metric 
   {"obstacle_ttc", OutputMetric::obstacle_ttc},
   {"obstacle_pet", OutputMetric::obstacle_pet},
   {"obstacle_drac", OutputMetric::obstacle_drac},
+  {"obstacle_overlap_count", OutputMetric::obstacle_overlap_count},
   {"modified_goal_longitudinal_deviation", OutputMetric::modified_goal_longitudinal_deviation},
   {"modified_goal_lateral_deviation", OutputMetric::modified_goal_lateral_deviation},
   {"modified_goal_yaw_deviation", OutputMetric::modified_goal_yaw_deviation},
   {"stop_decision", OutputMetric::stop_decision},
   {"abnormal_stop_decision", OutputMetric::abnormal_stop_decision},
   {"blinker_change_count", OutputMetric::blinker_change_count},
-  {"steer_change_count", OutputMetric::steer_change_count}};
+  {"steer_change_count", OutputMetric::steer_change_count},
+  {"trajectory_validation", OutputMetric::trajectory_validation}};
 
-static const std::unordered_map<OutputMetric, std::string> output_metric_to_str = {
+inline const std::unordered_map<OutputMetric, std::string> output_metric_to_str = {
   {OutputMetric::curvature, "curvature"},
   {OutputMetric::point_interval, "point_interval"},
   {OutputMetric::relative_angle, "relative_angle"},
@@ -111,16 +115,18 @@ static const std::unordered_map<OutputMetric, std::string> output_metric_to_str 
   {OutputMetric::obstacle_ttc, "obstacle_ttc"},
   {OutputMetric::obstacle_pet, "obstacle_pet"},
   {OutputMetric::obstacle_drac, "obstacle_drac"},
+  {OutputMetric::obstacle_overlap_count, "obstacle_overlap_count"},
   {OutputMetric::modified_goal_longitudinal_deviation, "modified_goal_longitudinal_deviation"},
   {OutputMetric::modified_goal_lateral_deviation, "modified_goal_lateral_deviation"},
   {OutputMetric::modified_goal_yaw_deviation, "modified_goal_yaw_deviation"},
   {OutputMetric::stop_decision, "stop_decision"},
   {OutputMetric::abnormal_stop_decision, "abnormal_stop_decision"},
   {OutputMetric::blinker_change_count, "blinker_change_count"},
-  {OutputMetric::steer_change_count, "steer_change_count"}};
+  {OutputMetric::steer_change_count, "steer_change_count"},
+  {OutputMetric::trajectory_validation, "trajectory_validation"}};
 
 // OutputMetrics descriptions
-static const std::unordered_map<OutputMetric, std::string> output_metric_descriptions = {
+inline const std::unordered_map<OutputMetric, std::string> output_metric_descriptions = {
   {OutputMetric::curvature, "Statics of published curvature metrics"},
   {OutputMetric::point_interval, "Statics of published point_interval metrics"},
   {OutputMetric::relative_angle, "Statics of published relative_angle metrics"},
@@ -143,6 +149,7 @@ static const std::unordered_map<OutputMetric, std::string> output_metric_descrip
   {OutputMetric::obstacle_ttc, "Statics of worst published obstacle_ttc metrics"},
   {OutputMetric::obstacle_pet, "Statics of worst published obstacle_pet metrics"},
   {OutputMetric::obstacle_drac, "Statics of worst published obstacle_drac metrics"},
+  {OutputMetric::obstacle_overlap_count, "Statistics of per-frame obstacle overlap counts"},
   {OutputMetric::modified_goal_longitudinal_deviation,
    "Statics of published modified_goal_longitudinal_deviation metrics"},
   {OutputMetric::modified_goal_lateral_deviation,
@@ -157,11 +164,14 @@ static const std::unordered_map<OutputMetric, std::string> output_metric_descrip
   {OutputMetric::blinker_change_count,
    "Statics of published blinker_change_count metrics and total count of blink changes"},
   {OutputMetric::steer_change_count,
-   "Statics of published steer_change_count metrics and total count of steer changes"}};
+   "Statics of published steer_change_count metrics and total count of steer changes"},
+  {OutputMetric::trajectory_validation,
+   "Statics of trajectory validation error_duration (min/max/mean/total of completed spans), "
+   "error_count per trajectory scope and per metric row"}};
 
 namespace details
 {
-static struct CheckCorrectOutputMetricMaps
+inline struct CheckCorrectOutputMetricMaps
 {
   CheckCorrectOutputMetricMaps()
   {

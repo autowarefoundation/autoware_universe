@@ -25,8 +25,10 @@
 
 #include <algorithm>
 #include <cmath>
+#include <deque>
 #include <iostream>
 #include <limits>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -149,7 +151,48 @@ void setHeader(
   }
 }
 
+size_t delaySampleCount(const double delay, const double period, const size_t max_size)
+{
+  if (!std::isfinite(period) || period <= 0.0) {
+    throw std::invalid_argument("MPC control period must be positive and finite");
+  }
+  if (!std::isfinite(delay) || delay < 0.0) {
+    throw std::invalid_argument("Invalid MPC input delay");
+  }
+
+  const double steps = std::round(delay / period);
+  if (steps >= static_cast<double>(max_size)) {
+    throw std::invalid_argument("MPC input delay exceeds the buffer capacity");
+  }
+  return static_cast<size_t>(steps);
+}
+
+void resizeInputBuffer(std::deque<double> & buffer, const size_t count, const double last_command)
+{
+  while (buffer.size() > count) {
+    buffer.pop_front();
+  }
+  if (buffer.size() < count) {
+    // Hold the oldest command over missing cycles. At zero delay only the last command is known.
+    const double oldest = buffer.empty() ? last_command : buffer.front();
+    buffer.insert(buffer.begin(), count - buffer.size(), oldest);
+  }
+}
+
 }  // namespace
+
+void MPC::setParameters(const MPCParam & param)
+{
+  const auto count = delaySampleCount(param.input_delay, m_ctrl_period, m_input_buffer.max_size());
+  m_param = param;
+  m_param.input_delay = static_cast<double>(count) * m_ctrl_period;
+  if (m_steering_predictor) {
+    m_steering_predictor->updateModel(m_param.steer_tau, m_param.input_delay);
+  } else {
+    initializeSteeringPredictor();
+  }
+  resizeInputBuffer(m_input_buffer, count, m_steering_predictor->lastSteerCmd());
+}
 
 MpcResult MPC::calculateMPC(
   const SteeringReport & current_steer, const Odometry & current_kinematics,

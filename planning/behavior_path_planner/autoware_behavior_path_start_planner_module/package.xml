@@ -30,6 +30,7 @@
   <test_depend>autoware_lint_common</test_depend>
   <test_depend>autoware_pyplot</test_depend>
   <test_depend>autoware_test_utils</test_depend>
+  <test_depend>autoware_utils_system</test_depend>
   <test_depend>pybind11_vendor</test_depend>
 
   <export>

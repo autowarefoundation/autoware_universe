@@ -162,12 +162,12 @@ if(TRT_AVAIL AND CUDA_AVAIL)
       test/rtc_prefix_test.cpp
       test/planning_factor_utils_test.cpp)
 
-    target_link_libraries(test_diffusion_planner autoware_diffusion_planner_component)
-    ament_target_dependencies(test_diffusion_planner
-      autoware_lanelet2_extension
-      autoware_map_msgs
-      autoware_perception_msgs
-      autoware_test_utils
+    target_link_libraries(test_diffusion_planner
+      autoware_diffusion_planner_component
+      ${autoware_lanelet2_extension_TARGETS}
+      ${autoware_map_msgs_TARGETS}
+      ${autoware_perception_msgs_TARGETS}
+      ${autoware_test_utils_TARGETS}
     )
   endif()
 endif()

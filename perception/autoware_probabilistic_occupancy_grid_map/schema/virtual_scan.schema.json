@@ -1,0 +1,103 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Parameters for Virtual Scan",
+  "type": "object",
+  "definitions": {
+    "virtual_scan_params": {
+      "type": "object",
+      "properties": {
+        "target_frame": {
+          "type": "string",
+          "description": "The frame ID of the scan. The points are transformed into this frame. An empty string keeps the frame of the input point cloud.",
+          "default": "base_link"
+        },
+        "transform_tolerance": {
+          "type": "number",
+          "description": "The time to wait for the transform into the target frame [s]. The point cloud is dropped if the transform does not arrive in this time.",
+          "default": 0.01,
+          "minimum": 0.0
+        },
+        "min_height": {
+          "type": "number",
+          "description": "The minimum height of the points to use, in the frame of the scan [m].",
+          "default": 0.0
+        },
+        "max_height": {
+          "type": "number",
+          "description": "The maximum height of the points to use, in the frame of the scan [m].",
+          "default": 2.0
+        },
+        "angle_min": {
+          "type": "number",
+          "description": "The start angle of the scan [rad].",
+          "default": -3.141592
+        },
+        "angle_max": {
+          "type": "number",
+          "description": "The end angle of the scan [rad]. It must be larger than angle_min.",
+          "default": 3.141592
+        },
+        "angle_increment": {
+          "type": "number",
+          "description": "The angle between two bins of the scan [rad].",
+          "default": 0.0034906585,
+          "exclusiveMinimum": 0.0
+        },
+        "scan_time": {
+          "type": "number",
+          "description": "The value of the scan_time field of the scan [s].",
+          "default": 0.0
+        },
+        "range_min": {
+          "type": "number",
+          "description": "The minimum range of the points to use [m].",
+          "default": 1.0
+        },
+        "range_max": {
+          "type": "number",
+          "description": "The maximum range of the points to use [m].",
+          "default": 200.0
+        },
+        "use_inf": {
+          "type": "boolean",
+          "description": "If true, a bin without a point holds +inf. If false, it holds range_max + inf_epsilon.",
+          "default": true
+        },
+        "inf_epsilon": {
+          "type": "number",
+          "description": "The value added to range_max for a bin without a point if use_inf is false [m].",
+          "default": 1.0
+        }
+      },
+      "required": [
+        "target_frame",
+        "transform_tolerance",
+        "min_height",
+        "max_height",
+        "angle_min",
+        "angle_max",
+        "angle_increment",
+        "scan_time",
+        "range_min",
+        "range_max",
+        "use_inf",
+        "inf_epsilon"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "properties": {
+    "/**": {
+      "type": "object",
+      "properties": {
+        "ros__parameters": {
+          "$ref": "#/definitions/virtual_scan_params"
+        }
+      },
+      "required": ["ros__parameters"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["/**"],
+  "additionalProperties": false
+}

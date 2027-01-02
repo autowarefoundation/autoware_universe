@@ -9,10 +9,9 @@ find_package(autoware_agnocast_wrapper REQUIRED)
 ament_auto_add_library(${PROJECT_NAME} SHARED
   src/localization_error_monitor.cpp
 )
-ament_target_dependencies(${PROJECT_NAME} autoware_agnocast_wrapper)
 if(DEFINED ENV{ENABLE_AGNOCAST} AND "$ENV{ENABLE_AGNOCAST}" STREQUAL "1")
   find_package(agnocastlib REQUIRED)
-  ament_target_dependencies(${PROJECT_NAME} agnocastlib)
+  target_link_libraries(${PROJECT_NAME} ${agnocastlib_TARGETS})
 endif()
 autoware_agnocast_wrapper_setup(${PROJECT_NAME})
 
@@ -30,7 +29,6 @@ if(BUILD_TESTING)
     ament_add_gtest(${test_name} ${filepath})
     target_include_directories(${test_name} PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src)
     target_link_libraries(${test_name} ${PROJECT_NAME})
-    ament_target_dependencies(${test_name} ${${PROJECT_NAME}_FOUND_BUILD_DEPENDS})
   endfunction()
 
   find_package(ament_lint_auto REQUIRED)
