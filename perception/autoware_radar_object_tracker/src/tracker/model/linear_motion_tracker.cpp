@@ -214,7 +214,7 @@ void LinearMotionTracker::loadDefaultModelParameters(const std::string & path)
   ekf_params_.p0_cov_y = std::pow(p0_stddev_y, 2.0);
   ekf_params_.p0_cov_vx = std::pow(p0_stddev_vx, 2.0);
   ekf_params_.p0_cov_vy = std::pow(p0_stddev_vy, 2.0);
-  ekf_params_.p0_cov_ay = std::pow(p0_stddev_ax, 2.0);
+  ekf_params_.p0_cov_ax = std::pow(p0_stddev_ax, 2.0);
   ekf_params_.p0_cov_ay = std::pow(p0_stddev_ay, 2.0);
 
   // lpf filter parameters
